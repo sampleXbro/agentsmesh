@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const ledger = loadCapabilityLedger();
-// Only project-scope cells are covered by MATRIX_CONFIG generation; global cells are asserted separately once wired.
+// Exercise the CLI write path here, in addition to the in-memory sweep of both scopes.
 const projectNativeCells = ledger.cells.filter((c) => {
   if (c.scope !== 'project') return false;
   const level = getTargetCapabilities(c.target, 'project')?.[c.feature]?.level ?? 'none';

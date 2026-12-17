@@ -57,11 +57,19 @@ function parseFeatureMatrix(
 }
 
 function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .slice(1, -1)
-    .split('|')
-    .map((cell) => cell.trim().replace(/--/g, '—'));
+  return (
+    line
+      .trim()
+      .slice(1, -1)
+      .split('|')
+      // Compare the underlying runtime levels here; codegen tests cover evidence annotations.
+      .map((cell) =>
+        cell
+          .trim()
+          .replace(/--/g, '—')
+          .replace(/(?: \(warning only\)|[?†])$/, ''),
+      )
+  );
 }
 
 function formatMatrixCell(cell: TargetCapabilityValue): string {

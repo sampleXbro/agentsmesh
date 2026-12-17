@@ -290,6 +290,13 @@ describe('capability resolution lockstep (gap #5 — single conversion guard)', 
     expect(resolveTargetFeatureGenerator('cline', 'agents', config)).toBeDefined();
   });
 
+  it('does not advertise a Cline global agent projection even when explicitly enabled', () => {
+    const config = configWithAgentsConversion('cline', true);
+    config.conversions = { agents_to_skills: { cline: { global: true } } };
+    expect(getEffectiveTargetSupportLevel('cline', 'agents', config, 'global')).toBe('none');
+    expect(getEffectiveTargetSupportLevel('cline', 'agents', config, 'project')).toBe('native');
+  });
+
   it('codex-cli commands: support level and generator agree when conversion is disabled', () => {
     const config = {
       version: 1,

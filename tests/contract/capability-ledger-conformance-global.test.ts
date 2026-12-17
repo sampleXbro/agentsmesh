@@ -1,164 +1,89 @@
-import { describe, expect, it, beforeAll } from 'vitest';
-import { extname, join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { loadCanonicalFiles } from '../../src/canonical/load/loader.js';
-import { generate } from '../../src/core/generate/engine.js';
-import { getTargetCapabilities } from '../../src/targets/catalog/builtin-targets.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { observeCell, observeSupportMatrices } from '../../scripts/observe-support-matrix.js';
+import {
+  CAPABILITY_FEATURES,
+  CAPABILITY_SCOPES,
+} from '../../src/core/capabilities/ledger-types.js';
 import { loadCapabilityLedger } from '../../src/core/capabilities/ledger.js';
-import { checkConformance } from '../../src/core/capabilities/fingerprint.js';
-import { verifyLedgerIntegrity } from '../../src/core/capabilities/audit-report.js';
 import { TARGET_IDS } from '../../src/targets/catalog/target-ids.js';
-import type { GenerateResult } from '../../src/core/result-types.js';
-import type { ValidatedConfig } from '../../src/config/core/schema.js';
-import type { LedgerCell } from '../../src/core/capabilities/ledger-types.js';
-import { MATRIX_CONFIG } from './matrix-config.js';
+import { configSchema } from '../../src/config/core/schema.js';
+import { getEffectiveTargetSupportLevel } from '../../src/targets/catalog/builtin-targets.js';
+import type { CanonicalFiles } from '../../src/core/types.js';
 
-// ---------------------------------------------------------------------------
-// Explicit skip list — cells that cannot be asserted via the in-process
-// engine for a structural reason. Each entry must document WHY.
-// ---------------------------------------------------------------------------
-const SKIP_CELLS: ReadonlySet<string> = new Set([
-  // Path is a directory indicator, not a concrete file the generator emits.
-  // The ledger path ".config/amp/skills" records the skill-dir root; actual
-  // files land at ".config/amp/skills/<name>/SKILL.md". No single path to assert.
-  'amp/skills/global',
-
-  // Same pattern: ".gemini/config/skills/" is a directory root placeholder.
-  'antigravity/skills/global',
-
-  // "<name>" is a variable substitution; the ledger records the pattern not a
-  // concrete path. The fixture's api-generator skill lands at a different prefix.
-  'goose/skills/global',
-
-  // deepagents-cli hooks are emitted only from canonical hooks that include
-  // SessionStart/SessionEnd/UserPromptSubmit/Stop/PreCompact events. The
-  // canonical-full fixture only has PostToolUse which has no mapping in
-  // toDeepagentsHooks — so scopeExtras returns [] and no file is emitted.
-  // Adding a deepagents-specific hook fixture would diverge from the shared
-  // canonical used by all other cells; the cell itself is correctly specified.
-  'deepagents-cli/hooks/global',
-]);
-
-function skipKey(cell: LedgerCell): string {
-  return `${cell.target}/${cell.feature}/${cell.scope}`;
-}
-
-// ---------------------------------------------------------------------------
-// Shared canonical & config — loaded once before all tests
-// ---------------------------------------------------------------------------
-const CANONICAL_DIR = join(
-  process.cwd(),
-  'tests',
-  'e2e',
-  'fixtures',
-  'canonical-full',
-  '.agentsmesh',
-);
-
-const ALL_FEATURES: ValidatedConfig['features'] = [
-  'rules',
-  'commands',
-  'agents',
-  'skills',
-  'mcp',
-  'hooks',
-  'ignore',
-  'permissions',
-];
-
-function parseTargetsFromMatrixConfig(config: string): string[] {
-  const match = /^targets:\n((?: {2}- .+\n)+)/m.exec(config);
-  if (!match) return [];
-  return match[1]
-    .split('\n')
-    .filter((l) => l.trim().startsWith('- '))
-    .map((l) => l.trim().slice(2).trim());
-}
-
-// Results cache: target -> GenerateResult[]
-const resultsCache = new Map<string, GenerateResult[]>();
-const FIXTURE_ROOT = join(tmpdir(), 'am-ledger-global-conformance');
-
+const empty: CanonicalFiles = {
+  rules: [],
+  commands: [],
+  agents: [],
+  skills: [],
+  ignore: [],
+  hooks: null,
+  mcp: null,
+  permissions: null,
+};
 const ledger = loadCapabilityLedger();
+let matrices: Awaited<ReturnType<typeof observeSupportMatrices>>;
 
-const globalNativeCells = ledger.cells.filter((c) => {
-  if (c.scope !== 'global') return false;
-  const level = getTargetCapabilities(c.target, 'global')?.[c.feature]?.level ?? 'none';
-  return level === 'native' || level === 'embedded';
-});
-
-// All targets present in matrix config (same set as project conformance).
-const matrixTargets = new Set(parseTargetsFromMatrixConfig(MATRIX_CONFIG));
-
-describe('capability ledger conformance (global)', () => {
-  it('has a well-formed ledger', () => {
-    expect(Array.isArray(ledger.cells)).toBe(true);
-  });
-
-  it('has no orphan, invalid, or duplicate cells', () => {
-    expect(verifyLedgerIntegrity(ledger, [...TARGET_IDS])).toEqual([]);
-  });
-
-  // Load canonical once; warm result cache for every unique target in our cell set.
+describe('generator evidence for both scopes, including targets with no global layout', () => {
   beforeAll(async () => {
-    const canonical = await loadCanonicalFiles(CANONICAL_DIR);
-
-    const uniqueTargets = [...new Set(globalNativeCells.map((c) => c.target))];
-    await Promise.all(
-      uniqueTargets.map(async (target) => {
-        if (!matrixTargets.has(target)) return; // skip targets not in MATRIX_CONFIG
-        const config: ValidatedConfig = {
-          version: 1,
-          targets: [target],
-          features: ALL_FEATURES,
-          extends: [],
-          overrides: {},
-          collaboration: { strategy: 'merge', lock_features: [] },
-        } as ValidatedConfig;
-        const results = await generate({
-          config,
-          canonical,
-          projectRoot: FIXTURE_ROOT,
-          scope: 'global',
-        });
-        resultsCache.set(target, results);
-      }),
-    );
+    matrices = await observeSupportMatrices();
   }, 60_000);
 
-  const cases = globalNativeCells.map((c) => [`${c.target}/${c.feature} (global)`, c] as const);
+  for (const scope of CAPABILITY_SCOPES) {
+    for (const target of TARGET_IDS) {
+      const defaults = configSchema.parse({ version: 1, targets: [target] });
+      it.each(CAPABILITY_FEATURES)(
+        `${target}/%s/${scope} agrees with the effective level`,
+        (feature) => {
+          const cell = matrices[scope][feature]![target]!;
+          const level = getEffectiveTargetSupportLevel(target, feature, defaults, scope);
+          expect(cell.level).toBe(level);
+          if (level === 'none') expect(cell.evidence).toBe('none');
+          if (level === 'native' || level === 'embedded') expect(cell.evidence).toBe('output');
+          if (level === 'partial') expect(['output', 'warning']).toContain(cell.evidence);
+        },
+      );
+    }
+  }
 
-  it.each(cases.length > 0 ? cases : [['<empty-ledger>', null] as const])(
-    'generated output for %s matches its ledger fingerprint',
-    (_label, cell) => {
-      if (cell === null) return;
+  it('distinguishes warning-only, limited output, and a rejected upstream claim', () => {
+    expect(matrices.project.mcp!.aider).toMatchObject({ evidence: 'warning', paths: [] });
+    expect(matrices.project.mcp!.windsurf).toMatchObject({ evidence: 'output', level: 'partial' });
+    expect(matrices.global.ignore!['claude-code']).toMatchObject({
+      evidence: 'output',
+      verdict: 'rejected',
+      paths: ['.claudeignore'],
+    });
+    expect(matrices.global.hooks!['deepagents-cli']!.paths).toContain('.deepagents/hooks.json');
+  });
+});
 
-      const key = skipKey(cell);
-      if (SKIP_CELLS.has(key)) {
-        // Explicit structural skip — not a silent ignore.
-        return;
-      }
+describe('matrix proof fails closed', () => {
+  const cell = ledger.cells.find(
+    (c) => c.target === 'claude-code' && c.feature === 'hooks' && c.scope === 'project',
+  )!;
+  const unrelated = [{ path: cell.path, content: '{"permissions":{}}' }];
 
-      if (!matrixTargets.has(cell.target)) {
-        // Target is not in MATRIX_CONFIG (cloud-only target without global support
-        // that somehow has a global cell — should not happen, but guard gracefully).
-        return;
-      }
+  it('does not count an unchanged shared settings file as evidence for hooks', () => {
+    expect(() => observeCell(cell, { level: 'native' }, unrelated, unrelated, empty)).toThrow(
+      'expected an output change',
+    );
+  });
 
-      const results = resultsCache.get(cell.target) ?? [];
-      const match = results.find((r) => r.target === cell.target && r.path === cell.path);
+  it('rejects broken structured output even at the expected path', () => {
+    expect(() =>
+      observeCell(cell, { level: 'native' }, [{ path: cell.path, content: '{' }], [], empty),
+    ).toThrow('failed to parse');
+  });
 
-      expect(
-        match,
-        `${cell.target}/${cell.feature}: no result emitted at path "${cell.path}". ` +
-          `Emitted paths: ${results.map((r) => r.path).join(', ')}`,
-      ).toBeDefined();
+  it('rejects unexpected output instead of treating none as an unchecked cell', () => {
+    expect(() => observeCell(cell, { level: 'none' }, unrelated, [], empty)).toThrow(
+      'undeclared output',
+    );
+  });
 
-      if (!match) return;
-
-      const actualExt = extname(cell.path).toLowerCase();
-      const issues = checkConformance(cell, actualExt, match.content);
-      expect(issues, `${cell.target}/${cell.feature}: ${issues.join('; ')}`).toEqual([]);
-    },
-  );
+  it('refuses to infer partial support from silence', () => {
+    expect(() => observeCell(cell, { level: 'partial' }, [], [], empty)).toThrow(
+      'neither output nor a lint warning',
+    );
+  });
 });

@@ -151,7 +151,6 @@ export const descriptor = {
   },
   emptyImportMessage:
     'No Cline config found (.cline/rules, .clineignore, .cline/mcp.json, .cline/agents.yaml, or .cline/skills).',
-  supportsConversion: { agents: true },
   lintRules,
   lint: {
     commands: lintCommands,
@@ -181,11 +180,8 @@ export const descriptor = {
       },
     ],
   },
-  // Project agentPath returns the combined `.cline/agents.yaml` for all agent
-  // names — multiple canonical agents share one output file. Global scope has
-  // no agents surface (agentPath returns null there). `agentsToSkills: false`
-  // is kept so the shared "none → embedded via skill projection" upgrade never
-  // fires for global scope, which has no agents surface at all.
+  // Agents are project-only. Do not opt in to supportsConversion: the global
+  // generator never writes an agent skill, even with an explicit override.
   conversionDefaults: { agentsToSkills: false },
   mergeGeneratedOutputContent: mergeClineOutput,
 } satisfies TargetDescriptor;

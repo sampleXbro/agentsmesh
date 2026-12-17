@@ -1,7 +1,7 @@
 /**
  * P1-4: Matrix codegen integration test.
  * Renders the matrix into a fixture README + MDX (markers only) and asserts the
- * output structure is well-formed and reflects the live catalog capabilities.
+ * output structure is well-formed and reflects the observed default support.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -11,11 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORT_MATRIX, SUPPORT_MATRIX_GLOBAL } from '../../src/core/matrix/data.js';
-import { resolveNodeBin } from '../helpers/node-bin.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(REPO_ROOT, 'scripts', 'render-support-matrix.ts');
-const TSX = resolveNodeBin(REPO_ROOT, 'tsx');
 
 const EMPTY_README = `# Fixture
 
@@ -55,13 +53,9 @@ function runRenderer(
   args: string[] = [],
 ): { status: number; stderr: string; stdout: string } {
   try {
-    const stdout = execFileSync(TSX, [SCRIPT, ...args], {
+    const stdout = execFileSync(process.execPath, ['--import', 'tsx', SCRIPT, ...args], {
       env: { ...process.env, AGENTSMESH_MATRIX_ROOT: root },
       encoding: 'utf-8',
-      // `tsx` resolves to `tsx.cmd` on Windows; Node's execFileSync refuses
-      // to invoke `.cmd` files directly since 17.x. The args here are static
-      // (no user input), so `shell: true` is safe.
-      shell: process.platform === 'win32',
     });
     return { status: 0, stderr: '', stdout };
   } catch (e) {
@@ -95,7 +89,7 @@ describe('matrix codegen', () => {
   });
 
   it('renders the same tables into the website MDX markers', () => {
-    runRenderer(tmpRoot);
+    expect(runRenderer(tmpRoot).status).toBe(0);
     const mdx = readFileSync(
       join(tmpRoot, 'website', 'src', 'content', 'docs', 'reference', 'supported-tools.mdx'),
       'utf-8',
@@ -105,8 +99,8 @@ describe('matrix codegen', () => {
     expect(extractBlock(mdx, 'global')).toBe(extractBlock(readme, 'global'));
   });
 
-  it('reflects live catalog capabilities in rendered cells', () => {
-    runRenderer(tmpRoot);
+  it('reflects observed default support in rendered cells', () => {
+    expect(runRenderer(tmpRoot).status).toBe(0);
     const readme = readFileSync(join(tmpRoot, 'README.md'), 'utf-8');
     const proj = extractBlock(readme, 'project');
     const glob = extractBlock(readme, 'global');
@@ -115,6 +109,13 @@ describe('matrix codegen', () => {
     expect(SUPPORT_MATRIX_GLOBAL.rules['claude-code']?.level).toBe('native');
     expect(proj).toMatch(/\| Rules \|\s*Native/);
     expect(glob).toMatch(/\| Rules \|\s*Native/);
+    for (const table of [proj, glob]) {
+      // Aider writes projected skills even though its base command/agent level is none.
+      expect(table).toContain('| Commands | Embedded† |');
+      expect(table).toContain('| Agents | Embedded† |');
+      expect(table).toContain('| MCP Servers | Partial (warning only) |');
+      expect(table).toContain('| Ignore | Native | Embedded | Partial (warning only) |');
+    }
   });
 
   it('verify mode exits 0 on freshly rendered documents', () => {
@@ -122,6 +123,8 @@ describe('matrix codegen', () => {
     const verify = runRenderer(tmpRoot, ['--verify']);
     expect(verify.status).toBe(0);
     expect(verify.stdout).toContain('matrix:verify OK');
+    expect(verify.stdout).toContain('warning-only');
+    expect(verify.stdout).toContain('No vendor tools were run');
   });
 });
 
