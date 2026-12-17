@@ -119,21 +119,38 @@ async function importMcp(
   }
 }
 
-/** Don't misread a legacy map shadowed by ordered native V2 permissions. */
-function legacyPermissionLayer(layers: readonly ConfigLayer[]): ConfigLayer | undefined {
+type LegacyPermission = { path: string; rules: Record<string, unknown> };
+
+function legacyPermissions(layers: readonly ConfigLayer[]): LegacyPermission | undefined {
+  // Native ordered V2 rules cannot be represented by the legacy tool map.
   if (layers.some(({ settings }) => Array.isArray(settings.permissions))) return undefined;
-  return [...layers].reverse().find(({ settings }) => isRecord(settings.permission));
+
+  const rules = new Map<string, unknown>();
+  let sourcePath: string | undefined;
+  for (const { path, settings } of layers) {
+    const raw = settings.permission;
+    // OpenCode V1 normalizes a top-level action to the wildcard tool.
+    const map = raw === 'allow' || raw === 'ask' || raw === 'deny' ? { '*': raw } : raw;
+    if (!isRecord(map)) continue;
+    for (const [tool, rule] of Object.entries(map)) {
+      const lower = rules.get(tool);
+      // V1 deep-merges only object/object pairs. Changing shape replaces the
+      // tool's rule; overriding an existing pattern retains its match position.
+      rules.set(tool, isRecord(lower) && isRecord(rule) ? { ...lower, ...rule } : rule);
+    }
+    sourcePath = path;
+  }
+  return sourcePath === undefined
+    ? undefined
+    : { path: sourcePath, rules: Object.fromEntries(rules) };
 }
 
 async function importPermissions(
   projectRoot: string,
-  layers: readonly ConfigLayer[],
+  layer: LegacyPermission,
   results: ImportResult[],
 ): Promise<void> {
-  const layer = legacyPermissionLayer(layers);
-  if (!layer) return;
-  const srcPath = layer.path;
-  const permission = layer.settings.permission as Record<string, unknown>;
+  const { path: srcPath, rules: permission } = layer;
   const canonical = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
   for (const [name, rule] of Object.entries(permission)) {
     // A tool whose rules were folded into the object form keeps its blanket action
@@ -162,20 +179,17 @@ async function importPermissions(
 
 async function importIgnore(
   projectRoot: string,
-  layers: readonly ConfigLayer[],
+  layer: LegacyPermission,
   results: ImportResult[],
 ): Promise<void> {
-  const layer = legacyPermissionLayer(layers);
-  if (!layer) return;
-  const srcPath = layer.path;
-  const patterns = mapOpenCodePermissionToIgnore(layer.settings.permission);
+  const patterns = mapOpenCodePermissionToIgnore(layer.rules);
   if (patterns.length === 0) return;
   await mkdirp(join(projectRoot, '.agentsmesh'));
   await writeFileAtomic(join(projectRoot, AB_IGNORE), `${patterns.join('\n')}\n`);
   results.push({
     feature: 'ignore',
     fromTool: OPENCODE_TARGET,
-    fromPath: srcPath,
+    fromPath: layer.path,
     toPath: AB_IGNORE,
   });
 }
@@ -201,8 +215,11 @@ export async function importFromOpenCode(
 
   const layers = await readLayers(projectRoot, scope);
   await importMcp(projectRoot, layers, results);
-  await importPermissions(projectRoot, layers, results);
-  await importIgnore(projectRoot, layers, results);
+  const permission = legacyPermissions(layers);
+  if (permission) {
+    await importPermissions(projectRoot, permission, results);
+    await importIgnore(projectRoot, permission, results);
+  }
 
   return results;
 }

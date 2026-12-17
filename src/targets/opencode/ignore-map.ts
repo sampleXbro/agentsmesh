@@ -28,6 +28,7 @@
  * @see https://opencode.ai/docs/config
  */
 
+import { isRecord } from '../../utils/types/guards.js';
 import type { OpenCodePermissionAction } from './permission-map.js';
 
 export type OpenCodeIgnoreRules = Record<string, OpenCodePermissionAction>;
@@ -79,8 +80,11 @@ export function mapOpenCodePermissionToIgnore(value: unknown): string[] {
   const lines = new Set<string>();
   for (const key of OPENCODE_IGNORE_PERMISSION_KEYS) {
     const rules = permission[key];
-    if (!rules || typeof rules !== 'object' || Array.isArray(rules)) continue;
-    for (const [pattern, action] of Object.entries(rules)) {
+    if (!isRecord(rules)) continue;
+    // A later catch-all shadows all preceding path exceptions for this tool.
+    const patterns = Object.keys(rules);
+    for (const pattern of patterns.slice(patterns.indexOf('*') + 1)) {
+      const action = rules[pattern];
       const line = toIgnoreLine(pattern, action);
       if (line !== null) lines.add(line);
     }

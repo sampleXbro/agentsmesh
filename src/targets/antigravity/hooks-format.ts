@@ -31,18 +31,18 @@ const TOOLS = new Map([
   ['Bash', 'run_command'],
 ]);
 
+const CANONICAL_TOOLS = new Map([...TOOLS].map(([canonical, native]) => [native, canonical]));
+
 export function isHookEvent(event: string): boolean {
   return TOOL_EVENTS.has(event) || FLAT_EVENTS.has(event);
 }
 
-function nativeMatcher(raw: string): string {
-  if (!raw || raw === '*') return '';
-  // Handle exact known canonical tool names, but never expand an unrecognized
-  // matcher into a wildcard (or rewrite user-authored native regular expressions).
-  return raw
-    .split('|')
-    .map((name) => TOOLS.get(name) ?? name)
-    .join('|');
+/** Translate literal tool alternatives only; never partially rewrite an arbitrary regex. */
+function translateMatcher(raw: string, names: ReadonlyMap<string, string>): string {
+  const parts = raw.split('|');
+  return parts.every((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    ? parts.map((name) => names.get(name) ?? name).join('|')
+    : raw;
 }
 
 function handler(entry: HookEntry): { type: 'command'; command: string; timeout?: number } {
@@ -61,7 +61,7 @@ export function generateHooks(canonical: CanonicalFiles): FeatureGeneratorOutput
     if (!commands.length) continue;
     if (TOOL_EVENTS.has(event)) {
       events[event] = commands.map((entry) => {
-        const matcher = nativeMatcher(entry.matcher);
+        const matcher = entry.matcher === '*' ? '' : translateMatcher(entry.matcher, TOOLS);
         return { ...(matcher && { matcher }), hooks: [handler(entry)] };
       });
     } else {
@@ -155,7 +155,8 @@ function collectGroup(hooks: Hooks, group: Record<string, unknown>, legacy: bool
     for (const entry of entries) {
       if (!isRecord(entry)) continue;
       if (TOOL_EVENTS.has(event) || legacy) {
-        const matcher = typeof entry.matcher === 'string' ? entry.matcher : '*';
+        const raw = typeof entry.matcher === 'string' ? entry.matcher : '';
+        const matcher = TOOL_EVENTS.has(event) ? translateMatcher(raw, CANONICAL_TOOLS) : raw;
         const actions = entry.hooks;
         if (Array.isArray(actions))
           for (const action of actions) {

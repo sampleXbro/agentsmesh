@@ -1,6 +1,7 @@
 /** Read current Kilo MCP config in both scopes and older project MCP files. */
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ImportResult } from '../../core/types.js';
 import type { McpServer } from '../../core/mcp-types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
@@ -39,6 +40,25 @@ const GLOBAL_FILES = [
   '.config/kilo/kilo.json',
 ];
 
+type ServerConfig = Record<string, unknown>;
+
+function mergeNativeServer(lower: ServerConfig, upper: ServerConfig): ServerConfig {
+  const merged = { ...lower, ...upper };
+  const remote = merged.type === 'remote';
+  const identity = remote ? 'url' : 'command';
+  if (lower.type !== merged.type || !isDeepStrictEqual(lower[identity], merged[identity])) {
+    // A new URL or command (including its arguments) is a new recipient.
+    // Inherit only the transport discriminator and explicit enable/disable state.
+    return { type: merged.type, enabled: lower.enabled, disabled: lower.disabled, ...upper };
+  }
+
+  const field = remote ? 'headers' : 'environment';
+  if (isRecord(lower[field]) && isRecord(upper[field])) {
+    merged[field] = { ...lower[field], ...upper[field] };
+  }
+  return merged;
+}
+
 /** Layer native settings over old MCP stores; never re-enable a disabled server. */
 export async function importKiloMcp(
   projectRoot: string,
@@ -72,8 +92,14 @@ export async function importKiloMcp(
     const raw = text === null ? null : parseKiloConfig(text)?.mcp;
     if (!isRecord(raw)) continue;
     for (const [name, value] of Object.entries(raw)) {
+      if (value === null) {
+        native.delete(name);
+        collected.delete(name);
+        continue;
+      }
       if (!isRecord(value)) continue;
-      native.set(name, { path, value: { ...native.get(name)?.value, ...value } });
+      const lower = native.get(name);
+      native.set(name, { path, value: lower ? mergeNativeServer(lower.value, value) : value });
     }
   }
   for (const [name, { value, path }] of native) {
