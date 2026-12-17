@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
-import { lintIgnore, lintMcp } from '../../../../src/targets/rovodev/lint.js';
+import { lintIgnore, lintMcp, lintPermissions } from '../../../../src/targets/rovodev/lint.js';
 
 function makeCanonical(overrides: Partial<CanonicalFiles> = {}): CanonicalFiles {
   return {
@@ -55,5 +55,45 @@ describe('lintMcp (rovodev)', () => {
   it('returns empty at global scope (MCP is native there)', () => {
     const result = lintMcp(makeCanonical({ mcp: MCP }), { scope: 'global' });
     expect(result).toHaveLength(0);
+  });
+});
+
+describe('Rovo permissions diagnostics', () => {
+  it('skips absent or empty permissions', () => {
+    expect(lintPermissions(makeCanonical(), { scope: 'global' })).toEqual([]);
+    expect(lintPermissions(makeCanonical({ permissions: {} }))).toEqual([]);
+  });
+
+  it('warns when permissions are project-scoped', () => {
+    expect(lintPermissions(makeCanonical({ permissions: { deny: ['Read'] } }))).toEqual([
+      expect.objectContaining({
+        file: '.agentsmesh/permissions.yaml',
+        target: 'rovodev',
+        message: expect.stringContaining('user-scoped'),
+      }),
+    ]);
+  });
+
+  it('warns only about unrepresentable global permission rules', () => {
+    const supported = makeCanonical({
+      permissions: { allow: ['Grep'], ask: [' Bash(pwd:*) '], deny: ['Bash'] },
+    });
+    expect(lintPermissions(supported, { scope: 'global' })).toEqual([]);
+    expect(
+      lintPermissions(
+        {
+          ...supported,
+          permissions: {
+            ...supported.permissions,
+            deny: ['Bash', 'Bash(git * status)', 'Read(./docs/*)'],
+          },
+        },
+        { scope: 'global' },
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('Bash(git * status), Read(./docs/*)'),
+      }),
+    ]);
   });
 });

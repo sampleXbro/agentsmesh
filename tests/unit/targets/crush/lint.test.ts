@@ -42,6 +42,19 @@ describe('crush lintCommands', () => {
     expect(diagnostics[0].message).toContain('allowed-tools');
   });
 
+  it('warns for either kind of unrepresentable metadata but accepts plain Markdown', () => {
+    const plain = makeCommand({ description: '', source: '.agentsmesh/commands/plain.md' });
+    const guarded = makeCommand({
+      description: '',
+      allowedTools: ['Read'],
+      source: '.agentsmesh/commands/guarded.md',
+    });
+
+    expect(lintCommands(makeCanonical([plain, guarded])).map(({ file }) => file)).toEqual([
+      guarded.source,
+    ]);
+  });
+
   it('identifies each command with lost metadata', () => {
     const diagnostics = lintCommands(
       makeCanonical([

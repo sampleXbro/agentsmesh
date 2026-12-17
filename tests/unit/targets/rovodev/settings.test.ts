@@ -172,3 +172,69 @@ describe('mergeRovodevConfig (rovodev)', () => {
     expect(merged.toolPermissions).toEqual({ deny: ['Bash'] });
   });
 });
+
+describe('Rovo user settings overlays', () => {
+  it('retains user hooks and never relaxes existing decisions on matching tools or commands', () => {
+    const existing = yamlStringify({
+      theme: 'dark',
+      eventHooks: HOOKS,
+      toolPermissions: {
+        tools: { open_files: 'deny', grep: 'allow', create_file: 'ask' },
+        bash: {
+          default: 'deny',
+          commands: [
+            { command: '^git status$', permission: 'deny', note: 'keep' },
+            { command: '^git diff$', permission: 'allow', note: 'keep' },
+          ],
+          editorSetting: true,
+        },
+      },
+    });
+    const incoming = yamlStringify({
+      toolPermissions: {
+        tools: { open_files: 'allow', grep: 'ask', expand_folder: 'allow' },
+        bash: {
+          default: 'ask',
+          commands: [
+            { command: '^git status$', permission: 'ask' },
+            { command: '^git diff$', permission: 'deny' },
+            { command: '^pwd$', permission: 'ask' },
+            null,
+            { command: 4, permission: 'allow' },
+          ],
+        },
+      },
+    });
+    expect(yamlParse(mergeRovodevConfig(existing, incoming))).toEqual({
+      theme: 'dark',
+      eventHooks: HOOKS,
+      toolPermissions: {
+        tools: { open_files: 'deny', grep: 'ask', create_file: 'ask', expand_folder: 'allow' },
+        bash: {
+          default: 'deny',
+          commands: [
+            { command: '^git status$', permission: 'deny', note: 'keep' },
+            { command: '^git diff$', permission: 'deny', note: 'keep' },
+            { command: '^pwd$', permission: 'ask' },
+          ],
+          editorSetting: true,
+        },
+      },
+    });
+  });
+
+  it('accepts a new Bash default without losing other user keys', () => {
+    const existing = 'toolPermissions:\n  tools: false\n  bash:\n    custom: keep\n';
+    const incoming = 'toolPermissions:\n  tools: {grep: ask}\n  bash: {default: deny}\n';
+    expect(yamlParse(mergeRovodevConfig(existing, incoming))).toEqual({
+      toolPermissions: { tools: { grep: 'ask' }, bash: { custom: 'keep', default: 'deny' } },
+    });
+  });
+
+  it('ignores a non-map permission overlay and returns the input for a blank base', () => {
+    const existing = 'theme: dark\ntoolPermissions: {tools: {grep: ask}}\n';
+    const incoming = 'toolPermissions: false\n';
+    expect(yamlParse(mergeRovodevConfig(existing, incoming))).toEqual(yamlParse(existing));
+    expect(mergeRovodevConfig(' \n', incoming)).toBe(incoming);
+  });
+});
