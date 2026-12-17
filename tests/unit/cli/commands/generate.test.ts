@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import * as tar from 'tar';
+import { writeTarFixture } from '../../../helpers/tar-fixture.js';
 import { vi } from 'vitest';
 import { runGenerate } from '../../../../src/cli/commands/generate.js';
 import { renderGenerate } from '../../../../src/cli/renderers/generate.js';
@@ -898,7 +898,7 @@ description: "Local"
     writeFileSync(join(freshRulesDir, '_root.md'), '---\nroot: true\n---\n# Fresh cache\n');
 
     const tarball = join(TEST_DIR, 'refresh.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-refresh-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'org-refresh-v1.0.0');
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
     new Uint8Array(ab).set(new Uint8Array(tarballBytes));
