@@ -174,17 +174,13 @@ function assertAgentInClineYaml(yamlPath: string, name: AgentName): void {
   fileExists(yamlPath);
   const agent = getAgent(name);
   const raw = readFileSync(yamlPath, 'utf-8');
-  const parsed = parseYaml(raw) as { agents?: unknown[] } | null;
-  const list = parsed?.agents;
-  if (!Array.isArray(list)) throw new Error(`${yamlPath}: missing top-level "agents:" list`);
-
-  const entry = list.find(
-    (e) => typeof e === 'object' && e !== null && (e as Record<string, unknown>).name === name,
-  ) as Record<string, unknown> | undefined;
-  if (!entry) throw new Error(`${yamlPath}: no entry with name "${name}"`);
+  const [before, frontmatter, ...body] = raw.split(/^---\s*$/m);
+  expect(before).toBe('');
+  const entry = parseYaml(frontmatter!) as Record<string, unknown>;
+  expect(entry.name).toBe(name);
 
   expect(String(entry.description ?? ''), `${name}: description`).toBe(agent.description);
-  expect(String(entry.model ?? ''), `${name}: model`).toBe(agent.model);
+  expect(String(entry['x-agentsmesh-model'] ?? ''), `${name}: model`).toBe(agent.model);
 
   const tools = toStringArray(entry.tools);
   for (const tool of agent.tools) {
@@ -204,7 +200,7 @@ function assertAgentInClineYaml(yamlPath: string, name: AgentName): void {
 
   expect(Number(entry['x-agentsmesh-max-turns'] ?? 0), `${name}: maxTurns`).toBe(agent.maxTurns);
 
-  expect(String(entry.prompt ?? ''), `${name}: body snippet`).toContain(agent.bodySnippet);
+  expect(body.join('---'), `${name}: body snippet`).toContain(agent.bodySnippet);
 }
 
 function projectedAgentSkillPath(target: string, name: string): string {
@@ -309,7 +305,7 @@ describe('agents: generate from canonical fixture', () => {
       const r = await runCli('generate --targets cline', dir);
       expect(r.exitCode, r.stderr).toBe(0);
 
-      const yamlPath = join(dir, '.cline', 'agents.yaml');
+      const yamlPath = join(dir, '.cline', 'agents', `${name}.yaml`);
       assertAgentInClineYaml(yamlPath, name);
     });
   }

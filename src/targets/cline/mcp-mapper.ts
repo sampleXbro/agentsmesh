@@ -5,11 +5,13 @@
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { join } from 'node:path';
 import type { ImportResult } from '../../core/types.js';
+import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import type { McpServer } from '../../core/types.js';
 import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
 import {
   CLINE_TARGET,
   CLINE_MCP_SETTINGS,
+  CLINE_GLOBAL_MCP_SETTINGS,
   CLINE_MCP_SETTINGS_LEGACY,
   CLINE_MCP_SETTINGS_LEGACY_AGENTSMESH,
 } from './constants.js';
@@ -25,6 +27,7 @@ function toStringRecord(raw: unknown): Record<string, string> {
 export function mapClineServerToCanonical(raw: unknown): McpServer | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
+  if (obj.disabled === true) return null;
   const transport = typeof obj.type === 'string' ? obj.type : undefined;
   const transportType = typeof obj.transportType === 'string' ? obj.transportType : undefined;
   const env = toStringRecord(obj.env);
@@ -37,7 +40,7 @@ export function mapClineServerToCanonical(raw: unknown): McpServer | null {
       : [];
     return {
       ...(description !== undefined && { description }),
-      type: transport ?? transportType ?? 'stdio',
+      type: 'stdio',
       command,
       args,
       env,
@@ -50,7 +53,7 @@ export function mapClineServerToCanonical(raw: unknown): McpServer | null {
   if (typeof obj.url === 'string') {
     return {
       ...(description !== undefined && { description }),
-      type: transport ?? transportType ?? 'http',
+      type: (transport ?? transportType ?? 'sse') === 'sse' ? 'sse' : 'url',
       url: obj.url,
       headers: toStringRecord(obj.headers),
       env,
@@ -60,15 +63,19 @@ export function mapClineServerToCanonical(raw: unknown): McpServer | null {
   return null;
 }
 
-export async function importClineMcp(projectRoot: string, results: ImportResult[]): Promise<void> {
+export async function importClineMcp(
+  projectRoot: string,
+  results: ImportResult[],
+  scope: TargetLayoutScope = 'project',
+): Promise<void> {
   // Primary path first, then legacy filenames (including the old
   // agentsmesh-generated `.cline/cline_mcp_settings.json` name) as fallbacks
   // so existing repos still import correctly after the filename fix.
-  const candidatePaths = [
-    CLINE_MCP_SETTINGS,
-    CLINE_MCP_SETTINGS_LEGACY,
-    CLINE_MCP_SETTINGS_LEGACY_AGENTSMESH,
-  ].map((path) => join(projectRoot, path));
+  const candidates =
+    scope === 'global'
+      ? [CLINE_GLOBAL_MCP_SETTINGS]
+      : [CLINE_MCP_SETTINGS, CLINE_MCP_SETTINGS_LEGACY, CLINE_MCP_SETTINGS_LEGACY_AGENTSMESH];
+  const candidatePaths = candidates.map((path) => join(projectRoot, path));
   let mcpPath: string | null = null;
   let mcpContent: string | null = null;
 

@@ -27,6 +27,7 @@ import { mirrorSkillsToAgents } from '../catalog/skill-mirror.js';
 import { importFromPiAgent } from './importer.js';
 import { lintRules } from './linter.js';
 import { lintHooks, lintPermissions, lintIgnore } from './lint.js';
+import { generateMcp, lintMcp, mergePiMcp } from './mcp.js';
 import { mergePiSettings } from './permissions-format.js';
 import { buildPiAgentImportPaths } from '../../core/reference/import-maps/pi-agent.js';
 import {
@@ -38,6 +39,8 @@ import {
   PI_AGENT_GLOBAL_SKILLS_DIR,
   PI_AGENT_GLOBAL_COMMANDS_DIR,
   PI_AGENT_SETTINGS_FILE,
+  PI_AGENT_MCP_FILE,
+  PI_AGENT_GLOBAL_MCP_FILE,
   PI_AGENT_GLOBAL_SETTINGS_FILE,
 } from './constants.js';
 
@@ -51,6 +54,7 @@ export const target: TargetGenerators = {
   generateHooks,
   generateIgnore,
   generatePermissions,
+  generateMcp,
   importFrom: importFromPiAgent,
 };
 
@@ -60,6 +64,7 @@ const project: TargetLayout = {
   managedOutputs: {
     dirs: [PI_AGENT_SKILLS_DIR, PI_AGENT_COMMANDS_DIR],
     files: [PI_AGENT_ROOT_FILE],
+    coOwnedFiles: [PI_AGENT_MCP_FILE],
   },
   paths: {
     rulePath(_slug) {
@@ -80,9 +85,11 @@ const globalLayout: TargetLayout = {
   managedOutputs: {
     dirs: [PI_AGENT_GLOBAL_SKILLS_DIR, PI_AGENT_GLOBAL_COMMANDS_DIR],
     files: [PI_AGENT_GLOBAL_ROOT_FILE],
+    coOwnedFiles: [PI_AGENT_GLOBAL_MCP_FILE],
   },
   rewriteGeneratedPath(path) {
     if (path === PI_AGENT_ROOT_FILE) return PI_AGENT_GLOBAL_ROOT_FILE;
+    if (path === PI_AGENT_MCP_FILE) return PI_AGENT_GLOBAL_MCP_FILE;
     if (path === PI_AGENT_SETTINGS_FILE) return PI_AGENT_GLOBAL_SETTINGS_FILE;
     if (path.startsWith(`${PI_AGENT_COMMANDS_DIR}/`)) {
       return path.replace(`${PI_AGENT_COMMANDS_DIR}/`, `${PI_AGENT_GLOBAL_COMMANDS_DIR}/`);
@@ -114,7 +121,7 @@ const capabilities: TargetCapabilities = {
   commands: 'native',
   agents: 'none',
   skills: 'native',
-  mcp: 'none',
+  mcp: 'native',
   hooks: 'partial',
   ignore: 'partial',
   // settings.json `defaultTools`; coarse but a real native surface at both scopes.
@@ -135,6 +142,7 @@ export const descriptor = {
   lintRules,
   lint: {
     hooks: lintHooks,
+    mcp: lintMcp,
     permissions: lintPermissions,
     ignore: lintIgnore,
   },
@@ -142,7 +150,7 @@ export const descriptor = {
   project,
   globalSupport: {
     capabilities,
-    detectionPaths: [PI_AGENT_GLOBAL_ROOT_FILE],
+    detectionPaths: [PI_AGENT_GLOBAL_ROOT_FILE, PI_AGENT_GLOBAL_MCP_FILE],
     layout: globalLayout,
   },
   importer: {
@@ -171,7 +179,7 @@ export const descriptor = {
   },
   mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
     if (resolvedPath !== PI_AGENT_SETTINGS_FILE && resolvedPath !== PI_AGENT_GLOBAL_SETTINGS_FILE) {
-      return null;
+      return mergePiMcp(existing, pending, newContent, resolvedPath);
     }
     // settings.json is the user's own file (~48 unrelated keys), so only
     // `defaultTools` is rewritten. Build on the pending write from this run
@@ -182,5 +190,5 @@ export const descriptor = {
     '.agents/skills/': 'consumer',
   },
   buildImportPaths: buildPiAgentImportPaths,
-  detectionPaths: [PI_AGENT_ROOT_FILE, PI_AGENT_SKILLS_DIR],
+  detectionPaths: [PI_AGENT_ROOT_FILE, PI_AGENT_SKILLS_DIR, PI_AGENT_MCP_FILE],
 } satisfies TargetDescriptor;

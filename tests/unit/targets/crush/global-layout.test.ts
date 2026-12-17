@@ -81,7 +81,7 @@ describe('crush descriptor global layout', () => {
     expect(caps.hooks).toBe('native');
     expect(caps.ignore).toBe('native');
     expect(caps.permissions).toBe('native');
-    expect(caps.commands).toBe('embedded');
+    expect(caps.commands).toBe('native');
     expect(caps.agents).toBe('none');
   });
 });

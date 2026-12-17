@@ -8,6 +8,7 @@ export const copilotContract: TargetPathContract = {
     '.github/hooks/agentsmesh.json',
     '.github/hooks/scripts/posttooluse-0.sh',
     '.github/instructions/typescript.instructions.md',
+    '.github/mcp.json',
     '.github/prompts/review.prompt.md',
     '.github/skills/api-generator/SKILL.md',
     '.github/skills/api-generator/references/route-checklist.md',

@@ -16,11 +16,11 @@ import {
   projectedAgentSkillDirName,
   serializeProjectedAgentSkill,
 } from '../projection/projected-agent-skill.js';
-import { commandSkillDirName, serializeCommandSkill } from '../codex-cli/command-skill.js';
 import {
   CRUSH_TARGET,
   CRUSH_ROOT_FILE,
   CRUSH_SKILLS_DIR,
+  CRUSH_COMMANDS_DIR,
   CRUSH_CONFIG_FILE,
   CRUSH_IGNORE,
 } from './constants.js';
@@ -38,8 +38,8 @@ export function generateSkills(canonical: CanonicalFiles): CrushOutput[] {
 
 export function generateCommands(canonical: CanonicalFiles): CrushOutput[] {
   return canonical.commands.map((command) => ({
-    path: `${CRUSH_SKILLS_DIR}/${commandSkillDirName(command.name)}/SKILL.md`,
-    content: serializeCommandSkill(command),
+    path: `${CRUSH_COMMANDS_DIR}/${command.name}.md`,
+    content: command.body.trim(),
   }));
 }
 

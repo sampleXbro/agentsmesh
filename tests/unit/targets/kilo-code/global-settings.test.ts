@@ -47,7 +47,14 @@ describe('emitKiloGlobalSettings — instructions key (additionalRules)', () => 
   it('emits instructions when a non-root rule explicitly targets kilo-code', () => {
     const canonical = makeCanonical({
       rules: [
-        { source: 'r.md', root: false, targets: ['kilo-code'], description: '', globs: [], body: 'x' },
+        {
+          source: 'r.md',
+          root: false,
+          targets: ['kilo-code'],
+          description: '',
+          globs: [],
+          body: 'x',
+        },
       ],
     });
     const result = emitKiloGlobalSettings(canonical, 'global', new Set(['rules']));
@@ -57,7 +64,14 @@ describe('emitKiloGlobalSettings — instructions key (additionalRules)', () => 
   it('does not emit instructions when the only non-root rule targets a different tool', () => {
     const canonical = makeCanonical({
       rules: [
-        { source: 'r.md', root: false, targets: ['claude-code'], description: '', globs: [], body: 'x' },
+        {
+          source: 'r.md',
+          root: false,
+          targets: ['claude-code'],
+          description: '',
+          globs: [],
+          body: 'x',
+        },
       ],
     });
     expect(emitKiloGlobalSettings(canonical, 'global', new Set(['rules']))).toEqual([]);
@@ -65,7 +79,9 @@ describe('emitKiloGlobalSettings — instructions key (additionalRules)', () => 
 
   it('does not emit instructions when only a root rule is present', () => {
     const canonical = makeCanonical({
-      rules: [{ source: '_root.md', root: true, targets: [], description: '', globs: [], body: 'x' }],
+      rules: [
+        { source: '_root.md', root: true, targets: [], description: '', globs: [], body: 'x' },
+      ],
     });
     expect(emitKiloGlobalSettings(canonical, 'global', new Set(['rules']))).toEqual([]);
   });
@@ -78,12 +94,16 @@ describe('emitKiloGlobalSettings — instructions key (additionalRules)', () => 
   });
 });
 
-describe('emitKiloGlobalSettings — mcp key transform', () => {
+import { generateMcp } from '../../../../src/targets/kilo-code/generator.js';
+
+describe('generateMcp — native Kilo wire format', () => {
   it('transforms a stdio server into { type: "local", command: [cmd, ...args] }', () => {
     const canonical = makeCanonical({
-      mcp: { mcpServers: { fs: { type: 'stdio', command: 'npx', args: ['-y', 'server'], env: {} } } },
+      mcp: {
+        mcpServers: { fs: { type: 'stdio', command: 'npx', args: ['-y', 'server'], env: {} } },
+      },
     });
-    const result = emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']));
+    const result = generateMcp(canonical);
     const parsed = JSON.parse(result[0]!.content) as { mcp: Record<string, unknown> };
     expect(parsed.mcp.fs).toEqual({ type: 'local', command: ['npx', '-y', 'server'] });
   });
@@ -94,7 +114,7 @@ describe('emitKiloGlobalSettings — mcp key transform', () => {
         mcpServers: { fs: { type: 'stdio', command: 'node', args: [], env: { KEY: 'v' } } },
       },
     });
-    const result = emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']));
+    const result = generateMcp(canonical);
     const parsed = JSON.parse(result[0]!.content) as { mcp: Record<string, unknown> };
     expect(parsed.mcp.fs).toEqual({ type: 'local', command: ['node'], environment: { KEY: 'v' } });
   });
@@ -102,10 +122,12 @@ describe('emitKiloGlobalSettings — mcp key transform', () => {
   it('transforms a url server into { type: "remote", url }', () => {
     const canonical = makeCanonical({
       mcp: {
-        mcpServers: { remote: { type: 'url', url: 'https://example.com/mcp', headers: {}, env: {} } },
+        mcpServers: {
+          remote: { type: 'url', url: 'https://example.com/mcp', headers: {}, env: {} },
+        },
       },
     });
-    const result = emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']));
+    const result = generateMcp(canonical);
     const parsed = JSON.parse(result[0]!.content) as { mcp: Record<string, unknown> };
     expect(parsed.mcp.remote).toEqual({ type: 'remote', url: 'https://example.com/mcp' });
   });
@@ -123,7 +145,7 @@ describe('emitKiloGlobalSettings — mcp key transform', () => {
         },
       },
     });
-    const result = emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']));
+    const result = generateMcp(canonical);
     const parsed = JSON.parse(result[0]!.content) as { mcp: Record<string, unknown> };
     expect(parsed.mcp.remote).toEqual({
       type: 'remote',
@@ -132,26 +154,32 @@ describe('emitKiloGlobalSettings — mcp key transform', () => {
     });
   });
 
-  it('includes description when present', () => {
+  it('does not send nonstandard descriptions to native Kilo', () => {
     const canonical = makeCanonical({
       mcp: {
         mcpServers: {
-          fs: { type: 'stdio', command: 'node', args: [], env: {}, description: 'Filesystem tools' },
+          fs: {
+            type: 'stdio',
+            command: 'node',
+            args: [],
+            env: {},
+            description: 'Filesystem tools',
+          },
         },
       },
     });
-    const result = emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']));
+    const result = generateMcp(canonical);
     const parsed = JSON.parse(result[0]!.content) as { mcp: Record<string, unknown> };
-    expect((parsed.mcp.fs as Record<string, unknown>).description).toBe('Filesystem tools');
+    expect((parsed.mcp.fs as Record<string, unknown>).description).toBeUndefined();
   });
 
   it('does not emit mcp when canonical.mcp is null', () => {
-    expect(emitKiloGlobalSettings(makeCanonical(), 'global', new Set(['mcp']))).toEqual([]);
+    expect(generateMcp(makeCanonical())).toEqual([]);
   });
 
   it('does not emit mcp when mcpServers is empty', () => {
     const canonical = makeCanonical({ mcp: { mcpServers: {} } });
-    expect(emitKiloGlobalSettings(canonical, 'global', new Set(['mcp']))).toEqual([]);
+    expect(generateMcp(canonical)).toEqual([]);
   });
 
   it('does not emit mcp when the mcp feature is disabled', () => {
@@ -162,8 +190,8 @@ describe('emitKiloGlobalSettings — mcp key transform', () => {
   });
 });
 
-describe('emitKiloGlobalSettings — combined output', () => {
-  it('emits both instructions and mcp in one JSON object when both apply', () => {
+describe('emitKiloGlobalSettings — scoped instructions', () => {
+  it('emits only instructions; the engine merges native MCP separately', () => {
     const canonical = makeCanonical({
       rules: [{ source: 'r.md', root: false, targets: [], description: '', globs: [], body: 'x' }],
       mcp: { mcpServers: { fs: { type: 'stdio', command: 'node', args: [], env: {} } } },
@@ -172,6 +200,6 @@ describe('emitKiloGlobalSettings — combined output', () => {
     expect(result).toHaveLength(1);
     const parsed = JSON.parse(result[0]!.content) as Record<string, unknown>;
     expect(parsed.instructions).toEqual(['rules/*.md']);
-    expect(parsed.mcp).toBeDefined();
+    expect(parsed.mcp).toBeUndefined();
   });
 });

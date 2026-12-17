@@ -24,9 +24,14 @@ export const ANTIGRAVITY_IGNORE_FILE = '.antigravityignore';
 export const ANTIGRAVITY_HOOKS_FILE = `${ANTIGRAVITY_DIR}/hooks.json`;
 export const ANTIGRAVITY_GLOBAL_HOOKS_FILE = '.gemini/config/hooks.json';
 
-export const ANTIGRAVITY_GLOBAL_ROOT = '.gemini/GEMINI.md';
+// The config variant is native to Antigravity and avoids writing the same file
+// as Gemini CLI when both targets are enabled globally.
+export const ANTIGRAVITY_GLOBAL_ROOT = '.gemini/config/GEMINI.md';
+export const ANTIGRAVITY_GLOBAL_ROOT_LEGACY = '.gemini/GEMINI.md';
 export const ANTIGRAVITY_GLOBAL_SKILLS_DIR = '.gemini/config/skills';
-export const ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR = '.gemini/antigravity/global_workflows';
+export const ANTIGRAVITY_GLOBAL_RULES_DIR = '.gemini/config/rules';
+export const ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR = '.gemini/config/global_workflows';
+export const ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY = '.gemini/antigravity/global_workflows';
 /** Global subagents, one directory per agent holding `agent.md`. */
 export const ANTIGRAVITY_GLOBAL_AGENTS_DIR = '.gemini/config/agents';
 export const ANTIGRAVITY_GLOBAL_MCP_CONFIG = '.gemini/config/mcp_config.json';

@@ -37,6 +37,8 @@ export const COPILOT_GLOBAL_AGENTS_MD = '.copilot/AGENTS.md';
 /** User-level MCP config (Copilot CLI). `mcpServers` key, distinct from the
  * project `.vscode/mcp.json` `servers` key. */
 export const COPILOT_GLOBAL_MCP = '.copilot/mcp-config.json';
+export const COPILOT_GLOBAL_INSTRUCTIONS_DIR = '.copilot/instructions';
+export const COPILOT_PROJECT_CLI_MCP = '.github/mcp.json';
 
 /** User-level hooks directory (Copilot CLI). Same `{version, hooks}` schema
  * as the project `.github/hooks/` directory. */

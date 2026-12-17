@@ -59,6 +59,7 @@ export const globalLayout: TargetLayout = {
       KIRO_GLOBAL_SKILLS_DIR,
       KIRO_GLOBAL_AGENTS_DIR,
       KIRO_GLOBAL_AGENTS_SKILLS_DIR,
+      KIRO_HOOKS_DIR,
     ],
     files: [KIRO_GLOBAL_STEERING_AGENTS_MD, KIRO_GLOBAL_IGNORE],
     coOwnedFiles: [KIRO_GLOBAL_MCP_FILE],
@@ -82,10 +83,6 @@ export const globalLayout: TargetLayout = {
     }
     if (path === KIRO_IGNORE) {
       return KIRO_GLOBAL_IGNORE;
-    }
-    // Skip hooks in global mode
-    if (path.startsWith(`${KIRO_HOOKS_DIR}/`)) {
-      return null;
     }
     return path;
   },

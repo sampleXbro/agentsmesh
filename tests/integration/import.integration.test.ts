@@ -464,7 +464,7 @@ features: [agents]
 
   it.each([
     ['gemini-cli', '.gemini/skills/am-agent-reviewer/SKILL.md', '.gemini/agents/reviewer.md'],
-    ['cline', '.cline/skills/am-agent-reviewer/SKILL.md', '.cline/agents.yaml'],
+    ['cline', '.cline/skills/am-agent-reviewer/SKILL.md', '.cline/agents/reviewer.yaml'],
     ['codex-cli', '.agents/skills/am-agent-reviewer/SKILL.md', '.codex/agents/reviewer.toml'],
     [
       'windsurf',

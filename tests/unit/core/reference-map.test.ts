@@ -108,8 +108,8 @@ describe('buildReferenceMap', () => {
     ];
     const refs = buildReferenceMap('antigravity', can, config(['antigravity']), 'global');
 
-    expect(refs.get('.agentsmesh/rules/_root.md')).toBe('.gemini/GEMINI.md');
-    expect(refs.get('.agentsmesh/rules/typescript.md')).toBe('.gemini/GEMINI.md');
+    expect(refs.get('.agentsmesh/rules/_root.md')).toBe('.gemini/config/GEMINI.md');
+    expect(refs.get('.agentsmesh/rules/typescript.md')).toBe('.gemini/config/rules/typescript.md');
     expect(refs.get('.agentsmesh/skills/post-feature-qa/SKILL.md')).toBe(
       '.gemini/config/skills/post-feature-qa/SKILL.md',
     );
@@ -136,10 +136,10 @@ describe('buildReferenceMap', () => {
     const refs = buildReferenceMap('antigravity', can, config(['antigravity']), 'global');
 
     expect(refs.get('.agentsmesh/commands/deploy.md')).toBe(
-      '.gemini/antigravity/global_workflows/deploy.md',
+      '.gemini/config/global_workflows/deploy.md',
     );
     expect(refs.get('.agentsmesh/commands/review.md')).toBe(
-      '.gemini/antigravity/global_workflows/review.md',
+      '.gemini/config/global_workflows/review.md',
     );
   });
 

@@ -6,9 +6,7 @@
  *   - `.deepagents/skills/`    — skill bundles (+ commands projected as skills)
  *   - `.deepagents/agents/`    — native subagent files
  *   - `.mcp.json`              — MCP servers (standard format)
- *   - `~/.deepagents/hooks.json` — lifecycle hooks (global scope only; no
- *     declarative importer mode fits its bespoke array shape, so this is
- *     imperative — see `global-hooks.ts`)
+ *   - `.deepagents/hooks.json` — lifecycle hooks (v2 and legacy, both scopes)
  *   - `~/.deepagents/config.toml` — shell.allow_list permissions (global scope
  *     only — see `global-permissions.ts`)
  */
@@ -18,7 +16,7 @@ import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createImportReferenceNormalizer } from '../../core/reference/import-rewriter.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { runDescriptorImport } from '../import/descriptor-import-runner.js';
-import { importDeepagentsCliGlobalHooks } from './global-hooks.js';
+import { importDeepagentsNativeHooks } from './native-hooks.js';
 import { importDeepagentsCliGlobalPermissions } from './global-permissions.js';
 import {
   DEEPAGENTS_CLI_TARGET,
@@ -45,8 +43,8 @@ export async function importFromDeepagentsCli(
     scope === 'global' ? DEEPAGENTS_CLI_GLOBAL_SKILLS_DIR : DEEPAGENTS_CLI_SKILLS_DIR;
   await importEmbeddedSkills(projectRoot, skillsDir, DEEPAGENTS_CLI_TARGET, results, normalize);
 
+  await importDeepagentsNativeHooks(projectRoot, results);
   if (scope === 'global') {
-    await importDeepagentsCliGlobalHooks(projectRoot, results);
     await importDeepagentsCliGlobalPermissions(projectRoot, results);
   }
 

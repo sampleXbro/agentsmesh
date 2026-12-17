@@ -1,87 +1,97 @@
-/**
- * Manual global-scope MCP import for Kilo Code.
- *
- * At global scope, MCP servers live under the `mcp` key inside the shared
- * `~/.config/kilo/kilo.jsonc` (kilo.ai/docs/automate/mcp/using-in-kilo-code)
- * — a different schema (`type: 'local'|'remote'`, array `command`,
- * `environment` key) than the project-scope `mcpServers` file the descriptor
- * importer's generic `mcpJson` mode expects. Read and transform it here,
- * mirroring the equivalent OpenCode import (same underlying config format).
- */
-
+/** Read current Kilo MCP config in both scopes and older project MCP files. */
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { join } from 'node:path';
 import type { ImportResult } from '../../core/types.js';
 import type { McpServer } from '../../core/mcp-types.js';
+import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
+import { isRecord } from '../../utils/types/guards.js';
 import { writeMcpWithMerge } from '../import/mcp-merge.js';
-import { KILO_CODE_TARGET, KILO_GLOBAL_CONFIG_FILE } from './constants.js';
+import { importClaudeMcpEntries } from '../claude-code/mcp-format.js';
+import { fromKiloMcpServer, parseKiloConfig } from './mcp-format.js';
+import {
+  KILO_CODE_LEGACY_MCP_FILE,
+  KILO_CODE_MCP_FILE,
+  KILO_CODE_TARGET,
+  KILO_GLOBAL_CONFIG_FILE,
+} from './constants.js';
 
-function toStringRecord(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const out: Record<string, string> = {};
-  for (const [key, v] of Object.entries(value)) {
-    if (typeof v === 'string') out[key] = v;
-  }
-  return out;
-}
+const PROJECT_FILES = [
+  'opencode.jsonc',
+  'opencode.json',
+  'kilo.jsonc',
+  'kilo.json',
+  '.kilocode/opencode.jsonc',
+  '.kilocode/opencode.json',
+  '.kilocode/kilo.jsonc',
+  '.kilocode/kilo.json',
+  '.kilo/opencode.jsonc',
+  '.kilo/opencode.json',
+  '.kilo/kilo.jsonc',
+  '.kilo/kilo.json',
+];
 
-function parseKiloGlobalMcp(content: string): Record<string, McpServer> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return {};
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  const raw = (parsed as Record<string, unknown>).mcp;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+const GLOBAL_FILES = [
+  '.config/kilo/config.json',
+  '.config/kilo/opencode.jsonc',
+  '.config/kilo/opencode.json',
+  KILO_GLOBAL_CONFIG_FILE,
+  '.config/kilo/kilo.json',
+];
 
-  const out: Record<string, McpServer> = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const entry = value as Record<string, unknown>;
-    const description = typeof entry.description === 'string' ? entry.description : undefined;
-
-    if (typeof entry.url === 'string') {
-      out[name] = {
-        type: 'url',
-        url: entry.url,
-        headers: toStringRecord(entry.headers),
-        env: toStringRecord(entry.environment),
-        ...(description ? { description } : {}),
-      };
-      continue;
-    }
-    if (Array.isArray(entry.command) && entry.command.length > 0) {
-      const [command, ...args] = entry.command as unknown[];
-      if (typeof command !== 'string') continue;
-      out[name] = {
-        type: 'stdio',
-        command,
-        args: args.filter((a): a is string => typeof a === 'string'),
-        env: toStringRecord(entry.environment),
-        ...(description ? { description } : {}),
-      };
-    }
-  }
-  return out;
-}
-
-export async function importGlobalKiloMcp(
+/** Layer native settings over old MCP stores; never re-enable a disabled server. */
+export async function importKiloMcp(
   projectRoot: string,
   results: ImportResult[],
+  scope: TargetLayoutScope,
 ): Promise<void> {
-  const srcPath = join(projectRoot, KILO_GLOBAL_CONFIG_FILE);
-  const content = await readFileSafe(srcPath);
-  if (content === null) return;
-  const imported = parseKiloGlobalMcp(content);
-  if (Object.keys(imported).length === 0) return;
-  await writeMcpWithMerge(projectRoot, AB_MCP, imported);
-  results.push({
-    feature: 'mcp',
-    fromTool: KILO_CODE_TARGET,
-    fromPath: srcPath,
-    toPath: AB_MCP,
-  });
+  const legacy = scope === 'project' ? [KILO_CODE_LEGACY_MCP_FILE, KILO_CODE_MCP_FILE] : [];
+  const files = scope === 'project' ? PROJECT_FILES : GLOBAL_FILES;
+  const collected = new Map<string, { server: McpServer; path: string }>();
+  for (const relative of legacy) {
+    const path = join(projectRoot, relative);
+    const text = await readFileSafe(path);
+    const raw = text === null ? null : parseKiloConfig(text)?.mcpServers;
+    if (!isRecord(raw)) continue;
+    for (const [name, value] of Object.entries(raw)) {
+      if (isRecord(value) && (value.disabled === true || value.enabled === false)) {
+        collected.delete(name);
+        continue;
+      }
+      const server = importClaudeMcpEntries({ [name]: value })[name];
+      if (server) collected.set(name, { server, path });
+    }
+  }
+
+  // Native files deep-merge. Keep fields emitted by a lower layer until a
+  // higher layer overrides them; disabled-only overlays are common.
+  const native = new Map<string, { value: Record<string, unknown>; path: string }>();
+  for (const relative of files) {
+    const path = join(projectRoot, relative);
+    const text = await readFileSafe(path);
+    const raw = text === null ? null : parseKiloConfig(text)?.mcp;
+    if (!isRecord(raw)) continue;
+    for (const [name, value] of Object.entries(raw)) {
+      if (!isRecord(value)) continue;
+      native.set(name, { path, value: { ...native.get(name)?.value, ...value } });
+    }
+  }
+  for (const [name, { value, path }] of native) {
+    collected.delete(name);
+    const server = fromKiloMcpServer(value);
+    if (server) collected.set(name, { server, path });
+  }
+  if (collected.size === 0) return;
+  await writeMcpWithMerge(
+    projectRoot,
+    AB_MCP,
+    Object.fromEntries([...collected].map(([name, entry]) => [name, entry.server])),
+  );
+  for (const fromPath of new Set([...collected.values()].map(({ path }) => path))) {
+    results.push({ feature: 'mcp', fromTool: KILO_CODE_TARGET, fromPath, toPath: AB_MCP });
+  }
+}
+
+export function importGlobalKiloMcp(projectRoot: string, results: ImportResult[]): Promise<void> {
+  return importKiloMcp(projectRoot, results, 'global');
 }

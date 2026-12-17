@@ -15,10 +15,14 @@ export function commandSkillDirName(name: string): string {
   return `${CODEX_COMMAND_SKILL_PREFIX}${name}`;
 }
 
-export function serializeCommandSkill(command: CanonicalCommand): string {
+export function serializeCommandSkill(
+  command: CanonicalCommand,
+  options?: { disableModelInvocation?: true },
+): string {
   const frontmatter: Record<string, unknown> = {
     name: commandSkillDirName(command.name),
     description: command.description || undefined,
+    ...(options?.disableModelInvocation && { disableModelInvocation: true }),
     'x-agentsmesh-kind': 'command',
     'x-agentsmesh-name': command.name,
     'x-agentsmesh-allowed-tools':

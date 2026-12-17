@@ -136,7 +136,7 @@ describe('generateRules (augment-code)', () => {
     expect(generateRules(canonical)).toHaveLength(0);
   });
 
-  it('generates agent_requested rules for manual trigger', () => {
+  it('generates manual rules for manual trigger', () => {
     const canonical = makeCanonical({
       rules: [
         {
@@ -155,7 +155,7 @@ describe('generateRules (augment-code)', () => {
 
     expect(results).toHaveLength(1);
     expect(results[0].path).toBe(`${AUGMENT_CODE_RULES_DIR}/deploy.md`);
-    expect(results[0].content).toContain('type: agent_requested');
+    expect(results[0].content).toContain('type: manual');
     expect(results[0].content).toContain('description: Deployment checklist');
     expect(results[0].content).not.toContain('always_apply');
   });

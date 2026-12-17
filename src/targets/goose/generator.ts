@@ -4,7 +4,7 @@
  * Emits:
  *   - `.goosehints`                  — root rule + embedded non-root rules
  *   - `.agents/skills/`              — skill bundles
- *   - `.gooseignore`                 — ignore patterns
+ *   - `.goose/agents/`              — native custom agents
  *   - `.agents/plugins/agentsmesh/hooks/hooks.json` — lifecycle hooks
  *
  * MCP is NOT here: both of its files are merged into content agentsmesh does not
@@ -17,20 +17,9 @@ import { NO_OUTPUTS } from '../catalog/no-outputs.js';
 import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
-import {
-  projectedAgentSkillDirName,
-  serializeProjectedAgentSkill,
-} from '../projection/projected-agent-skill.js';
 import { commandSkillDirName, serializeCommandSkill } from '../codex-cli/command-skill.js';
 import { buildWrappedCommandHooks } from '../import/wrapped-command-hooks.js';
-import {
-  GOOSE_TARGET,
-  GOOSE_ROOT_FILE,
-  GOOSE_SKILLS_DIR,
-  GOOSE_IGNORE,
-  GOOSE_HOOKS_FILE,
-} from './constants.js';
-import { ignoreOutput } from '../catalog/ignore-output.js';
+import { GOOSE_TARGET, GOOSE_ROOT_FILE, GOOSE_SKILLS_DIR, GOOSE_HOOKS_FILE } from './constants.js';
 
 export type GooseOutput = FeatureGeneratorOutput;
 
@@ -48,14 +37,9 @@ export function generateCommands(canonical: CanonicalFiles): GooseOutput[] {
   }));
 }
 
-export function generateAgents(canonical: CanonicalFiles): GooseOutput[] {
-  return canonical.agents.map((agent) => ({
-    path: `${GOOSE_SKILLS_DIR}/${projectedAgentSkillDirName(agent.name)}/SKILL.md`,
-    content: serializeProjectedAgentSkill(agent),
-  }));
-}
+export { generateGooseAgents as generateAgents } from './agents.js';
 
-export const generateIgnore = ignoreOutput(GOOSE_IGNORE);
+export const generateIgnore = NO_OUTPUTS;
 
 export function generateHooks(canonical: CanonicalFiles): GooseOutput[] {
   return buildWrappedCommandHooks(canonical, GOOSE_HOOKS_FILE);

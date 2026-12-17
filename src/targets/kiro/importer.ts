@@ -111,10 +111,9 @@ async function importHooks(projectRoot: string, results: ImportResult[]): Promis
   const hooks: Hooks = {};
   for (const absPath of await readDirRecursiveNoSymlinks(join(projectRoot, KIRO_HOOKS_DIR))) {
     if (!absPath.endsWith('.json')) continue;
-    const parsed = parseKiroHookFile((await readFileSafe(absPath)) ?? '');
-    if (!parsed) continue;
-    hooks[parsed.event] ??= [];
-    hooks[parsed.event]!.push(parsed.entry);
+    for (const { event, entry } of parseKiroHookFile((await readFileSafe(absPath)) ?? '')) {
+      (hooks[event] ??= []).push(entry);
+    }
   }
   if (Object.keys(hooks).length === 0) return;
   const destPath = join(projectRoot, AB_HOOKS);
@@ -141,6 +140,6 @@ export async function importFromKiro(
   await importEmbeddedSkills(projectRoot, KIRO_SKILLS_DIR, KIRO_TARGET, results, normalize);
   if (scope === 'global') await importKiroGlobalPermissions(projectRoot, results);
   else await importKiroAgentPermissions(projectRoot, results);
-  if (scope === 'project') await importHooks(projectRoot, results);
+  await importHooks(projectRoot, results);
   return results;
 }

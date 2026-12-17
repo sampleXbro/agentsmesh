@@ -15,7 +15,7 @@
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
 import { ownedJsonKeysMerger } from '../../core/generate/json-owned-keys.js';
 import { mcpServersJsonMerger } from '../../core/generate/mcp-servers-merge.js';
-import { COPILOT_MCP_JSON, COPILOT_GLOBAL_MCP } from './constants.js';
+import { COPILOT_MCP_JSON, COPILOT_GLOBAL_MCP, COPILOT_PROJECT_CLI_MCP } from './constants.js';
 
 /** Per-server keys agentsmesh writes from canonical; everything else carries over. */
 const COPILOT_OWNED_SERVER_KEYS = [
@@ -29,7 +29,10 @@ const COPILOT_OWNED_SERVER_KEYS = [
 ];
 
 const mergeProjectMcpJson = ownedJsonKeysMerger([COPILOT_MCP_JSON], ['servers']);
-const mergeGlobalMcpConfig = mcpServersJsonMerger([COPILOT_GLOBAL_MCP], COPILOT_OWNED_SERVER_KEYS);
+const mergeGlobalMcpConfig = mcpServersJsonMerger(
+  [COPILOT_GLOBAL_MCP, COPILOT_PROJECT_CLI_MCP],
+  COPILOT_OWNED_SERVER_KEYS,
+);
 
 export const mergeCopilotMcpJson: GeneratedOutputMerger = (
   existing,

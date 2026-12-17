@@ -175,13 +175,11 @@ You are a security expert.
       fileExists(join(homeDir, '.kiro', 'skills', 'security-audit', 'SKILL.md'));
     });
 
-    it('generates Cline files in ~/.cline/data/settings/skills/', async () => {
+    it('generates Cline files in ~/.cline/skills/', async () => {
       const r = await runCli('generate --global --targets cline', projectDir);
       expect(r.exitCode).toBe(0);
 
-      fileExists(
-        join(homeDir, '.cline', 'data', 'settings', 'skills', 'security-audit', 'SKILL.md'),
-      );
+      fileExists(join(homeDir, '.cline', 'skills', 'security-audit', 'SKILL.md'));
     });
 
     it('generates Continue files in ~/.continue/', async () => {

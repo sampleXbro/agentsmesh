@@ -196,9 +196,17 @@ describe('targetDescriptorSchema', () => {
     ).not.toThrow();
   });
 
-  it('does not let scopeExtras satisfy a project-scope settings-backed capability', () => {
-    // scopeExtras runs at global scope only, so a project-scope native permissions
-    // capability still requires generatePermissions/emitScopedSettings.
+  it('accepts a project settings-backed capability through its explicit async emitter', () => {
+    expect(() =>
+      validateDescriptor({
+        ...minimalDescriptor,
+        capabilities: { ...minimalDescriptor.capabilities, hooks: 'native' },
+        projectScopeExtras: async () => [],
+      }),
+    ).not.toThrow();
+  });
+
+  it('does not let a global-only declaration satisfy a project settings-backed capability', () => {
     expect(() =>
       validateDescriptor({
         ...minimalDescriptor,

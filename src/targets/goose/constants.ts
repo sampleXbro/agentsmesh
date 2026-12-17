@@ -21,10 +21,13 @@ export const GOOSE_TARGET = 'goose';
 // Project-level paths
 export const GOOSE_ROOT_FILE = '.goosehints';
 export const GOOSE_SKILLS_DIR = '.agents/skills';
+export const GOOSE_AGENTS_DIR = '.goose/agents';
+export const GOOSE_SHARED_AGENTS_DIR = '.agents/agents';
 export const GOOSE_IGNORE = '.gooseignore';
 
 // Global-level paths (~/.config/goose/)
 export const GOOSE_GLOBAL_DIR = '.config/goose';
+export const GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR = `${GOOSE_GLOBAL_DIR}/agents`;
 export const GOOSE_GLOBAL_ROOT_FILE = `${GOOSE_GLOBAL_DIR}/.goosehints`;
 export const GOOSE_GLOBAL_IGNORE = `${GOOSE_GLOBAL_DIR}/.gooseignore`;
 // Goose's primary config: provider, model, GOOSE_MODE, CLI theme and the

@@ -224,26 +224,26 @@ describe('generateAgents (codex-cli) — branch coverage', () => {
     expect(results).toHaveLength(1);
     expect(results[0]!.path).toBe(`${CODEX_AGENTS_DIR}/minimal.toml`);
     expect(results[0]!.content).toContain('name = "minimal"');
-    expect(results[0]!.content).not.toContain('description');
+    expect(results[0]!.content).toContain('description = "minimal"');
     expect(results[0]!.content).not.toContain('model');
     // Empty body still produces developer_instructions block with empty content.
     expect(results[0]!.content).toContain("developer_instructions = '''");
   });
 
-  it('maps permissionMode "deny" to sandbox_mode "read-only"', () => {
+  it('does not emit ineffective child sandbox overrides for canonical deny', () => {
     const canonical = makeCanonical({
       agents: [{ ...baseAgent(), name: 'denied', permissionMode: 'deny' }],
     });
     const out = generateAgents(canonical)[0]!.content;
-    expect(out).toContain('sandbox_mode = "read-only"');
+    expect(out).not.toContain('sandbox_mode');
   });
 
-  it('maps permissionMode "allow" to sandbox_mode "workspace-write"', () => {
+  it('does not emit ineffective child sandbox overrides for canonical allow', () => {
     const canonical = makeCanonical({
       agents: [{ ...baseAgent(), name: 'open', permissionMode: 'allow' }],
     });
     const out = generateAgents(canonical)[0]!.content;
-    expect(out).toContain('sandbox_mode = "workspace-write"');
+    expect(out).not.toContain('sandbox_mode');
   });
 
   it('omits sandbox_mode for unknown permissionMode values', () => {
@@ -252,6 +252,15 @@ describe('generateAgents (codex-cli) — branch coverage', () => {
     });
     const out = generateAgents(canonical)[0]!.content;
     expect(out).not.toContain('sandbox_mode');
+  });
+
+  it('uses the supported feature gate for an explicit whole-shell deny', () => {
+    const canonical = makeCanonical({
+      agents: [{ ...baseAgent(), disallowedTools: ['Bash'], mcpServers: ['mcp-a'] }],
+    });
+    const output = generateAgents(canonical)[0]!.content;
+    expect(output).toContain('[features]\nshell_tool = false');
+    expect(output).not.toContain('mcp_servers');
   });
 
   it('uses triple-double-quote escape when body contains triple-single-quote literals', () => {

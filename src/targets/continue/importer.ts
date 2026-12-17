@@ -1,3 +1,4 @@
+import { importClaudeMcpEntries } from '../claude-code/mcp-format.js';
 import { AB_MCP, AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import { dirname, extname, join } from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
@@ -28,6 +29,7 @@ function readMcpServers(content: string, extension: string): Record<string, McpS
     extension === '.json'
       ? (JSON.parse(content) as Record<string, unknown>)
       : ((parseYaml(content) as Record<string, unknown>) ?? {});
+  if (extension === '.json') return importClaudeMcpEntries(parsed?.mcpServers);
   const rawServers = parsed.mcpServers;
   if (!rawServers || typeof rawServers !== 'object' || Array.isArray(rawServers)) return {};
   const servers: Record<string, McpServer> = {};

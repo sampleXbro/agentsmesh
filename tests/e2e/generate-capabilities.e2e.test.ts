@@ -823,10 +823,10 @@ features: [rules, commands, agents, skills, mcp, ignore]
     );
     fileExists(join(dir, '.kilo', 'skills', 'api-generator', 'references', 'route-checklist.md'));
 
-    // MCP at .kilo/mcp.json with mcpServers wrapper.
-    const mcp = readJson(join(dir, '.kilo', 'mcp.json'));
-    expect(mcp).toHaveProperty('mcpServers');
-    expect(mcp).toHaveProperty('mcpServers.context7.command', 'npx');
+    // MCP at the same native path used by Kilo CLI and the editor.
+    const mcp = readJson(join(dir, 'kilo.jsonc'));
+    expect(mcp).toHaveProperty('mcp.context7.type', 'local');
+    expect(mcp).toHaveProperty('mcp.context7.command.0', 'npx');
 
     // Ignore uses .kilocodeignore (legacy filename, only natively-loaded ignore in kilo).
     fileContains(join(dir, '.kilocodeignore'), '.env');
@@ -834,7 +834,7 @@ features: [rules, commands, agents, skills, mcp, ignore]
 
     // Hooks and permissions are NOT projected (capabilities: 'none').
     fileNotExists(join(dir, '.kilo', 'hooks'));
-    fileNotExists(join(dir, 'kilo.jsonc'));
+    fileNotExists(join(dir, '.kilo', 'mcp.json'));
   });
 
   it('generates Antigravity rules, workflows, and skills with doc-aligned formats', async () => {
@@ -845,14 +845,14 @@ features: [rules, commands, skills]
     const result = await runCli('generate --targets antigravity', dir);
     expect(result.exitCode, result.stderr).toBe(0);
 
-    // Root rule is emitted as plain markdown without frontmatter.
+    // Antigravity requires a native trigger on every modular rule.
     fileContains(join(dir, '.agents', 'rules', 'general.md'), '# Standards');
     fileNotContains(join(dir, '.agents', 'rules', 'general.md'), 'root: true');
-    fileNotContains(join(dir, '.agents', 'rules', 'general.md'), '---');
+    fileContains(join(dir, '.agents', 'rules', 'general.md'), 'trigger: always_on');
 
-    // Non-root rules are plain markdown without canonical frontmatter.
     fileContains(join(dir, '.agents', 'rules', 'typescript.md'), '# TypeScript');
-    fileNotContains(join(dir, '.agents', 'rules', 'typescript.md'), 'globs:');
+    fileContains(join(dir, '.agents', 'rules', 'typescript.md'), 'trigger: glob');
+    fileContains(join(dir, '.agents', 'rules', 'typescript.md'), 'globs:');
 
     // Commands map to .agents/workflows/ as plain markdown.
     fileContains(join(dir, '.agents', 'workflows', 'review.md'), 'Review current changes');
@@ -929,7 +929,7 @@ features: [rules, skills, mcp]
     fileContains(join(dir, '.warp', '.mcp.json'), 'context7');
   });
 
-  it('generates Goose .goosehints, skills, and .gooseignore', async () => {
+  it('generates Goose native agents and skills without retired .gooseignore', async () => {
     dir = createCanonicalProject(`version: 1
 targets: [goose]
 features: [rules, skills, ignore]
@@ -967,7 +967,6 @@ features: [rules, skills, ignore]
       '.agentsmesh/skills/api-generator/template.ts',
       '.agentsmeshcache',
       '.goosehints',
-      '.gooseignore',
       'agentsmesh.yaml',
     ]);
 
@@ -981,7 +980,7 @@ features: [rules, skills, ignore]
       join(dir, '.agents', 'skills', 'api-generator', 'references', 'route-checklist.md'),
       'response schema',
     );
-    fileContains(join(dir, '.gooseignore'), '.env');
+    fileNotExists(join(dir, '.gooseignore'));
   });
 
   it('generates Aider CONVENTIONS.md, skills, and .aiderignore', async () => {

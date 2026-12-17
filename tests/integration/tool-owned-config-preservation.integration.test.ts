@@ -160,7 +160,6 @@ const MCP_CASES: readonly Case[] = [
   mcpCase('factory-droid', 'global', '.factory/mcp.json'),
   mcpCase('junie', 'project', '.junie/mcp/mcp.json'),
   mcpCase('junie', 'global', '.junie/mcp/mcp.json'),
-  mcpCase('kilo-code', 'project', '.kilo/mcp.json'),
   mcpCase('kimi-code', 'project', '.kimi-code/mcp.json'),
   mcpCase('kimi-code', 'global', '.kimi-code/mcp.json'),
   mcpCase('kiro', 'project', '.kiro/settings/mcp.json'),
@@ -197,7 +196,7 @@ const HOOK_CASES: readonly Case[] = [
     path: '.agents/hooks.json',
     base: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
     preserved: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
-    generated: (doc) => expect(doc.PreToolUse).toBeDefined(),
+    generated: (doc) => expect(doc['agentsmesh-generated']).toBeDefined(),
   },
   {
     target: 'antigravity',
@@ -206,16 +205,35 @@ const HOOK_CASES: readonly Case[] = [
     path: '.gemini/config/hooks.json',
     base: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
     preserved: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
-    generated: (doc) => expect(doc.PreToolUse).toBeDefined(),
+    generated: (doc) => expect(doc['agentsmesh-generated']).toBeDefined(),
   },
   wrappedHooksCase('codex-cli', 'project', '.codex/hooks.json'),
   wrappedHooksCase('codex-cli', 'global', '.codex/hooks.json'),
   wrappedHooksCase('cursor', 'project', '.cursor/hooks.json'),
   wrappedHooksCase('cursor', 'global', '.cursor/hooks.json'),
-  wrappedHooksCase('factory-droid', 'project', '.factory/hooks.json'),
-  wrappedHooksCase('factory-droid', 'global', '.factory/hooks.json'),
+  ...(['project', 'global'] as const).map(
+    (scope): Case => ({
+      target: 'factory-droid',
+      scope,
+      feature: 'hooks',
+      path: '.factory/hooks.json',
+      base: {
+        hooksDisabled: true,
+        PostToolUse: [{ matcher: 'Execute', hooks: [{ type: 'command', command: 'echo user' }] }],
+      },
+      preserved: { hooksDisabled: true },
+      generated: (doc) => {
+        expect(doc.hooks).toBeUndefined();
+        expect(doc.PostToolUse).toContainEqual({
+          matcher: 'Execute',
+          hooks: [{ type: 'command', command: 'echo user' }],
+        });
+        expect(doc.PreToolUse ?? doc.PostToolUse).toBeDefined();
+      },
+    }),
+  ),
   wrappedHooksCase('trae', 'project', '.trae/hooks.json'),
-  wrappedHooksCase('trae', 'global', '.trae-cn/hooks.json'),
+  wrappedHooksCase('trae', 'global', '.trae/hooks.json'),
   wrappedHooksCase('windsurf', 'project', '.windsurf/hooks.json'),
   wrappedHooksCase('windsurf', 'global', '.codeium/windsurf/hooks.json'),
 ];

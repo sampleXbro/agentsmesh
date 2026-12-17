@@ -15,10 +15,7 @@ import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import type { GenerateFeatureContext } from '../catalog/target.interface.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
-import {
-  projectedAgentSkillDirName,
-  serializeProjectedAgentSkill,
-} from '../projection/projected-agent-skill.js';
+export { generateAgents } from './agents.js';
 import { generateCommands as generatePrompts } from './prompts.js';
 import {
   ROVODEV_TARGET,
@@ -37,13 +34,6 @@ export function generateSkills(canonical: CanonicalFiles): RovodevOutput[] {
 }
 
 export const generateCommands = generatePrompts;
-
-export function generateAgents(canonical: CanonicalFiles): RovodevOutput[] {
-  return canonical.agents.map((agent) => ({
-    path: `${ROVODEV_SKILLS_DIR}/${projectedAgentSkillDirName(agent.name)}/SKILL.md`,
-    content: serializeProjectedAgentSkill(agent),
-  }));
-}
 
 /**
  * MCP is documented only at global scope (`~/.rovodev/mcp_config.json`); no

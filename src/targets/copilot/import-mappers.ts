@@ -4,7 +4,7 @@
  */
 
 import { AB_AGENTS, AB_COMMANDS, AB_RULES } from '../../core/canonical-paths.js';
-import { pruneUndefined } from '../import/shared-import-helpers.js';
+import { pruneUndefined, toCommaSeparatedGlobs } from '../import/shared-import-helpers.js';
 import { basename, join } from 'node:path';
 import { parseFrontmatter } from '../../utils/text/markdown.js';
 import {
@@ -52,7 +52,7 @@ export const copilotNewRuleMapper: ImportEntryMapper = async ({
     : relativePath;
   const destPath = join(destDir, destFileName);
   const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
-  const globs = toGlobsArray(
+  const globs = toCommaSeparatedGlobs(
     frontmatter.applyTo !== undefined ? frontmatter.applyTo : frontmatter.globs,
   );
   const canonicalFm = pruneUndefined({

@@ -8,7 +8,6 @@ import {
   generateSkills,
   generateHooks,
   generateMcp,
-  renderCopilotGlobalInstructions,
 } from './generator.js';
 import {
   COPILOT_INSTRUCTIONS,
@@ -25,6 +24,8 @@ import {
   COPILOT_GLOBAL_AGENTS_MD,
   COPILOT_GLOBAL_CLAUDE_SKILLS_DIR,
   COPILOT_GLOBAL_MCP,
+  COPILOT_GLOBAL_INSTRUCTIONS_DIR,
+  COPILOT_PROJECT_CLI_MCP,
   COPILOT_GLOBAL_HOOKS_DIR,
 } from './constants.js';
 import { importFromCopilot } from './importer.js';
@@ -72,7 +73,7 @@ const project: TargetLayout = {
     files: ['.github/copilot-instructions.md', '.github/hooks/agentsmesh.json'],
     // VS Code writes `.vscode/mcp.json` itself and the user's secret-prompt
     // `inputs` live there; agentsmesh owns only `servers`.
-    coOwnedFiles: [COPILOT_MCP_JSON],
+    coOwnedFiles: [COPILOT_MCP_JSON, COPILOT_PROJECT_CLI_MCP],
   },
   paths: {
     rulePath(slug, _rule) {
@@ -89,7 +90,6 @@ const project: TargetLayout = {
 
 const globalLayout: TargetLayout = {
   rootInstructionPath: COPILOT_GLOBAL_INSTRUCTIONS,
-  renderPrimaryRootInstruction: renderCopilotGlobalInstructions,
   outputFamilies: [
     { id: 'compat-agents', kind: 'additional', explicitPaths: [COPILOT_GLOBAL_AGENTS_MD] },
   ],
@@ -97,6 +97,7 @@ const globalLayout: TargetLayout = {
   managedOutputs: {
     dirs: [
       COPILOT_GLOBAL_AGENTS_DIR,
+      COPILOT_GLOBAL_INSTRUCTIONS_DIR,
       COPILOT_GLOBAL_SKILLS_DIR,
       COPILOT_GLOBAL_AGENTS_SKILLS_DIR,
       COPILOT_GLOBAL_CLAUDE_SKILLS_DIR,
@@ -112,8 +113,7 @@ const globalLayout: TargetLayout = {
       return COPILOT_GLOBAL_INSTRUCTIONS;
     }
     if (path.startsWith(`${COPILOT_INSTRUCTIONS_DIR}/`)) {
-      // Glob-scoped instructions aggregate into the single root instructions file in global mode
-      return COPILOT_GLOBAL_INSTRUCTIONS;
+      return COPILOT_GLOBAL_INSTRUCTIONS_DIR + path.slice(COPILOT_INSTRUCTIONS_DIR.length);
     }
     // Copilot CLI has no prompt-file/slash-command mechanism (no `prompts/`
     // entry in the official ~/.copilot config-dir reference; github/copilot-cli#618
@@ -148,9 +148,10 @@ const globalLayout: TargetLayout = {
     return null;
   },
   paths: {
-    rulePath(_slug, _rule) {
-      // Global mode uses single instructions file, not per-rule files
-      return COPILOT_GLOBAL_INSTRUCTIONS;
+    rulePath(slug, rule) {
+      return rule.root
+        ? COPILOT_GLOBAL_INSTRUCTIONS
+        : `${COPILOT_GLOBAL_INSTRUCTIONS_DIR}/${slug}.instructions.md`;
     },
     commandPath(_name, _config) {
       // No global commands surface (see globalCapabilities.commands = 'none').
@@ -190,6 +191,7 @@ export const descriptor = {
     capabilities: globalCapabilities,
     detectionPaths: [
       COPILOT_GLOBAL_INSTRUCTIONS,
+      COPILOT_GLOBAL_INSTRUCTIONS_DIR,
       COPILOT_GLOBAL_AGENTS_MD,
       COPILOT_GLOBAL_AGENTS_DIR,
       COPILOT_GLOBAL_SKILLS_DIR,

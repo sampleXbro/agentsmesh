@@ -26,6 +26,16 @@ export function assertParsableGeneratedFile(absPath: string, relPath: string): v
     parseToml(raw);
     return;
   }
+  if (relPath.startsWith('.cline/agents/') && (ext === '.yaml' || ext === '.yml')) {
+    const end = raw.indexOf('\n---', 3);
+    if (!raw.startsWith('---') || end < 0 || !raw.slice(end + 4).trim()) {
+      throw new Error(`Invalid Cline YAML-frontmatter and system prompt: ${relPath}`);
+    }
+    const header = YAML.parse(raw.slice(3, end));
+    if (!header?.name || !header?.description)
+      throw new Error(`Invalid Cline agent header: ${relPath}`);
+    return;
+  }
   if (ext === '.yaml' || ext === '.yml') {
     YAML.parse(raw);
     return;

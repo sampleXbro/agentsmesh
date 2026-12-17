@@ -1,3 +1,4 @@
+import { serializeClaudeMcp } from './mcp-format.js';
 /**
  * Generate Claude Code config files from canonical sources.
  */
@@ -110,7 +111,7 @@ export function generateAgents(canonical: CanonicalFiles): RulesOutput[] {
  */
 export function generateMcp(canonical: CanonicalFiles): RulesOutput[] {
   if (!canonical.mcp) return [];
-  const content = JSON.stringify({ mcpServers: canonical.mcp.mcpServers }, null, 2);
+  const content = serializeClaudeMcp(canonical.mcp);
   return [{ path: CLAUDE_MCP_JSON, content }];
 }
 

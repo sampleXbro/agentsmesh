@@ -32,6 +32,8 @@ describe('engine collision helpers', () => {
   });
 
   it('refreshes created, updated, and unchanged statuses from current content', () => {
+    const skipped = makeResult({ status: 'skipped', skipReason: 'preserve user-owned file' });
+    expect(refreshResultStatus(skipped)).toEqual(skipped);
     expect(refreshResultStatus(makeResult())).toEqual(makeResult({ status: 'created' }));
     expect(
       refreshResultStatus(makeResult({ currentContent: '# Old root', status: 'created' })),

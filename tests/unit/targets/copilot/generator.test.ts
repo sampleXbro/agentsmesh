@@ -517,7 +517,10 @@ describe('generateMcp (copilot)', () => {
       },
     });
     const results = generateMcp(canonical, { capability: { level: 'native' }, scope: 'project' });
-    expect(results).toHaveLength(1);
+    expect(results).toHaveLength(2);
+    expect(results[1]?.path).toBe('.github/mcp.json');
+    const cli = JSON.parse(results[1]!.content);
+    expect(cli.mcpServers[Object.keys(cli.mcpServers)[0]!].type).toBe('local');
     expect(results[0]!.path).toBe('.vscode/mcp.json');
     const parsed = JSON.parse(results[0]!.content) as { servers: Record<string, unknown> };
     expect(parsed).toHaveProperty('servers');

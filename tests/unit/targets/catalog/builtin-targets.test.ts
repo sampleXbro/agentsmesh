@@ -290,10 +290,10 @@ describe('capability resolution lockstep (gap #5 — single conversion guard)', 
     expect(resolveTargetFeatureGenerator('cline', 'agents', config)).toBeDefined();
   });
 
-  it('does not advertise a Cline global agent projection even when explicitly enabled', () => {
+  it('advertises native Cline agents regardless of the conversion flag', () => {
     const config = configWithAgentsConversion('cline', true);
     config.conversions = { agents_to_skills: { cline: { global: true } } };
-    expect(getEffectiveTargetSupportLevel('cline', 'agents', config, 'global')).toBe('none');
+    expect(getEffectiveTargetSupportLevel('cline', 'agents', config, 'global')).toBe('native');
     expect(getEffectiveTargetSupportLevel('cline', 'agents', config, 'project')).toBe('native');
   });
 

@@ -594,6 +594,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.github/hooks/agentsmesh.json',
       '.github/hooks/scripts/posttooluse-0.sh',
       '.github/instructions/typescript.instructions.md',
+      '.github/mcp.json',
       '.github/prompts/review.prompt.md',
       '.github/skills/qa/SKILL.md',
       '.vscode/mcp.json',
@@ -638,8 +639,8 @@ describe('generate: full canonical → all agents produce all supported outputs'
     });
     const paths = results.map((r) => r.path).sort();
     expect(paths).toEqual([
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
+      '.cline/agents/reviewer.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/mcp.json',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
@@ -779,8 +780,8 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.claude/settings.json',
       '.claude/skills/qa/SKILL.md',
       '.claudeignore',
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
+      '.cline/agents/reviewer.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/mcp.json',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
@@ -819,6 +820,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.github/hooks/agentsmesh.json',
       '.github/hooks/scripts/posttooluse-0.sh',
       '.github/instructions/typescript.instructions.md',
+      '.github/mcp.json',
       '.github/prompts/review.prompt.md',
       '.github/skills/qa/SKILL.md',
       '.junie/AGENTS.md',

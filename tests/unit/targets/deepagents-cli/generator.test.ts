@@ -322,5 +322,4 @@ describe('generateMcp (deepagents-cli)', () => {
 });
 
 // Hooks have no project-level generator at all (capabilities.hooks = 'none') —
-// see tests/unit/targets/deepagents-cli/global-hooks.test.ts for the
-// global-only `~/.deepagents/hooks.json` support wired via `scopeExtras`.
+// Native hooks are exercised in native-hooks.test.ts in both scopes.

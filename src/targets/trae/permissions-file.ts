@@ -1,109 +1,98 @@
-/**
- * Serializer for Trae's `~/.trae/permission/global.json`.
- *
- * Trae writes this file itself: granting a folder in the IDE appends to
- * `resourceAuthorization.filesystem`, and "Add to allowlist" appends to
- * `approval.commandRules`. Nothing in the file marks who wrote an entry, so
- * agentsmesh is strictly ADDITIVE here — it adds or updates the patterns and
- * paths canonical names and never removes, replaces or reorders anything else.
- * A permission dropped from `.agentsmesh/permissions.yaml` therefore stays in
- * `global.json` until it is removed in Trae; `lintPermissions` says so by name.
- *
- * Two more rules keep the write honest:
- *   - `permissions === null` (no canonical permissions.yaml) writes nothing at
- *     all, so a project that never configured permissions cannot lose grants.
- *   - only the containers agentsmesh needs are created, and only as empty
- *     objects/arrays. `shellSandbox`, `sceneRules`, `mcpRules`, `reviewer` and
- *     the `filesystem`/`network` defaults are real policy: a file that lacks
- *     them keeps lacking them.
- */
-
+/** Add representable rules to TRAE's co-owned settings, without weakening them. */
 import { stringList } from '../import/yaml-import-helpers.js';
 import type { Permissions } from '../../core/types.js';
-import { projectTraePermissions, TRAE_PROFILE_KEY } from './permissions-format.js';
+import { isRecord } from '../../utils/types/guards.js';
+import {
+  approvalOf,
+  legacyFlatEntries,
+  projectTraePermissions,
+  TRAE_PROFILE_KEY,
+} from './permissions-format.js';
 
 type Json = Record<string, unknown>;
+const RANK = { allow: 0, ask: 1, deny: 2 };
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseJsonObject(content: string | null): Json {
+function parseJsonObject(content: string | null): Json | null {
   if (content === null) return {};
   try {
     const parsed: unknown = JSON.parse(content);
-    if (isRecord(parsed)) return parsed;
+    return isRecord(parsed) ? parsed : null;
   } catch {
-    // Unparsable user config: fall back to a fresh document.
+    return null;
   }
-  return {};
 }
 
-/** A copy of `parent[key]`, or an empty object when it has to be created. */
 function branch(parent: Json, key: string): Json {
   const value = parent[key];
   return isRecord(value) ? { ...value } : {};
 }
 
-/** Appends projected paths; paths already authorized in Trae are never dropped. */
 function unionPaths(existing: unknown, projected: readonly string[]): string[] {
-  const out = stringList(existing);
-  for (const path of projected) {
-    if (!out.includes(path)) out.push(path);
-  }
-  return out;
+  return [...new Set([...stringList(existing), ...projected])];
 }
 
-/** Adds or updates the projected patterns; every other rule keeps its own fields. */
-function applyBucket(rules: Json, bucket: string, projected: Json): void {
-  if (Object.keys(projected).length === 0) return;
-  const merged = branch(rules, bucket);
+function mergeNamedRules(existing: Json, projected: Json): Json {
+  const result = new Map(Object.entries(existing));
   for (const [pattern, rule] of Object.entries(projected)) {
-    const previous = merged[pattern];
-    merged[pattern] = isRecord(previous) ? { ...previous, ...(rule as Json) } : rule;
+    const old = result.get(pattern);
+    const previousApproval = approvalOf(old);
+    const nextApproval = approvalOf(rule);
+    if (
+      previousApproval !== null &&
+      nextApproval !== null &&
+      RANK[previousApproval] > RANK[nextApproval]
+    )
+      continue;
+    result.set(pattern, isRecord(old) ? { ...old, ...(rule as Json) } : rule);
   }
-  rules[bucket] = merged;
+  return Object.fromEntries(result);
 }
 
-/**
- * Merge canonical permissions into an existing `global.json`. `null` means
- * "leave the file alone": either canonical manages no permissions at all, or it
- * grants nothing Trae can express.
- */
 export function serializeTraePermissions(
   permissions: Permissions | null,
   existingContent: string | null,
 ): string | null {
   if (permissions === null) return null;
-  const projection = projectTraePermissions(permissions);
-  const { readWrite, readOnly } = projection.filesystem;
-  const { exact, prefix } = projection.commandRules;
-  const nothingToAdd =
-    readWrite.length === 0 &&
-    readOnly.length === 0 &&
-    Object.keys(exact).length === 0 &&
-    Object.keys(prefix).length === 0;
-  if (nothingToAdd) return null;
-
+  const { filesystem, commandRules, mcpRules } = projectTraePermissions(permissions);
+  const hasCommands = Object.keys(commandRules).length > 0;
+  const hasMcp = Object.keys(mcpRules).length > 0;
+  const hasPaths = filesystem.readWrite.length > 0 || filesystem.readOnly.length > 0;
+  if (!hasCommands && !hasMcp && !hasPaths) return null;
   const root = parseJsonObject(existingContent);
+  if (!root) return null;
 
-  const profiles = branch(root, 'customProfiles');
-  const profile = branch(profiles, TRAE_PROFILE_KEY);
-  const approval = branch(profile, 'approval');
-  const commandRules = branch(approval, 'commandRules');
-  applyBucket(commandRules, 'exact', exact);
-  applyBucket(commandRules, 'prefix', prefix);
-  approval.commandRules = commandRules;
-  profile.approval = approval;
-  profiles[TRAE_PROFILE_KEY] = profile;
-  root.customProfiles = profiles;
-
-  const authorization = branch(root, 'resourceAuthorization');
-  const filesystem = branch(authorization, 'filesystem');
-  filesystem.readWrite = unionPaths(filesystem.readWrite, readWrite);
-  filesystem.readOnly = unionPaths(filesystem.readOnly, readOnly);
-  authorization.filesystem = filesystem;
-  root.resourceAuthorization = authorization;
-
+  if (hasCommands || hasMcp) {
+    const profiles = branch(root, 'customProfiles');
+    const profile = branch(profiles, TRAE_PROFILE_KEY);
+    const approval = branch(profile, 'approval');
+    if (hasCommands) {
+      const existing = branch(approval, 'commandRules');
+      // Old AgentsMesh grouped keys were invalid on modern TRAE. Read them for
+      // migration, but don't activate dormant hooks/commands that canonical
+      // did not name. Keep the old data for explicit review or import.
+      const legacy = new Map(legacyFlatEntries(existing));
+      const requested = Object.fromEntries(
+        Object.entries(commandRules).map(([pattern, rule]) => {
+          const previous = legacy.get(pattern);
+          return [pattern, mergeNamedRules({ [pattern]: previous }, { [pattern]: rule })[pattern]];
+        }),
+      );
+      approval.commandRules = mergeNamedRules(existing, requested);
+    }
+    if (hasMcp) approval.mcpRules = mergeNamedRules(branch(approval, 'mcpRules'), mcpRules);
+    profile.approval = approval;
+    profiles[TRAE_PROFILE_KEY] = profile;
+    root.customProfiles = profiles;
+  }
+  if (hasPaths) {
+    const authorization = branch(root, 'resourceAuthorization');
+    const grants = branch(authorization, 'filesystem');
+    if (filesystem.readWrite.length)
+      grants.readWrite = unionPaths(grants.readWrite, filesystem.readWrite);
+    if (filesystem.readOnly.length)
+      grants.readOnly = unionPaths(grants.readOnly, filesystem.readOnly);
+    authorization.filesystem = grants;
+    root.resourceAuthorization = authorization;
+  }
   return JSON.stringify(root, null, 2) + '\n';
 }

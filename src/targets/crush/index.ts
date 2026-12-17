@@ -16,7 +16,6 @@
 import { AB_IGNORE, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
 import type { TargetDescriptor, TargetLayout } from '../catalog/target-descriptor.js';
-import { commandSkillDirName } from '../codex-cli/command-skill.js';
 import { projectedAgentSkillDirName } from '../projection/projected-agent-skill.js';
 import {
   generateRules,
@@ -38,6 +37,8 @@ import {
   CRUSH_TARGET,
   CRUSH_ROOT_FILE,
   CRUSH_SKILLS_DIR,
+  CRUSH_COMMANDS_DIR,
+  CRUSH_GLOBAL_COMMANDS_DIR,
   CRUSH_CONFIG_FILE,
   CRUSH_IGNORE,
   CRUSH_GLOBAL_ROOT_FILE,
@@ -64,7 +65,7 @@ const project: TargetLayout = {
   rootInstructionPath: CRUSH_ROOT_FILE,
   skillDir: CRUSH_SKILLS_DIR,
   managedOutputs: {
-    dirs: [CRUSH_SKILLS_DIR],
+    dirs: [CRUSH_SKILLS_DIR, CRUSH_COMMANDS_DIR],
     files: [CRUSH_ROOT_FILE, CRUSH_IGNORE],
     // Crush's own config file: providers, models and LSP settings the user
     // owns sit beside the keys agentsmesh writes.
@@ -75,7 +76,7 @@ const project: TargetLayout = {
       return CRUSH_ROOT_FILE;
     },
     commandPath(name) {
-      return `${CRUSH_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
+      return `${CRUSH_COMMANDS_DIR}/${name}.md`;
     },
     agentPath(name) {
       return `${CRUSH_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
@@ -87,7 +88,7 @@ const globalLayout: TargetLayout = {
   rootInstructionPath: CRUSH_GLOBAL_ROOT_FILE,
   skillDir: CRUSH_GLOBAL_SKILLS_DIR,
   managedOutputs: {
-    dirs: [CRUSH_GLOBAL_SKILLS_DIR],
+    dirs: [CRUSH_GLOBAL_SKILLS_DIR, CRUSH_GLOBAL_COMMANDS_DIR],
     files: [CRUSH_GLOBAL_ROOT_FILE, CRUSH_GLOBAL_IGNORE],
     coOwnedFiles: [CRUSH_GLOBAL_CONFIG_FILE],
   },
@@ -95,6 +96,9 @@ const globalLayout: TargetLayout = {
     if (path === CRUSH_ROOT_FILE) return CRUSH_GLOBAL_ROOT_FILE;
     if (path === CRUSH_CONFIG_FILE) return CRUSH_GLOBAL_CONFIG_FILE;
     if (path === CRUSH_IGNORE) return CRUSH_GLOBAL_IGNORE;
+    if (path.startsWith(`${CRUSH_COMMANDS_DIR}/`)) {
+      return CRUSH_GLOBAL_COMMANDS_DIR + path.slice(CRUSH_COMMANDS_DIR.length);
+    }
     if (path.startsWith(`${CRUSH_SKILLS_DIR}/`)) {
       return path.replace(`${CRUSH_SKILLS_DIR}/`, `${CRUSH_GLOBAL_SKILLS_DIR}/`);
     }
@@ -108,7 +112,7 @@ const globalLayout: TargetLayout = {
       return CRUSH_GLOBAL_ROOT_FILE;
     },
     commandPath(name) {
-      return `${CRUSH_GLOBAL_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
+      return `${CRUSH_GLOBAL_COMMANDS_DIR}/${name}.md`;
     },
     agentPath(name) {
       return `${CRUSH_GLOBAL_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
@@ -119,7 +123,7 @@ const globalLayout: TargetLayout = {
 const capabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
-  commands: 'embedded',
+  commands: 'native',
   agents: 'none',
   skills: 'native',
   mcp: 'native',
@@ -131,7 +135,7 @@ const capabilities: TargetCapabilities = {
 const globalCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
-  commands: 'embedded',
+  commands: 'native',
   agents: 'none',
   skills: 'native',
   mcp: 'native',
@@ -154,7 +158,7 @@ export const descriptor = {
     'No Crush config found (CRUSH.md, .crush/skills/, crush.json, or .crushignore).',
   lintRules,
   lint: { commands: lintCommands },
-  supportsConversion: { commands: true, agents: true },
+  supportsConversion: { agents: true },
   project,
   globalSupport: {
     capabilities: globalCapabilities,
@@ -162,6 +166,7 @@ export const descriptor = {
       CRUSH_GLOBAL_ROOT_FILE,
       CRUSH_GLOBAL_CONFIG_FILE,
       CRUSH_GLOBAL_SKILLS_DIR,
+      CRUSH_GLOBAL_COMMANDS_DIR,
       CRUSH_GLOBAL_IGNORE,
     ],
     layout: globalLayout,
@@ -196,7 +201,13 @@ export const descriptor = {
     },
   },
   buildImportPaths: buildCrushImportPaths,
-  detectionPaths: [CRUSH_ROOT_FILE, CRUSH_CONFIG_FILE, CRUSH_SKILLS_DIR, CRUSH_IGNORE],
+  detectionPaths: [
+    CRUSH_ROOT_FILE,
+    CRUSH_CONFIG_FILE,
+    CRUSH_SKILLS_DIR,
+    CRUSH_COMMANDS_DIR,
+    CRUSH_IGNORE,
+  ],
   sharedArtifacts: {
     '.crush/skills/': 'owner',
   },

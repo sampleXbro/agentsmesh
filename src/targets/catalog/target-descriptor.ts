@@ -343,6 +343,8 @@ export interface TargetDescriptor {
     scope: TargetLayoutScope,
     enabledFeatures: ReadonlySet<string>,
   ) => readonly { readonly path: string; readonly content: string }[];
+  /** Async project-only outputs that need the current files, including feature revocation. */
+  readonly projectScopeExtras?: ScopeExtrasFn;
   /** Optional target-specific merge strategy for generated outputs. */
   readonly mergeGeneratedOutputContent?: GeneratedOutputMerger;
   /**
@@ -359,7 +361,14 @@ export interface TargetDescriptor {
     projectRoot: string,
     canonical: CanonicalFiles,
     outputs: readonly { readonly path: string; readonly content: string }[],
-  ) => Promise<readonly { readonly path: string; readonly content: string }[]>;
+    scope: TargetLayoutScope,
+  ) => Promise<
+    readonly {
+      readonly path: string;
+      readonly content: string;
+      readonly skipReason?: string;
+    }[]
+  >;
   /**
    * When true, the target preserves manual-only activation semantics (e.g.
    * Cursor's `alwaysApply: false` without globs/description). Targets without

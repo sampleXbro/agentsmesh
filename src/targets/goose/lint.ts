@@ -51,3 +51,15 @@ export function lintMcp(canonical: CanonicalFiles, options?: unknown): LintDiagn
     ),
   ];
 }
+
+export function lintIgnore(canonical: CanonicalFiles): LintDiagnostic[] {
+  return canonical.ignore.length
+    ? [
+        createWarning(
+          '.agentsmesh/ignore',
+          'goose',
+          'Goose retired .gooseignore. Canonical ignore patterns are not projected and do not restrict access in Goose.',
+        ),
+      ]
+    : [];
+}

@@ -1,3 +1,4 @@
+import { toCommaSeparatedGlobs } from '../import/shared-import-helpers.js';
 /**
  * Antigravity-specific entry mappers for the descriptor-driven import runner.
  *
@@ -18,30 +19,39 @@ import {
 import type { ImportEntryMapper } from '../catalog/import-descriptor.js';
 import { canonicalAgentFileName } from './agents-format.js';
 
-/** Skips `general.md` (root) and the legacy `_root.md` file before serialization. */
-export const nonRootRuleMapper: ImportEntryMapper = async ({
-  relativePath,
-  normalizeTo,
-  destDir,
-}) => {
-  if (basename(relativePath) === 'general.md' || basename(relativePath) === '_root.md') return null;
-  const destPath = join(destDir, relativePath);
-  const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
-  return {
-    destPath,
-    toPath: `${AB_RULES}/${relativePath}`,
-    content: await serializeImportedRuleWithFallback(
+function mapRule(projectRules: boolean): ImportEntryMapper {
+  return async ({ relativePath, normalizeTo, destDir }) => {
+    if (basename(relativePath) === '_root.md') return null;
+    if (projectRules && basename(relativePath) === 'general.md') return null;
+    const destPath = join(destDir, relativePath);
+    const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
+    const rawGlobs = frontmatter.globs ?? frontmatter.glob;
+    const globs = rawGlobs === undefined ? undefined : toCommaSeparatedGlobs(rawGlobs);
+    const trigger = ['always_on', 'model_decision', 'manual', 'glob'].includes(
+      String(frontmatter.trigger),
+    )
+      ? frontmatter.trigger
+      : undefined;
+    return {
       destPath,
-      {
-        root: false,
-        description:
-          typeof frontmatter.description === 'string' ? frontmatter.description : undefined,
-        globs: Array.isArray(frontmatter.globs) ? frontmatter.globs : undefined,
-      },
-      body,
-    ),
+      toPath: `${AB_RULES}/${relativePath}`,
+      content: await serializeImportedRuleWithFallback(
+        destPath,
+        {
+          root: false,
+          description:
+            typeof frontmatter.description === 'string' ? frontmatter.description : undefined,
+          globs,
+          trigger,
+        },
+        body,
+      ),
+    };
   };
-};
+}
+
+export const nonRootRuleMapper = mapRule(true);
+export const globalRuleMapper = mapRule(false);
 
 /**
  * Flattens the global `<name>/agent.md` shape to a canonical `<name>.md` and

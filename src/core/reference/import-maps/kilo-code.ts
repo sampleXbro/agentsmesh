@@ -7,6 +7,7 @@ import {
   KILO_CODE_AGENTS_DIR,
   KILO_CODE_SKILLS_DIR,
   KILO_CODE_MCP_FILE,
+  KILO_CONFIG_FILE,
   KILO_CODE_LEGACY_RULES_DIR,
   KILO_CODE_LEGACY_WORKFLOWS_DIR,
   KILO_CODE_LEGACY_SKILLS_DIR,
@@ -68,6 +69,7 @@ export async function buildKiloCodeImportPaths(
     addSkillLikeMapping(refs, rel(projectRoot, absPath), KILO_CODE_SKILLS_DIR);
   }
   refs.set(KILO_CODE_MCP_FILE, '.agentsmesh/mcp.json');
+  refs.set(KILO_CONFIG_FILE, '.agentsmesh/mcp.json');
 
   // Project scope — legacy layout (so links inside imported legacy artifacts
   // also collapse back to canonical paths).

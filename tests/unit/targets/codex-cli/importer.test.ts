@@ -305,7 +305,7 @@ describe('importFromCodex: skills', () => {
     expect(content).toContain('name: pr-explorer');
     expect(content).toContain('description: Explore PRs');
     expect(content).toContain('model: gpt-5.3-codex-spark');
-    expect(content).toContain('permissionMode: read-only');
+    expect(content).not.toContain('permissionMode: read-only');
     expect(content).toContain('Focus on risk and test coverage.');
   });
 });

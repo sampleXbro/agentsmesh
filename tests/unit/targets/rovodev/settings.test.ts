@@ -60,28 +60,28 @@ describe('buildRovodevConfig (rovodev)', () => {
     const parsed = yamlParse(results[0].content) as {
       toolPermissions: { tools: Record<string, unknown> };
     };
-    expect(parsed.toolPermissions.tools.Read).toBe('allow');
+    expect(parsed.toolPermissions.tools.open_files).toBe('allow');
   });
 
-  it('emits toolPermissions.tools.bash.default for a bare "Bash" pattern', () => {
+  it('emits toolPermissions.bash.default for a bare "Bash" pattern', () => {
     const canonical = makeCanonical({ permissions: { allow: [], deny: ['Bash'] } });
     const results = buildRovodevConfig(canonical, new Set(['permissions']));
     const parsed = yamlParse(results[0].content) as {
-      toolPermissions: { tools: { bash: { default: string } } };
+      toolPermissions: { bash: { default: string } };
     };
-    expect(parsed.toolPermissions.tools.bash.default).toBe('deny');
+    expect(parsed.toolPermissions.bash.default).toBe('deny');
   });
 
-  it('emits toolPermissions.tools.bash.commands for "Bash(<command>)" patterns', () => {
+  it('emits toolPermissions.bash.commands for "Bash(<command>)" patterns', () => {
     const canonical = makeCanonical({
       permissions: { allow: [], deny: [], ask: ['Bash(git push:*)'] },
     });
     const results = buildRovodevConfig(canonical, new Set(['permissions']));
     const parsed = yamlParse(results[0].content) as {
-      toolPermissions: { tools: { bash: { commands: { command: string; permission: string }[] } } };
+      toolPermissions: { bash: { commands: { command: string; permission: string }[] } };
     };
-    expect(parsed.toolPermissions.tools.bash.commands).toEqual([
-      { command: 'git push', permission: 'ask' },
+    expect(parsed.toolPermissions.bash.commands).toEqual([
+      { command: String.raw`^git push(?:\s+.*)?$`, permission: 'ask' },
     ]);
   });
 
@@ -98,21 +98,22 @@ describe('buildRovodevConfig (rovodev)', () => {
   it('emits both eventHooks and toolPermissions when both enabled', () => {
     const canonical = makeCanonical({
       hooks: HOOKS,
-      permissions: { allow: ['Read'], deny: ['Bash(rm -rf:*)'], ask: ['Write'] },
+      permissions: { allow: ['Read'], deny: ['Bash(rm -rf:*)'], ask: ['create_file'] },
     });
     const results = buildRovodevConfig(canonical, new Set(['hooks', 'permissions']));
     expect(results).toHaveLength(1);
     const parsed = yamlParse(results[0].content) as {
       eventHooks: unknown;
       toolPermissions: {
-        tools: { Read: string; Write: string; bash: { commands: unknown[] } };
+        tools: { open_files: string; create_file: string };
+        bash: { commands: unknown[] };
       };
     };
     expect(parsed.eventHooks).toEqual(HOOKS);
-    expect(parsed.toolPermissions.tools.Read).toBe('allow');
-    expect(parsed.toolPermissions.tools.Write).toBe('ask');
-    expect(parsed.toolPermissions.tools.bash.commands).toEqual([
-      { command: 'rm -rf', permission: 'deny' },
+    expect(parsed.toolPermissions.tools.open_files).toBe('allow');
+    expect(parsed.toolPermissions.tools.create_file).toBe('ask');
+    expect(parsed.toolPermissions.bash.commands).toEqual([
+      { command: String.raw`^rm -rf(?:\s+.*)?$`, permission: 'deny' },
     ]);
   });
 });
@@ -132,29 +133,13 @@ describe('mergeRovodevConfig (rovodev)', () => {
     expect(merged.eventHooks).toEqual(HOOKS);
   });
 
-  it('falls back to {} base when existing YAML is invalid', () => {
-    const incoming = yamlStringify({ eventHooks: HOOKS });
-    const merged = yamlParse(mergeRovodevConfig('::: not: valid: yaml :::', incoming)) as Record<
-      string,
-      unknown
-    >;
-    expect(merged.eventHooks).toEqual(HOOKS);
-    expect(Object.keys(merged)).toEqual(['eventHooks']);
-  });
-
-  it('falls back to {} base when existing YAML parses to an array', () => {
-    const incoming = yamlStringify({ eventHooks: HOOKS });
-    const merged = yamlParse(mergeRovodevConfig('- a\n- b', incoming)) as Record<string, unknown>;
-    expect(merged.eventHooks).toEqual(HOOKS);
-    expect(Object.keys(merged)).toEqual(['eventHooks']);
-  });
-
-  it('falls back to {} base when existing YAML parses to a scalar', () => {
-    const incoming = yamlStringify({ eventHooks: HOOKS });
-    const merged = yamlParse(mergeRovodevConfig('42', incoming)) as Record<string, unknown>;
-    expect(merged.eventHooks).toEqual(HOOKS);
-    expect(Object.keys(merged)).toEqual(['eventHooks']);
-  });
+  it.each(['::: not: valid: yaml :::', '- a\n- b', '42'])(
+    'preserves existing non-map or malformed YAML: %s',
+    (existing) => {
+      const incoming = yamlStringify({ eventHooks: HOOKS });
+      expect(mergeRovodevConfig(existing, incoming)).toBe(existing);
+    },
+  );
 
   it('returns existing unchanged when incoming YAML is a scalar', () => {
     const existing = yamlStringify({ theme: 'dark' });

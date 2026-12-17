@@ -7,7 +7,9 @@ import {
   writeFileAtomic,
   mkdirp,
 } from '../../utils/filesystem/fs.js';
-import { serializeImportedAgent } from '../projection/projected-agent-skill.js';
+import { serializeImportedAgentWithFallback } from '../import/import-metadata.js';
+import { isRecord } from '../../utils/types/guards.js';
+import { findWindowsPathIssues } from '../../utils/filesystem/windows-path-safety.js';
 import { CODEX_TARGET, CODEX_AGENTS_DIR } from './constants.js';
 import { parse as parseToml } from 'smol-toml';
 
@@ -18,53 +20,50 @@ export async function importCodexAgentsFromToml(
 ): Promise<void> {
   const agentsPath = join(projectRoot, CODEX_AGENTS_DIR);
   const agentsDestDir = join(projectRoot, AB_AGENTS);
-  try {
-    const agentFiles = await readDirRecursiveNoSymlinks(agentsPath);
-    const tomlFiles = agentFiles.filter((f) => f.endsWith('.toml'));
-    for (const srcPath of tomlFiles) {
-      const content = await readFileSafe(srcPath);
-      if (!content) continue;
-      const parsed = parseToml(content) as Record<string, unknown> | null;
-      if (!parsed || typeof parsed !== 'object') continue;
-      const name = typeof parsed.name === 'string' ? parsed.name : basename(srcPath, '.toml');
-      const description = typeof parsed.description === 'string' ? parsed.description : '';
-      const body =
-        typeof parsed.developer_instructions === 'string'
-          ? parsed.developer_instructions.trim()
-          : '';
-      const model = typeof parsed.model === 'string' ? parsed.model : '';
-      const sandbox = typeof parsed.sandbox_mode === 'string' ? parsed.sandbox_mode : '';
-      const permissionMode =
-        sandbox === 'read-only' ? 'read-only' : sandbox === 'workspace-write' ? 'allow' : '';
-      const mcpServers: string[] = Array.isArray(parsed.mcp_servers)
-        ? parsed.mcp_servers.filter((s): s is string => typeof s === 'string')
-        : [];
-      await mkdirp(agentsDestDir);
-      const destPath = join(agentsDestDir, `${name}.md`);
-      const normalizedBody = normalize(body, srcPath, destPath);
-      const agent = {
-        name,
-        description,
-        tools: [],
-        disallowedTools: [],
-        model,
-        permissionMode,
-        maxTurns: 0,
-        mcpServers,
-        hooks: {},
-        skills: [],
-        memory: '',
-      };
-      const outContent = serializeImportedAgent(agent, normalizedBody);
-      await writeFileAtomic(destPath, outContent);
-      results.push({
-        fromTool: CODEX_TARGET,
-        fromPath: srcPath,
-        toPath: `${AB_AGENTS}/${name}.md`,
-        feature: 'agents',
-      });
+  const agentFiles = await readDirRecursiveNoSymlinks(agentsPath);
+  const tomlFiles = agentFiles.filter((f) => f.endsWith('.toml'));
+  for (const srcPath of tomlFiles) {
+    const content = await readFileSafe(srcPath);
+    if (!content) continue;
+    let parsed: unknown;
+    try {
+      parsed = parseToml(content);
+    } catch {
+      continue;
     }
-  } catch {
-    /* CODEX_AGENTS_DIR may not exist */
+    if (!isRecord(parsed)) continue;
+    const candidate = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+    const name =
+      candidate &&
+      !candidate.startsWith('.') &&
+      !/[\\/]/.test(candidate) &&
+      findWindowsPathIssues(candidate).length === 0
+        ? candidate
+        : basename(srcPath, '.toml');
+    const body =
+      typeof parsed.developer_instructions === 'string' ? parsed.developer_instructions.trim() : '';
+    const frontmatter: Record<string, unknown> = {
+      name,
+      ...(typeof parsed.description === 'string' ? { description: parsed.description } : {}),
+      ...(typeof parsed.model === 'string' ? { model: parsed.model } : {}),
+    };
+    if (isRecord(parsed.features) && parsed.features.shell_tool === false) {
+      frontmatter['disallowed-tools'] = ['Bash'];
+    }
+    await mkdirp(agentsDestDir);
+    const destPath = join(agentsDestDir, `${name}.md`);
+    const normalizedBody = normalize(body, srcPath, destPath);
+    const outContent = await serializeImportedAgentWithFallback(
+      destPath,
+      frontmatter,
+      normalizedBody,
+    );
+    await writeFileAtomic(destPath, outContent);
+    results.push({
+      fromTool: CODEX_TARGET,
+      fromPath: srcPath,
+      toPath: `${AB_AGENTS}/${name}.md`,
+      feature: 'agents',
+    });
   }
 }

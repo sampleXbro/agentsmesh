@@ -31,13 +31,15 @@ import {
 import { project, globalLayout } from './layout.js';
 import { importFromRovodev } from './importer.js';
 import { mergeRovodevPromptsYaml } from './prompts-merge.js';
+import { lintAgents } from './agents.js';
 import { lintRules } from './linter.js';
-import { lintIgnore, lintMcp } from './lint.js';
+import { lintIgnore, lintMcp, lintPermissions } from './lint.js';
 import { buildRovodevConfig, mergeRovodevConfig } from './settings.js';
 import { mergeRovodevMcpJson } from './mcp-merge.js';
 import { buildRovodevImportPaths } from '../../core/reference/import-map-builders.js';
 import {
   ROVODEV_TARGET,
+  ROVODEV_AGENTS_DIR,
   ROVODEV_ROOT_FILE,
   ROVODEV_SKILLS_DIR,
   ROVODEV_PROMPTS_FILE,
@@ -57,13 +59,14 @@ export const target: TargetGenerators = {
   generateSkills,
   generateMcp,
   importFrom: importFromRovodev,
+  lint: lintAgents,
 };
 
 const capabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'native',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'partial',
   hooks: 'none',
@@ -75,12 +78,12 @@ const globalCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'native',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'native',
   hooks: 'native',
   ignore: 'partial',
-  permissions: 'native',
+  permissions: 'partial',
 };
 
 export const descriptor = {
@@ -99,8 +102,8 @@ export const descriptor = {
   lint: {
     ignore: lintIgnore,
     mcp: lintMcp,
+    permissions: lintPermissions,
   },
-  supportsConversion: { agents: true },
   project,
   globalSupport: {
     capabilities: globalCapabilities,
@@ -147,5 +150,5 @@ export const descriptor = {
     },
   },
   buildImportPaths: buildRovodevImportPaths,
-  detectionPaths: [ROVODEV_ROOT_FILE, ROVODEV_SKILLS_DIR, ROVODEV_PROMPTS_FILE],
+  detectionPaths: [ROVODEV_ROOT_FILE, ROVODEV_SKILLS_DIR, ROVODEV_PROMPTS_FILE, ROVODEV_AGENTS_DIR],
 } satisfies TargetDescriptor;

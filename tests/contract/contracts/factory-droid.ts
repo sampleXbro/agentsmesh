@@ -2,6 +2,7 @@ import type { TargetPathContract } from './types.js';
 
 export const factoryDroidContract: TargetPathContract = {
   generated: [
+    '.factory/.agentsmesh-hook-ownership.json',
     '.factory/commands/review.md',
     '.factory/droids/code-reviewer.md',
     '.factory/droids/researcher.md',

@@ -13,9 +13,12 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -32,8 +35,8 @@
         "keyChecks": []
       },
       "source": [
-        "https://aider.chat/docs/usage/conventions.html",
-        "https://aider.chat/docs/config/aider_conf.html"
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
       ],
       "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
@@ -313,9 +316,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://aider.chat/docs/config/aider_conf.html"
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -333,9 +337,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://aider.chat/docs/config/aider_conf.html"
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1162,13 +1167,15 @@
       "target": "antigravity",
       "feature": "additionalRules",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".gemini/GEMINI.md",
+      "maxAchievable": "native",
+      "path": ".gemini/config/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -1188,15 +1195,17 @@
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
       "source": [
         "https://antigravity.google/docs/rules/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "Generated rule files lack the required YAML trigger. Antigravity discards files without a valid trigger in .agents/rules/."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "antigravity",
@@ -1249,7 +1258,7 @@
       "feature": "commands",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/antigravity/global_workflows/review.md",
+      "path": ".gemini/config/global_workflows/review.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -1261,8 +1270,8 @@
         "https://antigravity.google/docs/migration/workflows-to-skills/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator writes .gemini/antigravity/global_workflows, not the documented .gemini/config/global_workflows directory."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "antigravity",
@@ -1293,16 +1302,23 @@
       "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "agentsmesh-generated"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/agentsmesh-generated/PostToolUse/*/hooks/*/command",
+            "kind": "string"
+          }
+        ]
       },
       "source": [
         "https://antigravity.google/docs/hooks/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator uses event names mapped to arrays at the top level. Antigravity expects named hook objects containing the event configurations."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "antigravity",
@@ -1314,17 +1330,22 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "PostToolUse"
+          "agentsmesh-generated"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/agentsmesh-generated/PostToolUse/*/hooks/*/command",
+            "kind": "string"
+          }
+        ]
       },
       "source": [
         "https://antigravity.google/docs/hooks/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator uses event names mapped to arrays at the top level. Antigravity expects named hook objects containing the event configurations."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "antigravity",
@@ -1457,7 +1478,7 @@
       "feature": "rules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/GEMINI.md",
+      "path": ".gemini/config/GEMINI.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -1466,9 +1487,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/google-gemini/gemini-cli/issues/16058"
+        "https://antigravity.google/docs/rules/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1482,15 +1503,17 @@
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
       "source": [
         "https://antigravity.google/docs/rules/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "Generated rule files lack the required YAML trigger. Antigravity discards files without a valid trigger in .agents/rules/."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "antigravity",
@@ -2296,7 +2319,7 @@
       "feature": "additionalRules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/data/settings/rules/typescript.md",
+      "path": ".cline/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -2309,8 +2332,8 @@
         "https://docs.cline.bot/customization/cline-rules"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generated .cline/data/settings/rules directory is not among the global rules search paths in the current SDK."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
@@ -2336,35 +2359,39 @@
       "target": "cline",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "yaml",
+      "maxAchievable": "native",
+      "path": ".cline/agents/code-reviewer.yaml",
+      "ext": ".yaml",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
         "https://docs.cline.bot/cli/cli-reference"
       ],
-      "verifiedAt": "2026-07-12",
-      "verdict": "rejected",
-      "rejectionReason": "CLI docs' ~/.cline/data/settings/ tree lists only providers.json, rules/, and skills/ - no agents.yaml or agents/ directory is documented at global scope; agents.yaml is project-only (.cline/agents.yaml)."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/agents.yaml",
+      "path": ".cline/agents/code-reviewer.yaml",
       "ext": ".yaml",
-      "format": "yaml",
+      "format": "md-frontmatter",
       "fingerprint": {
-        "topLevelKeys": [
-          "agents"
+        "topLevelKeys": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
         ],
-        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
@@ -2372,8 +2399,8 @@
         "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/tools/team/configured-agent-config.ts"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The SDK loads individual YAML files in the agents directory, not the generated combined .cline/agents.yaml manifest."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
@@ -2422,8 +2449,8 @@
       "feature": "hooks",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/hooks/posttooluse-0.sh",
-      "ext": ".sh",
+      "path": ".cline/hooks/PostToolUse.cjs",
+      "ext": ".cjs",
       "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
@@ -2431,19 +2458,20 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-hooks.ts"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The SDK matches hook basenames against event names. Generated indexed names such as posttooluse-0.sh do not match PostToolUse."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
       "feature": "hooks",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/hooks/posttooluse-0.sh",
-      "ext": ".sh",
+      "path": ".cline/hooks/PostToolUse.cjs",
+      "ext": ".cjs",
       "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
@@ -2451,11 +2479,12 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-hooks.ts"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The SDK matches hook basenames against event names. Generated indexed names such as posttooluse-0.sh do not match PostToolUse."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
@@ -2501,21 +2530,32 @@
       "target": "cline",
       "feature": "mcp",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".cline/data/settings/cline_mcp_settings.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "mcpServers"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://docs.cline.bot/mcp/mcp-overview"
       ],
-      "verifiedAt": "2026-07-12",
-      "verdict": "rejected",
-      "rejectionReason": "CLI docs' ~/.cline/data/settings/ tree lists only providers.json, rules/, and skills/ - no global MCP config path is documented; .cline/mcp.json is project-only."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
@@ -2583,19 +2623,19 @@
       "target": "cline",
       "feature": "rules",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": ".cline/data/settings/rules/typescript.md",
+      "maxAchievable": "native",
+      "path": ".agents/AGENTS.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://docs.cline.bot/customization/cline-rules"
       ],
-      "verifiedAt": "2026-07-12",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2624,7 +2664,7 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/data/settings/skills/api-generator/SKILL.md",
+      "path": ".cline/skills/api-generator/SKILL.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -2637,7 +2677,7 @@
       "source": [
         "https://docs.cline.bot/cli/cli-reference"
       ],
-      "verifiedAt": "2026-07-12",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -3098,9 +3138,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3116,9 +3158,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3806,14 +3850,21 @@
       "target": "copilot",
       "feature": "additionalRules",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".copilot/copilot-instructions.md",
+      "maxAchievable": "native",
+      "path": ".copilot/instructions/typescript.instructions.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "applyTo"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/applyTo",
+            "kind": "string"
+          }
+        ]
       },
       "source": [
         "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
@@ -4276,23 +4327,19 @@
       "target": "crush",
       "feature": "commands",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".config/crush/skills/am-command-review/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".config/crush/commands/review.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [
-          "name",
-          "x-agentsmesh-kind",
-          "x-agentsmesh-name"
-        ],
+        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://raw.githubusercontent.com/charmbracelet/crush/main/schema.json"
+        "https://github.com/charmbracelet/crush/blob/main/internal/commands/commands.go#L114-L180"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -4300,23 +4347,19 @@
       "target": "crush",
       "feature": "commands",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".crush/skills/am-command-review/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".crush/commands/review.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [
-          "name",
-          "x-agentsmesh-kind",
-          "x-agentsmesh-name"
-        ],
+        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://raw.githubusercontent.com/charmbracelet/crush/main/schema.json"
+        "https://github.com/charmbracelet/crush/blob/main/internal/commands/commands.go#L114-L180"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -5090,12 +5133,18 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.langchain.com/oss/javascript/deepagents/code/hooks"
+        "https://docs.langchain.com/oss/deepagents/code/hooks",
+        "https://github.com/langchain-ai/deepagents/blob/6521ce86f44d140e1037f1f5eabad7efa6342ebf/libs/code/HOOKS.md"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -5103,21 +5152,29 @@
       "target": "deepagents-cli",
       "feature": "hooks",
       "scope": "project",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".deepagents/hooks.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "hooks"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.langchain.com/oss/javascript/deepagents/code/hooks"
+        "https://docs.langchain.com/oss/deepagents/code/hooks",
+        "https://github.com/langchain-ai/deepagents/blob/6521ce86f44d140e1037f1f5eabad7efa6342ebf/libs/code/HOOKS.md"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "DeepAgents hooks are code-level createDeepAgent options; the CLI reads no project hook file."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "deepagents-cli",
@@ -5463,15 +5520,20 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "hooks"
+          "PostToolUse"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.factory.ai/reference/hooks-reference"
+        "https://docs.factory.com/harness/hooks"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -5485,15 +5547,20 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "hooks"
+          "PostToolUse"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.factory.ai/reference/hooks-reference"
+        "https://docs.factory.com/harness/hooks"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -6134,36 +6201,46 @@
       "target": "goose",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".agents/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".goose/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/agents/platform_extensions/summon.rs"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "goose",
       "feature": "agents",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".agents/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".goose/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/agents/platform_extensions/summon.rs"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6257,16 +6334,16 @@
         "keyChecks": []
       },
       "maxAchievable": "none",
-      "path": ".config/goose/.gooseignore",
+      "path": "",
       "ext": "",
       "format": "text",
       "source": [
-        "https://github.com/block/goose/pull/10359",
-        "https://github.com/block/goose/issues/10343"
+        "https://github.com/aaif-goose/goose/pull/10359",
+        "https://github.com/aaif-goose/goose/releases/tag/v1.44.0"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "rejected",
-      "rejectionReason": "FABRICATED: .gooseignore was retired upstream (PR #10359, 2026-07-15); goose reads no goose-specific ignore file today."
+      "rejectionReason": "Goose retired .gooseignore and no longer enforces a Goose-specific ignore file."
     },
     {
       "target": "goose",
@@ -6278,16 +6355,16 @@
         "keyChecks": []
       },
       "maxAchievable": "none",
-      "path": ".gooseignore",
+      "path": "",
       "ext": "",
       "format": "text",
       "source": [
-        "https://github.com/block/goose/pull/10359",
-        "https://github.com/block/goose/issues/10343"
+        "https://github.com/aaif-goose/goose/pull/10359",
+        "https://github.com/aaif-goose/goose/releases/tag/v1.44.0"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "rejected",
-      "rejectionReason": "FABRICATED: .gooseignore was retired upstream (PR #10359, 2026-07-15); goose reads no goose-specific ignore file today."
+      "rejectionReason": "Goose retired .gooseignore and no longer enforces a Goose-specific ignore file."
     },
     {
       "target": "goose",
@@ -7421,10 +7498,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://kilo.ai/docs/getting-started/settings",
+        "https://kilo.ai/docs/automate/mcp/using-in-cli",
         "https://kilo.ai/docs/automate/mcp/using-in-kilo-code"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -7433,19 +7510,22 @@
       "feature": "mcp",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".kilo/mcp.json",
-      "ext": ".json",
+      "path": "kilo.jsonc",
+      "ext": ".jsonc",
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "mcpServers"
+          "mcp"
         ],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kilo.ai/docs/automate/mcp/using-in-cli",
+        "https://kilo.ai/docs/automate/mcp/using-in-kilo-code"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -8127,19 +8207,37 @@
       "target": "kiro",
       "feature": "hooks",
       "scope": "global",
-      "maxAchievable": "partial",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".kiro/hooks/post-tool-use-1.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "version",
+          "hooks"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/*/trigger",
+            "kind": "string"
+          },
+          {
+            "pointer": "/hooks/*/action",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "prompt"
+            ]
+          }
+        ]
       },
-      "source": [],
-      "verifiedAt": "2026-07-11",
-      "verdict": "rejected",
-      "rejectionReason": "Kiro agent hooks are workspace-only (.kiro/hooks/*.kiro/hooks/*.json (v1 schema)); no global ~/.kiro/hooks/"
+      "source": [
+        "https://kiro.dev/docs/hooks/#hook-file-schema"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "kiro",
@@ -8376,7 +8474,7 @@
       "feature": "additionalRules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/rules/typescript.md",
+      "path": ".config/opencode/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8391,8 +8489,8 @@
         "https://opencode.ai/docs/config/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The emitted .opencode/rules files are outside the generated global instructions glob under .config/opencode/rules."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "opencode",
@@ -8426,7 +8524,7 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/agents/code-reviewer.md",
+      "path": ".config/opencode/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8447,8 +8545,8 @@
         "https://opencode.ai/docs/agents/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator keeps the project .opencode/agents prefix under home instead of writing to the documented .config/opencode/agents directory."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "opencode",
@@ -8485,7 +8583,7 @@
       "feature": "commands",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/commands/review.md",
+      "path": ".config/opencode/commands/review.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8499,8 +8597,8 @@
         "https://opencode.ai/docs/commands/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator keeps the project .opencode/commands prefix under home instead of writing to the documented .config/opencode/commands directory."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "opencode",
@@ -8628,9 +8726,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://opencode.ai/docs/mcp-servers/"
+        "https://opencode.ai/docs/mcp-servers/",
+        "https://opencode.ai/docs/migrate-v1/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8650,9 +8749,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://opencode.ai/docs/mcp-servers/"
+        "https://opencode.ai/docs/mcp-servers/",
+        "https://opencode.ai/docs/migrate-v1/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8745,7 +8845,7 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/skills/api-generator/SKILL.md",
+      "path": ".config/opencode/skills/api-generator/SKILL.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8763,8 +8863,8 @@
         "https://opencode.ai/docs/skills/"
       ],
       "verifiedAt": "2026-12-17",
-      "verdict": "rejected",
-      "rejectionReason": "The generator keeps the project .opencode/skills prefix under home instead of writing to the documented .config/opencode/skills directory."
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "opencode",
@@ -9422,41 +9522,63 @@
       "target": "pi-agent",
       "feature": "mcp",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".pi/agent/mcp.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "mcpServers"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
       },
       "source": [
-        "https://github.com/earendil-works/pi"
+        "https://docs.pi.dev/latest/mcp"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "Same as project scope: no MCP surface exists anywhere in pi."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "pi-agent",
       "feature": "mcp",
       "scope": "project",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".pi/mcp.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "mcpServers"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
       },
       "source": [
-        "https://github.com/earendil-works/pi"
+        "https://docs.pi.dev/latest/mcp"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "Pi has no MCP configuration surface; the extension system (loader.ts / settings-manager.ts) is unrelated to MCP servers."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "pi-agent",
@@ -10748,17 +10870,26 @@
       "target": "rovodev",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".rovodev/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".rovodev/subagents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "name",
+          "description",
+          "tools"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/tools",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/"
+        "https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"
       ],
       "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
@@ -10768,17 +10899,26 @@
       "target": "rovodev",
       "feature": "agents",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".rovodev/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".rovodev/subagents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "name",
+          "description",
+          "tools"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/tools",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/"
+        "https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"
       ],
       "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
@@ -10970,7 +11110,7 @@
       "target": "rovodev",
       "feature": "permissions",
       "scope": "global",
-      "maxAchievable": "native",
+      "maxAchievable": "partial",
       "path": ".rovodev/config.yml",
       "ext": ".yml",
       "format": "yaml",
@@ -10981,15 +11121,15 @@
         "requiredFrontmatter": [],
         "keyChecks": [
           {
-            "pointer": "/toolPermissions/tools",
-            "kind": "object"
+            "pointer": "/toolPermissions/bash/commands",
+            "kind": "array"
           }
         ]
       },
       "source": [
-        "https://support.atlassian.com/rovo/docs/manage-rovo-dev-cli-settings/"
+        "https://support.atlassian.com/rovo/docs/use-tools-in-rovo-dev-cli/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11221,7 +11361,7 @@
       "feature": "hooks",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".trae-cn/hooks.json",
+      "path": ".trae/hooks.json",
       "ext": ".json",
       "format": "json",
       "fingerprint": {
@@ -11230,12 +11370,17 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.trae.cn/ide_hook-configuration-reference"
+        "https://docs.trae.ai/ide/hook-configuration-reference"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11253,12 +11398,17 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.trae.cn/ide_hook-configuration-reference"
+        "https://docs.trae.ai/ide/hook-configuration-reference"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11286,7 +11436,7 @@
       "target": "trae",
       "feature": "ignore",
       "scope": "project",
-      "maxAchievable": "native",
+      "maxAchievable": "partial",
       "path": ".trae/.ignore",
       "ext": "",
       "format": "text",
@@ -11296,9 +11446,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://docs.trae.ai/ide/rules"
+        "https://docs.trae.ai/ide/ignore-files"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11360,12 +11510,18 @@
           "customProfiles"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/customProfiles/defaultCustomProfile/approval/commandRules",
+            "kind": "object"
+          }
+        ]
       },
       "source": [
+        "https://docs.trae.ai/ide/custom-global-permission-configuration-reference",
         "https://docs.trae.ai/ide/permission-and-approval"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },

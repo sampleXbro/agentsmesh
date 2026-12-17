@@ -14,7 +14,7 @@ import {
 describe('antigravity global layout — paths', () => {
   const layout = getTargetLayout('antigravity', 'global')!;
 
-  it('resolves rule path to .gemini/GEMINI.md (aggregate)', () => {
+  it('resolves additional rule path under .gemini/config/rules', () => {
     expect(
       layout.paths.rulePath('typescript', {
         source: 'typescript.md',
@@ -24,12 +24,12 @@ describe('antigravity global layout — paths', () => {
         globs: [],
         body: '',
       }),
-    ).toBe('.gemini/GEMINI.md');
+    ).toBe('.gemini/config/rules/typescript.md');
   });
 
-  it('resolves command path to .gemini/antigravity/global_workflows/', () => {
+  it('resolves command path to .gemini/config/global_workflows/', () => {
     expect(layout.paths.commandPath('deploy', {} as never)).toBe(
-      '.gemini/antigravity/global_workflows/deploy.md',
+      '.gemini/config/global_workflows/deploy.md',
     );
   });
 
@@ -47,22 +47,22 @@ describe('antigravity global layout — rewriteGeneratedPath', () => {
   const layout = getTargetLayout('antigravity', 'global')!;
   const rewrite = layout.rewriteGeneratedPath!;
 
-  it('rewrites .agents/rules/general.md to .gemini/GEMINI.md', () => {
-    expect(rewrite('.agents/rules/general.md')).toBe('.gemini/GEMINI.md');
+  it('rewrites .agents/rules/general.md to .gemini/config/GEMINI.md', () => {
+    expect(rewrite('.agents/rules/general.md')).toBe('.gemini/config/GEMINI.md');
   });
 
-  it('suppresses per-rule files (returns null)', () => {
-    expect(rewrite('.agents/rules/typescript.md')).toBeNull();
-    expect(rewrite('.agents/rules/testing.md')).toBeNull();
+  it('rebases modular rules', () => {
+    expect(rewrite('.agents/rules/typescript.md')).toBe('.gemini/config/rules/typescript.md');
+    expect(rewrite('.agents/rules/testing.md')).toBe('.gemini/config/rules/testing.md');
   });
 
   it('rewrites .agents/skills/ to .gemini/config/skills/', () => {
     expect(rewrite('.agents/skills/ts-pro/SKILL.md')).toBe('.gemini/config/skills/ts-pro/SKILL.md');
   });
 
-  it('rewrites .agents/workflows/ to .gemini/antigravity/global_workflows/', () => {
+  it('rewrites .agents/workflows/ to .gemini/config/global_workflows/', () => {
     expect(rewrite('.agents/workflows/deploy.md')).toBe(
-      '.gemini/antigravity/global_workflows/deploy.md',
+      '.gemini/config/global_workflows/deploy.md',
     );
   });
 

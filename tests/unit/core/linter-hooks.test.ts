@@ -71,18 +71,18 @@ describe('per-target lint.hooks hooks', () => {
     expect(diagnostics[0]?.message).toContain('Kiro hooks');
   });
 
-  it('warns that cline emits bash wrapper scripts that need a POSIX shell on Windows', () => {
+  it('warns about unsupported Cline hook matchers and events without warning about native dispatch', () => {
     const diagnostics = lintClineHooks(
       makeCanonical({
         PreToolUse: [{ matcher: '*', command: 'pnpm test' }],
+        UserPromptSubmit: [{ matcher: 'Bash', command: 'echo ignored' }],
+        Notification: [{ matcher: '*', command: 'echo unsupported' }],
       }),
     );
 
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]?.target).toBe('cline');
-    expect(diagnostics[0]?.level).toBe('warning');
-    expect(diagnostics[0]?.message).toContain('bash');
-    expect(diagnostics[0]?.message).toContain('Windows');
+    expect(diagnostics[0]?.message).toContain('UserPromptSubmit, Notification');
   });
 
   it('emits no cline hook diagnostics when hooks are empty', () => {

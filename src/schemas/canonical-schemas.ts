@@ -74,7 +74,9 @@ const stdioMcpServerSchema = baseMcpServerSchema
 
 const urlMcpServerSchema = baseMcpServerSchema
   .extend({
-    type: z.literal('url').describe('url transport — connects to a remote HTTP/SSE endpoint'),
+    type: z
+      .enum(['url', 'sse'])
+      .describe('Remote transport: url for Streamable HTTP, or sse for legacy SSE'),
     url: z.string().url().describe('Remote endpoint URL'),
     headers: z.record(z.string(), z.string()).default({}).describe('HTTP headers'),
   })

@@ -43,14 +43,14 @@ describe('deepagentsCliScopeExtras', () => {
     rmSync(projectRoot, { recursive: true, force: true });
   });
 
-  it('returns [] at project scope (both surfaces are global-only)', async () => {
+  it('only emits hooks at project scope (permissions are global-only)', async () => {
     const results = await deepagentsCliScopeExtras(
       FULL,
       projectRoot,
       'project',
       new Set(['hooks', 'permissions']),
     );
-    expect(results).toEqual([]);
+    expect(results.map((r) => r.path)).toEqual([DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE]);
   });
 
   it('emits both the hooks file and the config.toml at global scope', async () => {

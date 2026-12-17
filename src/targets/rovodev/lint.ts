@@ -12,6 +12,7 @@ import { unsupportedFeature } from '../../core/lint/capability-gap.js';
 import type { CanonicalFiles, LintDiagnostic } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createWarning } from '../../core/lint/shared/helpers.js';
+import { acceptsRovoPermission } from './permissions.js';
 
 export const lintIgnore = unsupportedFeature(
   'ignore',
@@ -30,4 +31,35 @@ export function lintMcp(canonical: CanonicalFiles, options?: unknown): LintDiagn
       'Rovo Dev only reads MCP servers from ~/.rovodev/mcp_config.json (global); project-level MCP is not projected.',
     ),
   ];
+}
+
+export function lintPermissions(canonical: CanonicalFiles, options?: unknown): LintDiagnostic[] {
+  const permissions = canonical.permissions;
+  if (!permissions) return [];
+  const all = [
+    ...(permissions.allow ?? []),
+    ...(permissions.deny ?? []),
+    ...(permissions.ask ?? []),
+  ];
+  if (!all.length) return [];
+  const scope = (options as { scope?: TargetLayoutScope } | undefined)?.scope;
+  if (scope !== 'global') {
+    return [
+      createWarning(
+        '.agentsmesh/permissions.yaml',
+        'rovodev',
+        'Rovo Dev CLI permission rules are user-scoped; project permissions are not projected.',
+      ),
+    ];
+  }
+  const unsupported = all.filter((rule) => !acceptsRovoPermission(rule));
+  return unsupported.length
+    ? [
+        createWarning(
+          '.agentsmesh/permissions.yaml',
+          'rovodev',
+          `Rovo Dev cannot represent these canonical permission rules: ${unsupported.join(', ')}.`,
+        ),
+      ]
+    : [];
 }

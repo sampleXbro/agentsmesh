@@ -106,24 +106,22 @@ export function generateIgnore(
   return [{ path: CLINE_IGNORE, content }];
 }
 
-/**
- * Generate .cline/mcp.json from canonical MCP config.
- * Cline uses mcpServers format compatible with canonical.
- * Project-only: the CLI reference documents `.cline/mcp.json` only under the
- * project-level `.cline/` tree — no global MCP path is documented.
- *
- * @param canonical - Loaded canonical files
- * @param ctx - Feature context (scope-gated: project only)
- * @returns Array with single output, or [] if no MCP or global scope
- */
-export function generateMcp(
-  canonical: CanonicalFiles,
-  ctx?: GenerateFeatureContext,
-): RulesOutput[] {
-  if (ctx?.scope === 'global') return [];
+/** Cline requires the exact camel-case name for Streamable HTTP. */
+export function generateMcp(canonical: CanonicalFiles): RulesOutput[] {
   if (!canonical.mcp || Object.keys(canonical.mcp.mcpServers).length === 0) return [];
-  const content = JSON.stringify({ mcpServers: canonical.mcp.mcpServers }, null, 2);
-  return [{ path: CLINE_MCP_SETTINGS, content }];
+  const mcpServers = Object.fromEntries(
+    Object.entries(canonical.mcp.mcpServers).map(([name, server]) => [
+      name,
+      'url' in server
+        ? {
+            type: server.type === 'sse' ? 'sse' : 'streamableHttp',
+            url: server.url,
+            headers: server.headers,
+          }
+        : { type: 'stdio', command: server.command, args: server.args, env: server.env },
+    ]),
+  );
+  return [{ path: CLINE_MCP_SETTINGS, content: JSON.stringify({ mcpServers }, null, 2) }];
 }
 
 export const generatePermissions = NO_OUTPUTS;

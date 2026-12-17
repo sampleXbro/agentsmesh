@@ -1,3 +1,4 @@
+import { importClaudeMcpEntries } from './mcp-format.js';
 import { AB_AGENTS, AB_COMMANDS, AB_IGNORE, AB_MCP, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
 import type { TargetDescriptor, TargetLayout } from '../catalog/target-descriptor.js';
@@ -200,6 +201,7 @@ export const descriptor = {
     mcp: {
       feature: 'mcp',
       mode: 'mcpJson',
+      decodeMcpServers: importClaudeMcpEntries,
       source: { project: [CLAUDE_MCP_JSON], global: [CLAUDE_GLOBAL_MCP_JSON] },
       canonicalDir: '.agentsmesh',
       canonicalFilename: AB_MCP,

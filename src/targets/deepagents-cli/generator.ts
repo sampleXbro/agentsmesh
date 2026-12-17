@@ -1,3 +1,4 @@
+import { serializeClaudeMcp } from '../claude-code/mcp-format.js';
 /**
  * Generate Deep Agents CLI target outputs from canonical files.
  *
@@ -56,7 +57,7 @@ export function generateAgents(canonical: CanonicalFiles): DeepagentsCliOutput[]
 
 export function generateMcp(canonical: CanonicalFiles): DeepagentsCliOutput[] {
   if (!canonical.mcp || Object.keys(canonical.mcp.mcpServers).length === 0) return [];
-  const content = JSON.stringify({ mcpServers: canonical.mcp.mcpServers }, null, 2);
+  const content = serializeClaudeMcp(canonical.mcp);
   return [{ path: DEEPAGENTS_CLI_MCP_FILE, content }];
 }
 

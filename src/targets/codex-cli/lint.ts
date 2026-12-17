@@ -20,6 +20,8 @@ const CODEX_DROPPED_AGENT_FIELDS: readonly (keyof CanonicalAgent)[] = [
   'hooks',
   'skills',
   'memory',
+  'mcpServers',
+  'permissionMode',
 ];
 
 /** Wired as `generators.lint` so it runs whenever lint runs, not only with the `rules` feature. */
@@ -27,14 +29,16 @@ export function lintAgents(canonical: CanonicalFiles): LintDiagnostic[] {
   const diagnostics: LintDiagnostic[] = [];
   for (const agent of canonical.agents) {
     const dropped = CODEX_DROPPED_AGENT_FIELDS.filter((field) =>
-      hasAgentValue(agent, field),
+      field === 'disallowedTools'
+        ? agent.disallowedTools.some((name) => name !== 'Bash')
+        : hasAgentValue(agent, field),
     ).sort();
     if (dropped.length === 0) continue;
     diagnostics.push(
       createWarning(
         agent.source,
         'codex-cli',
-        'Codex agent TOML supports name, description, developer_instructions, model, sandbox_mode and mcp_servers; ' +
+        'Codex agent permissions and MCP servers inherit from the parent session. ' +
           `canonical ${dropped.join(', ')} are not projected to ${CODEX_AGENTS_DIR}/${agent.name}.toml.`,
       ),
     );

@@ -74,14 +74,11 @@ describe('cleanupStaleGeneratedOutputs', () => {
 
   it('uses Antigravity global managed outputs for cleanup', async () => {
     mkdirSync(join(TEST_ROOT, '.gemini', 'config', 'skills', 'review'), { recursive: true });
-    mkdirSync(join(TEST_ROOT, '.gemini', 'antigravity', 'global_workflows'), { recursive: true });
+    mkdirSync(join(TEST_ROOT, '.gemini', 'config', 'global_workflows'), { recursive: true });
     writeFileSync(join(TEST_ROOT, '.gemini', 'GEMINI.md'), 'keep');
     writeFileSync(join(TEST_ROOT, '.gemini', 'config', 'skills', 'review', 'SKILL.md'), 'stale');
     writeFileSync(join(TEST_ROOT, '.gemini', 'config', 'mcp_config.json'), '{}');
-    writeFileSync(
-      join(TEST_ROOT, '.gemini', 'antigravity', 'global_workflows', 'deploy.md'),
-      'stale',
-    );
+    writeFileSync(join(TEST_ROOT, '.gemini', 'config', 'global_workflows', 'deploy.md'), 'stale');
     writeFileSync(join(TEST_ROOT, '.gemini', 'notes.md'), 'unrelated');
 
     await cleanupStaleGeneratedOutputs({
@@ -97,9 +94,9 @@ describe('cleanupStaleGeneratedOutputs', () => {
     );
     // Co-owned: Antigravity's UI writes per-server keys into this file.
     expect(existsSync(join(TEST_ROOT, '.gemini', 'config', 'mcp_config.json'))).toBe(true);
-    expect(
-      existsSync(join(TEST_ROOT, '.gemini', 'antigravity', 'global_workflows', 'deploy.md')),
-    ).toBe(false);
+    expect(existsSync(join(TEST_ROOT, '.gemini', 'config', 'global_workflows', 'deploy.md'))).toBe(
+      false,
+    );
     expect(existsSync(join(TEST_ROOT, '.gemini', 'notes.md'))).toBe(true);
   });
 

@@ -13,7 +13,7 @@
  * round-trip cleanly.
  */
 
-import { AB_AGENTS, AB_COMMANDS, AB_IGNORE, AB_MCP, AB_RULES } from '../../core/canonical-paths.js';
+import { AB_AGENTS, AB_COMMANDS, AB_IGNORE, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetGenerators } from '../catalog/target.interface.js';
 import type { TargetDescriptor } from '../catalog/target-descriptor.js';
 import {
@@ -44,6 +44,7 @@ import {
   KILO_CODE_SKILLS_DIR,
   KILO_CODE_MCP_FILE,
   KILO_CODE_IGNORE,
+  KILO_CONFIG_FILE,
   KILO_GLOBAL_CONFIG_FILE,
 } from './constants.js';
 import { importFromKiloCode } from './importer.js';
@@ -79,7 +80,7 @@ export const descriptor = {
   generators: target,
   capabilities,
   emptyImportMessage:
-    'No Kilo Code config found (AGENTS.md, .kilo/rules, .kilo/commands, .kilo/agents, .kilo/skills, .kilo/mcp.json, .kilocodeignore, .kilocode/, or .kilocodemodes).',
+    'No Kilo Code config found (AGENTS.md, .kilo/rules, .kilo/commands, .kilo/agents, .kilo/skills, kilo.json[c], .kilocodeignore, .kilocode/, or .kilocodemodes).',
   lintRules,
   lint: {
     hooks: lintHooks,
@@ -153,20 +154,6 @@ export const descriptor = {
       extensions: ['.md'],
       map: kiloAgentMapper,
     },
-    mcp: {
-      feature: 'mcp',
-      mode: 'mcpJson',
-      // Global scope has no `source.global`: at global scope MCP servers are
-      // a key inside the shared kilo.jsonc (different schema entirely — see
-      // `mcp` key in kilo.ai/docs/automate/mcp/using-in-kilo-code), imported
-      // manually by importGlobalMcp() in importer.ts instead of this generic
-      // mcpJson-file mode.
-      source: {
-        project: [KILO_CODE_MCP_FILE, KILO_CODE_LEGACY_MCP_FILE],
-      },
-      canonicalDir: '.agentsmesh',
-      canonicalFilename: AB_MCP,
-    },
     ignore: {
       feature: 'ignore',
       mode: 'flatFile',
@@ -185,6 +172,10 @@ export const descriptor = {
     KILO_CODE_COMMANDS_DIR,
     KILO_CODE_AGENTS_DIR,
     KILO_CODE_SKILLS_DIR,
+    KILO_CONFIG_FILE,
+    'kilo.json',
+    '.kilo/kilo.jsonc',
+    '.kilo/kilo.json',
     KILO_CODE_MCP_FILE,
     KILO_CODE_LEGACY_RULES_DIR,
     KILO_CODE_LEGACY_WORKFLOWS_DIR,

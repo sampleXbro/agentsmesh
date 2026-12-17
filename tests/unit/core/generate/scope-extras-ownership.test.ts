@@ -61,6 +61,9 @@ const AGENTSMESH_OWNED: readonly string[] = [
   'copilot .copilot/hooks/scripts/pretooluse-0.sh',
   // The plugin fixture's scope marker, written into its own managed dir.
   'rich-plugin .rich/scope-info.txt',
+  // Private generated fingerprints, not vendor hook configuration.
+  'factory-droid .factory/.agentsmesh-hook-ownership.json',
+  'trae .trae/.agentsmesh-hook-ownership.json',
 ];
 
 /**
@@ -87,6 +90,12 @@ const SELF_MERGED: readonly string[] = [
   // global-permissions.ts:34-35 -> permissions-format.ts:99-105 sets only
   // `shell.allow_list` and `startup.mode`.
   'deepagents-cli .deepagents/config.toml',
+  // native-hooks.ts reads existing groups and removes only its owned group.
+  'deepagents-cli .deepagents/hooks.json',
+  // Each hooks.ts reads the destination and checks stored hashes before
+  // replacing/removing groups, retaining authored events and settings.
+  'factory-droid .factory/hooks.json',
+  'trae .trae/hooks.json',
   // global-permissions.ts:34-35 -> permissions-toml.ts:51-67 replaces only the
   // owned profile keys under `agents.profiles`.
   'warp .warp/settings.toml',
@@ -187,9 +196,11 @@ afterAll(() => {
 async function emittedPaths(): Promise<string[]> {
   const rows: string[] = [];
   for (const descriptor of allDescriptors) {
-    const extras = descriptor.globalSupport?.scopeExtras;
-    if (!extras) continue;
     for (const scope of ['global', 'project'] as const) {
+      const extras =
+        (scope === 'project' ? descriptor.projectScopeExtras : undefined) ??
+        descriptor.globalSupport?.scopeExtras;
+      if (!extras) continue;
       const results = await extras(canonicalFixture(), root, scope, FEATURES);
       for (const result of results) rows.push(`${descriptor.id} ${result.path}`);
     }
@@ -201,9 +212,11 @@ describe('scopeExtras ownership invariant', () => {
   it('accounts for every path a scopeExtras generator emits', async () => {
     const unaccounted: string[] = [];
     for (const descriptor of allDescriptors) {
-      const extras = descriptor.globalSupport?.scopeExtras;
-      if (!extras) continue;
       for (const scope of ['global', 'project'] as const) {
+        const extras =
+          (scope === 'project' ? descriptor.projectScopeExtras : undefined) ??
+          descriptor.globalSupport?.scopeExtras;
+        if (!extras) continue;
         for (const result of await extras(canonicalFixture(), root, scope, FEATURES)) {
           const key = `${descriptor.id} ${result.path}`;
           if (mergeClaims(descriptor, result.path)) continue;

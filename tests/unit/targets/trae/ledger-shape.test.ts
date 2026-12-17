@@ -45,18 +45,18 @@ describe('trae permissions ledger shape', () => {
 
     expect(file).toBeDefined();
     const json = JSON.parse(file!.content) as Record<string, never>;
-    expect(Object.keys(json)).toEqual(['customProfiles', 'resourceAuthorization']);
+    expect(Object.keys(json)).toEqual(['customProfiles']);
     expect(json).toMatchObject({
       customProfiles: {
         defaultCustomProfile: {
           approval: {
             commandRules: {
-              prefix: { 'npm run test': { approval: 'allow' }, curl: { approval: 'deny' } },
+              'npm run test *': { approval: 'allow' },
+              'curl *': { approval: 'deny' },
             },
           },
         },
       },
-      resourceAuthorization: { filesystem: { readWrite: [], readOnly: [] } },
     });
   });
 });
