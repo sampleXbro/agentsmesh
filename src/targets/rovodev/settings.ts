@@ -16,7 +16,15 @@
 
 import type { CanonicalFiles } from '../../core/types.js';
 import { isRecord } from '../../utils/types/guards.js';
-import { stringify as yamlStringify, parse as yamlParse } from 'yaml';
+import {
+  Document,
+  isMap,
+  parseDocument,
+  stringify as yamlStringify,
+  parse as yamlParse,
+} from 'yaml';
+import { isDeepStrictEqual } from 'node:util';
+import { mergeBashCommands } from './command-ownership.js';
 import { ROVODEV_GLOBAL_CONFIG_FILE } from './constants.js';
 import { buildToolPermissions } from './permissions.js';
 
@@ -71,53 +79,69 @@ function overlayPermissions(
     }
     combined.tools = Object.fromEntries(tools);
   }
-  if (isRecord(old.bash) && isRecord(incoming.bash)) {
-    const previous = old.bash;
+  if (isRecord(incoming.bash)) {
+    const previous = isRecord(old.bash) ? old.bash : {};
     const overlay = incoming.bash;
     const bash = { ...previous, ...overlay };
     if (previous.default !== undefined) {
       bash.default = preferRestrictive(previous.default, overlay.default);
     }
-    if (Array.isArray(previous.commands) && Array.isArray(overlay.commands)) {
-      const current: unknown[] = [...previous.commands];
-      for (const entry of overlay.commands) {
-        if (!isRecord(entry) || typeof entry.command !== 'string') continue;
-        const index = current.findIndex(
-          (value) => isRecord(value) && value.command === entry.command,
-        );
-        if (index < 0) current.push(entry);
-        else {
-          const value = current[index] as Record<string, unknown>;
-          current[index] = {
-            ...value,
-            permission: preferRestrictive(value.permission, entry.permission),
-          };
-        }
-      }
-      bash.commands = current;
-    }
+    // The list is reconciled on the YAML document so ownership is per entry.
+    if (previous.commands === undefined) delete bash.commands;
+    else bash.commands = previous.commands;
     combined.bash = bash;
   }
   return combined;
 }
 
+// Update changed keys in place, retaining YAML nodes and comments on native rules.
+function setChanged(doc: Document, path: string[], old: unknown, next: unknown): void {
+  if (isDeepStrictEqual(old, next)) return;
+  if (isRecord(old) && isRecord(next) && isMap(doc.getIn(path, true))) {
+    for (const [key, value] of Object.entries(next)) {
+      setChanged(doc, [...path, key], old[key], value);
+    }
+  } else {
+    doc.setIn(path, doc.createNode(next));
+  }
+}
+
 export function mergeRovodevConfig(existing: string | null, newContent: string): string {
-  if (existing === null || existing.trim() === '') return newContent;
+  const fresh = existing === null || existing.trim() === '';
+  const fallback = fresh ? newContent : existing;
+  const doc = fresh ? new Document({}) : parseDocument(existing);
+  if (doc.errors.length || !isMap(doc.contents)) return fallback;
   let base: unknown;
   let incoming: unknown;
   try {
-    base = yamlParse(existing);
+    base = doc.toJS();
     incoming = yamlParse(newContent);
   } catch {
-    return existing;
+    return fallback;
   }
-  if (!isRecord(base) || !isRecord(incoming)) return existing;
-  if (incoming.eventHooks !== undefined) base.eventHooks = incoming.eventHooks;
+  if (!isRecord(base) || !isRecord(incoming)) return fallback;
+  const desiredBash = isRecord(incoming.toolPermissions)
+    ? incoming.toolPermissions.bash
+    : undefined;
+  if (
+    fresh &&
+    !(isRecord(desiredBash) && Array.isArray(desiredBash.commands) && desiredBash.commands.length)
+  ) {
+    return newContent;
+  }
+  if (incoming.eventHooks !== undefined) doc.set('eventHooks', doc.createNode(incoming.eventHooks));
   if (isRecord(incoming.toolPermissions)) {
-    base.toolPermissions = overlayPermissions(
+    const combined = overlayPermissions(
       isRecord(base.toolPermissions) ? base.toolPermissions : {},
       incoming.toolPermissions,
     );
+    setChanged(doc, ['toolPermissions'], base.toolPermissions, combined);
+    mergeBashCommands(
+      doc,
+      isRecord(desiredBash) ? desiredBash.commands : undefined,
+      isRecord(combined.bash) && combined.bash.default === 'deny',
+      preferRestrictive,
+    );
   }
-  return yamlStringify(base);
+  return doc.toString();
 }

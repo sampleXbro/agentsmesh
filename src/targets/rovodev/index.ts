@@ -19,7 +19,8 @@
 
 import { AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
-import type { TargetDescriptor } from '../catalog/target-descriptor.js';
+import { globalOnly, type TargetDescriptor } from '../catalog/target-descriptor.js';
+import { cleanupEmptyRovoCommandProjection } from './settings-cleanup.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import {
   generateRules,
@@ -109,6 +110,7 @@ export const descriptor = {
     capabilities: globalCapabilities,
     detectionPaths: [ROVODEV_GLOBAL_DIR, ROVODEV_GLOBAL_ROOT_FILE, ROVODEV_GLOBAL_SKILLS_DIR],
     layout: globalLayout,
+    scopeExtras: globalOnly(cleanupEmptyRovoCommandProjection),
   },
   emitScopedSettings(
     canonical: CanonicalFiles,
@@ -120,7 +122,7 @@ export const descriptor = {
   },
   mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
     if (resolvedPath === ROVODEV_GLOBAL_CONFIG_FILE)
-      return mergeRovodevConfig(existing, newContent);
+      return mergeRovodevConfig(pending?.content ?? existing, newContent);
     return (
       mergeRovodevPromptsYaml(existing, pending, newContent, resolvedPath) ??
       mergeRovodevMcpJson(existing, pending, newContent, resolvedPath)

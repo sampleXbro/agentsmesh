@@ -106,7 +106,10 @@ function toCanonicalEntry(hookEntry: KiroHookEntry): { event: string; entry: Hoo
   return null;
 }
 
-export function parseKiroHookFile(content: string): Array<{ event: string; entry: HookEntry }> {
+export function parseKiroHookFile(
+  content: string,
+  onSkippedConfirmation?: (index: number) => void,
+): Array<{ event: string; entry: HookEntry }> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -116,8 +119,14 @@ export function parseKiroHookFile(content: string): Array<{ event: string; entry
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
   const file = parsed as Partial<KiroHookFile>;
   if (file.version !== 'v1' || !Array.isArray(file.hooks)) return [];
-  return file.hooks.flatMap((hook) => {
+  return file.hooks.flatMap((hook, index) => {
     if (!hook || typeof hook.trigger !== 'string') return [];
+    // The portable HookEntry has no execution gate. Even an unrecognized
+    // confirm shape must never become an unconditional command on export.
+    if (Object.hasOwn(hook, 'confirm')) {
+      onSkippedConfirmation?.(index);
+      return [];
+    }
     const entry = toCanonicalEntry(hook);
     return entry ? [entry] : [];
   });

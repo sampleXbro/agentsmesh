@@ -1,5 +1,5 @@
 import { AB_HOOKS, AB_ROOT_RULE, AB_RULES } from '../../core/canonical-paths.js';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import type { Hooks, ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createImportReferenceNormalizer } from '../../core/reference/import-rewriter.js';
@@ -14,6 +14,7 @@ import {
   readFileSafe,
   writeFileAtomic,
 } from '../../utils/filesystem/fs.js';
+import { logger } from '../../utils/output/logger.js';
 import { parseFrontmatter } from '../../utils/text/markdown.js';
 import { parseKiroHookFile, serializeCanonicalHooks } from './hook-format.js';
 import { importKiroAgentPermissions, importKiroGlobalPermissions } from './permissions-import.js';
@@ -111,7 +112,13 @@ async function importHooks(projectRoot: string, results: ImportResult[]): Promis
   const hooks: Hooks = {};
   for (const absPath of await readDirRecursiveNoSymlinks(join(projectRoot, KIRO_HOOKS_DIR))) {
     if (!absPath.endsWith('.json')) continue;
-    for (const { event, entry } of parseKiroHookFile((await readFileSafe(absPath)) ?? '')) {
+    const file = relative(projectRoot, absPath).replaceAll('\\', '/');
+    const entries = parseKiroHookFile((await readFileSafe(absPath)) ?? '', (index) => {
+      logger.warn(
+        `Skipping ${file} hooks[${index}]: canonical hooks cannot preserve Kiro confirmation.`,
+      );
+    });
+    for (const { event, entry } of entries) {
       (hooks[event] ??= []).push(entry);
     }
   }
