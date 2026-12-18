@@ -239,10 +239,13 @@ jobs:
             binary: agentsmesh-linux-x64
           - os: ubuntu-24.04-arm
             binary: agentsmesh-linux-arm64
-          - os: macos-latest
+          # Use native runners for each Darwin binary, not Rosetta.
+          - os: macos-26-intel
             binary: agentsmesh-darwin-x64
+            expected_arch: x86_64
           - os: macos-latest
             binary: agentsmesh-darwin-arm64
+            expected_arch: arm64
           - os: windows-latest
             binary: agentsmesh-windows-x64.exe
     runs-on: ${{ matrix.os }}
@@ -251,6 +254,15 @@ jobs:
         with:
           name: agentsmesh-binaries
           path: dist-bin
+
+      - name: Verify native macOS host architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.expected_arch }}
+        run: |
+          set -eux
+          test "$(uname -m)" = "$EXPECTED_ARCH"
 
       - name: Smoke-test the binary on its target OS
         shell: bash
