@@ -51,7 +51,7 @@ describe('CI binary smoke tests', () => {
 
   it('smoke-tests each native-runner-supported binary on its target OS', () => {
     // GitHub-hosted runners cover linux-x64 (ubuntu-latest), linux-arm64
-    // (ubuntu-24.04-arm), darwin-x64 (macos-latest), darwin-arm64 (macos-latest), and
+    // (ubuntu-24.04-arm), darwin-x64 (macos-26-intel), darwin-arm64 (macos-latest), and
     // windows-x64 (windows-latest). Every shipped binary must be smoked on
     // exactly one matching runner.
     const workflow = readCiWorkflow();
@@ -62,13 +62,32 @@ describe('CI binary smoke tests', () => {
     const pairs = matrix.map((m) => `${m.os}|${m.binary}`).sort();
     expect(pairs).toEqual(
       [
-        'macos-latest|agentsmesh-darwin-x64',
+        'macos-26-intel|agentsmesh-darwin-x64',
         'macos-latest|agentsmesh-darwin-arm64',
         'ubuntu-24.04-arm|agentsmesh-linux-arm64',
         'ubuntu-latest|agentsmesh-linux-x64',
         'windows-latest|agentsmesh-windows-x64.exe',
       ].sort(),
     );
+  });
+
+  it('checks both Darwin binaries on the expected native host architecture before running them', () => {
+    const job = readCiWorkflow().jobs['smoke-binaries']!;
+    const matrix = job.strategy?.matrix?.include ?? [];
+    const darwin = matrix.filter(({ binary }) => binary.startsWith('agentsmesh-darwin-'));
+    expect(Object.fromEntries(darwin.map(({ binary, expected_arch }) => [binary, expected_arch])))
+      .toEqual({ 'agentsmesh-darwin-x64': 'x86_64', 'agentsmesh-darwin-arm64': 'arm64' });
+    expect(job['runs-on']).toBe('${{ matrix.os }}');
+
+    const index = job.steps.findIndex((step) => step.name === 'Verify native macOS host architecture');
+    const smokeIndex = job.steps.findIndex((step) => String(step.run ?? '').includes('--version'));
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(index).toBeLessThan(smokeIndex);
+    expect(job.steps[index]).toMatchObject({
+      if: "runner.os == 'macOS'",
+      env: { EXPECTED_ARCH: '${{ matrix.expected_arch }}' },
+    });
+    expect(String(job.steps[index]?.run)).toContain('test "$(uname -m)" = "$EXPECTED_ARCH"');
   });
 
   it('smoke step exercises --version, init scaffold, generate, and check', () => {
