@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import * as tar from 'tar';
+import { writeTarFixture } from '../../../helpers/tar-fixture.js';
 import { vi } from 'vitest';
 import { runGenerate } from '../../../../src/cli/commands/generate.js';
 import { renderGenerate } from '../../../../src/cli/renderers/generate.js';
@@ -217,9 +217,18 @@ ship it
 
     await runGenerate({ global: true }, TEST_DIR, { printMatrix: false });
 
-    expect(readFileSync(join(TEST_DIR, '.gemini', 'GEMINI.md'), 'utf-8')).toContain(
-      'Use strict types.',
+    expect(readFileSync(join(TEST_DIR, '.gemini', 'config', 'GEMINI.md'), 'utf-8')).toContain(
+      '# Global Antigravity',
     );
+    const scopedRule = readFileSync(
+      join(TEST_DIR, '.gemini', 'config', 'rules', 'typescript.md'),
+      'utf-8',
+    );
+    expect(scopedRule).toContain('trigger: always_on');
+    expect(scopedRule).toContain('Use strict types.');
+    expect(
+      readFileSync(join(TEST_DIR, '.gemini', 'config', 'global_workflows', 'ship.md'), 'utf-8'),
+    ).toContain('ship it');
     expect(
       readFileSync(join(TEST_DIR, '.gemini', 'config', 'skills', 'review', 'SKILL.md'), 'utf-8'),
     ).toContain('Review carefully.');
@@ -889,7 +898,7 @@ description: "Local"
     writeFileSync(join(freshRulesDir, '_root.md'), '---\nroot: true\n---\n# Fresh cache\n');
 
     const tarball = join(TEST_DIR, 'refresh.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-refresh-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'org-refresh-v1.0.0');
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
     new Uint8Array(ab).set(new Uint8Array(tarballBytes));

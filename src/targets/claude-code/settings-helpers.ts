@@ -5,7 +5,7 @@
 import { AB_HOOKS, AB_MCP, AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import { join, dirname } from 'node:path';
 import type { ImportResult } from '../../core/types.js';
-import type { McpServer } from '../../core/types.js';
+import { importClaudeMcpEntries } from './mcp-format.js';
 import { getHookCommand, getHookPrompt, hasHookText } from '../../core/hook-command.js';
 import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
 import { writeMcpWithMerge } from '../import/mcp-merge.js';
@@ -31,10 +31,12 @@ export function claudeHooksToCanonical(hooks: Record<string, unknown>): Record<s
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object') continue;
       const e = entry as Record<string, unknown>;
-      const matcher = typeof e.matcher === 'string' ? e.matcher : '';
-      if (!matcher) continue;
+      if (e.matcher !== undefined && typeof e.matcher !== 'string') continue;
+      const matcher = e.matcher || '*';
       const hookList = Array.isArray(e.hooks) ? (e.hooks as Array<Record<string, unknown>>) : [];
       for (const hook of hookList) {
+        if (!hook || typeof hook !== 'object') continue;
+        if (hook.type !== undefined && hook.type !== 'prompt' && hook.type !== 'command') continue;
         const type = hook.type === 'prompt' ? 'prompt' : 'command';
         if (!hasHookText({ ...hook, type })) continue;
         const value =
@@ -100,8 +102,8 @@ export async function importMcpJson(
     return;
   }
 
-  if (parsed.mcpServers && typeof parsed.mcpServers === 'object') {
-    const servers = parsed.mcpServers as Record<string, McpServer>;
+  const servers = importClaudeMcpEntries(parsed?.mcpServers);
+  if (Object.keys(servers).length) {
     await writeMcpWithMerge(projectRoot, AB_MCP, servers);
     results.push({
       fromTool: 'claude-code',
@@ -128,8 +130,8 @@ export async function importSettings(projectRoot: string, results: ImportResult[
   }
 
   const alreadyImportedMcp = results.some((r) => r.feature === 'mcp');
-  if (!alreadyImportedMcp && settings.mcpServers && typeof settings.mcpServers === 'object') {
-    const mcpServers = settings.mcpServers as Record<string, McpServer>;
+  const mcpServers = importClaudeMcpEntries(settings?.mcpServers);
+  if (!alreadyImportedMcp && Object.keys(mcpServers).length) {
     await writeMcpWithMerge(projectRoot, AB_MCP, mcpServers);
     results.push({
       fromTool: 'claude-code',

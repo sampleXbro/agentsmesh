@@ -15,6 +15,8 @@ import {
   type UnmappedPermissions,
 } from './permissions-format.js';
 import { TRAE_TARGET } from './constants.js';
+import { acceptsTraeHook } from './hooks.js';
+import { isBestEffortHookEvent } from '../../core/hook-types.js';
 
 const PERMISSIONS_FILE = '.agentsmesh/permissions.yaml';
 
@@ -57,7 +59,7 @@ export function lintPermissions(canonical: CanonicalFiles, options?: unknown): L
         TRAE_TARGET,
         'Trae global.json expresses shell commands (approval.commandRules) and authorized file ' +
           'paths (resourceAuthorization.filesystem.readWrite/readOnly) — it has no blanket tool ' +
-          'toggles, no MCP-tool patterns derived from canonical entries, and no filesystem deny ' +
+          'toggles and no filesystem deny ' +
           `or ask list; these entries are not projected: ${unmapped}.`,
       ),
     );
@@ -77,4 +79,34 @@ export function lintPermissions(canonical: CanonicalFiles, options?: unknown): L
     );
   }
   return diagnostics;
+}
+
+export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
+  const dropped = Object.entries(canonical.hooks ?? {}).filter(
+    ([event, entries]) =>
+      Array.isArray(entries) &&
+      !isBestEffortHookEvent(event, entries) &&
+      entries.some((entry) => !acceptsTraeHook(event, entry)),
+  );
+  return dropped.length === 0
+    ? []
+    : [
+        createWarning(
+          '.agentsmesh/hooks.yaml',
+          TRAE_TARGET,
+          `TRAE cannot project these hook events, matchers or handlers: ${dropped.map(([event]) => event).join(', ')}.`,
+        ),
+      ];
+}
+
+export function lintIgnore(canonical: CanonicalFiles, options?: unknown): LintDiagnostic[] {
+  return canonical.ignore.length && scopeOf(options) !== 'global'
+    ? [
+        createWarning(
+          '.agentsmesh/ignore',
+          TRAE_TARGET,
+          'TRAE .ignore is a legacy indexing setting; current TRAE releases no longer run Indexing & Docs.',
+        ),
+      ]
+    : [];
 }

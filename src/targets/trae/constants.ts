@@ -53,7 +53,8 @@ export const TRAE_GLOBAL_PERMISSIONS_FILE = `${TRAE_DIR}/permission/global.json`
 
 /** Project-level hooks config: $PROJECT/.trae/hooks.json */
 export const TRAE_HOOKS_FILE = `${TRAE_DIR}/hooks.json`;
-/** Global hooks config (macOS/Linux): ~/.trae-cn/hooks.json */
-export const TRAE_GLOBAL_HOOKS_FILE = '.trae-cn/hooks.json';
+/** International global hooks use the same path relative to home; CN is import-only. */
+export const TRAE_GLOBAL_HOOKS_FILE = TRAE_HOOKS_FILE;
+export const TRAE_LEGACY_GLOBAL_HOOKS_FILE = '.trae-cn/hooks.json';
 
 // Canonical paths (reference only)

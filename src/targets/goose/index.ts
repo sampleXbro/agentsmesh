@@ -17,7 +17,6 @@ import type { TargetGenerators } from '../catalog/target.interface.js';
 import type { TargetDescriptor, TargetLayout } from '../catalog/target-descriptor.js';
 import { projectCapabilities, globalCapabilities } from './capabilities.js';
 import { commandSkillDirName } from '../codex-cli/command-skill.js';
-import { projectedAgentSkillDirName } from '../projection/projected-agent-skill.js';
 import {
   generateRules,
   generateCommands,
@@ -33,10 +32,14 @@ import { importFromGoose } from './importer.js';
 import { gooseImporter } from './importer-spec.js';
 import { generateGooseScopeExtras } from './scope-extras.js';
 import { lintRules } from './linter.js';
-import { lintPermissions, lintMcp } from './lint.js';
+import { lintPermissions, lintMcp, lintIgnore } from './lint.js';
+import { lintGooseAgents } from './agents.js';
 import { buildGooseImportPaths } from '../../core/reference/import-map-builders.js';
 import {
   GOOSE_TARGET,
+  GOOSE_AGENTS_DIR,
+  GOOSE_SHARED_AGENTS_DIR,
+  GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR,
   GOOSE_ROOT_FILE,
   GOOSE_SKILLS_DIR,
   GOOSE_IGNORE,
@@ -62,19 +65,21 @@ export const target: TargetGenerators = {
   generateHooks,
   generatePermissions,
   importFrom: importFromGoose,
+  lint: lintGooseAgents,
 };
 
 const project: TargetLayout = {
   rootInstructionPath: GOOSE_ROOT_FILE,
   skillDir: GOOSE_SKILLS_DIR,
   managedOutputs: {
-    dirs: [GOOSE_SKILLS_DIR],
+    dirs: [GOOSE_SKILLS_DIR, GOOSE_AGENTS_DIR],
     // The plugin `.mcp.json` is listed so revoking every stdio server deletes it.
     // Consequence, and intended: a run with `mcp` disabled also removes it, the
     // same way `.goosehints` and the sibling `hooks/hooks.json` are removed. All
     // three are agentsmesh's own artifacts inside the `agentsmesh` plugin dir.
     // The user-owned `~/.config/goose/config.yaml` is deliberately NOT managed.
-    files: [GOOSE_ROOT_FILE, GOOSE_IGNORE, GOOSE_HOOKS_FILE, GOOSE_PROJECT_MCP_FILE],
+    files: [GOOSE_ROOT_FILE, GOOSE_HOOKS_FILE, GOOSE_PROJECT_MCP_FILE],
+    coOwnedFiles: [GOOSE_IGNORE],
   },
   paths: {
     rulePath(_slug) {
@@ -84,7 +89,7 @@ const project: TargetLayout = {
       return `${GOOSE_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
     },
     agentPath(name) {
-      return `${GOOSE_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
+      return `${GOOSE_AGENTS_DIR}/${name}.md`;
     },
   },
 };
@@ -93,20 +98,20 @@ const globalLayout: TargetLayout = {
   rootInstructionPath: GOOSE_GLOBAL_ROOT_FILE,
   skillDir: GOOSE_GLOBAL_SKILLS_DIR,
   managedOutputs: {
-    dirs: [GOOSE_GLOBAL_SKILLS_DIR],
+    dirs: [GOOSE_GLOBAL_SKILLS_DIR, GOOSE_AGENTS_DIR],
     // `config.yaml` is NOT listed: it is goose's primary config (provider, model,
     // GOOSE_MODE, builtin extensions) and stale-cleanup deletes every managed
     // file a run did not emit, so a global run without `mcp` would erase it.
     // Revocation is handled inside `global-mcp.ts` by clearing `extensions`.
-    files: [GOOSE_GLOBAL_ROOT_FILE, GOOSE_GLOBAL_IGNORE, GOOSE_HOOKS_FILE],
+    files: [GOOSE_GLOBAL_ROOT_FILE, GOOSE_HOOKS_FILE],
     // `permission.yaml` carries goose's own tool-permission state; agentsmesh
     // merges canonical permissions into the `user` category only
     // (`scope-extras.ts`), so deleting it discards the categories goose owns.
-    coOwnedFiles: [GOOSE_GLOBAL_PERMISSIONS],
+    coOwnedFiles: [GOOSE_GLOBAL_PERMISSIONS, GOOSE_GLOBAL_IGNORE],
   },
   rewriteGeneratedPath(path) {
     if (path === GOOSE_ROOT_FILE) return GOOSE_GLOBAL_ROOT_FILE;
-    if (path === GOOSE_IGNORE) return GOOSE_GLOBAL_IGNORE;
+    if (path === GOOSE_IGNORE) return null;
     // Skills: `GOOSE_SKILLS_DIR === GOOSE_GLOBAL_SKILLS_DIR === '.agents/skills'`
     // by design — goose mirrors agents/skills under one path in both scopes.
     // No rewrite needed.
@@ -123,7 +128,7 @@ const globalLayout: TargetLayout = {
       return `${GOOSE_GLOBAL_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
     },
     agentPath(name) {
-      return `${GOOSE_GLOBAL_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
+      return `${GOOSE_AGENTS_DIR}/${name}.md`;
     },
   },
 };
@@ -145,10 +150,16 @@ export const descriptor = {
   lint: {
     permissions: lintPermissions,
     mcp: lintMcp,
+    ignore: lintIgnore,
   },
   emitScopedSettings: emitGooseProjectMcp,
-  mergeGeneratedOutputContent: mergeGooseMcpContent,
-  supportsConversion: { commands: true, agents: true },
+  mergeGeneratedOutputContent: (existing, pending, content, path) => {
+    // Retired ignore files are import-only; old generated lock entries must not
+    // cause a user's file to be swept when upgrading.
+    if (path === GOOSE_IGNORE || path === GOOSE_GLOBAL_IGNORE) return existing;
+    return mergeGooseMcpContent(existing, pending, content, path);
+  },
+  supportsConversion: { commands: true },
   project,
   globalSupport: {
     capabilities: globalCapabilities,
@@ -157,6 +168,9 @@ export const descriptor = {
       GOOSE_GLOBAL_IGNORE,
       GOOSE_GLOBAL_SKILLS_DIR,
       GOOSE_GLOBAL_CONFIG,
+      GOOSE_AGENTS_DIR,
+      GOOSE_SHARED_AGENTS_DIR,
+      GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR,
     ],
     layout: globalLayout,
     scopeExtras: generateGooseScopeExtras,
@@ -166,6 +180,12 @@ export const descriptor = {
     '.agents/skills/': 'consumer',
   },
   buildImportPaths: buildGooseImportPaths,
-  detectionPaths: [GOOSE_ROOT_FILE, GOOSE_IGNORE, GOOSE_PROJECT_MCP_FILE],
-  conversionDefaults: { commandsToSkills: true, agentsToSkills: true },
+  detectionPaths: [
+    GOOSE_ROOT_FILE,
+    GOOSE_IGNORE,
+    GOOSE_PROJECT_MCP_FILE,
+    GOOSE_AGENTS_DIR,
+    GOOSE_SHARED_AGENTS_DIR,
+  ],
+  conversionDefaults: { commandsToSkills: true },
 } satisfies TargetDescriptor;

@@ -1,22 +1,17 @@
-/**
- * Merge helper for `kilo.jsonc` / `.config/kilo/kilo.jsonc`.
- *
- * When a project already has a kilo.jsonc (e.g. with custom keys), agentsmesh
- * overlays only the keys it manages (`permission`, plus `instructions` and
- * `mcp` at global scope — see global-settings.ts) rather than overwriting the
- * whole file. Multiple generator passes write to the SAME path at global
- * scope (permissions via generatePermissionsFeature, instructions/mcp via
- * emitScopedSettings), so `base` always prefers `pending?.content` over
- * `existing` — each subsequent write builds on the previous one in this run.
- */
-
+/** Update only the Kilo-owned settings paths, without erasing JSONC comments. */
+import { isDeepStrictEqual } from 'node:util';
+import { applyEdits, modify } from 'jsonc-parser';
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
-import { preservedUnparsableBase } from '../../core/generate/json-owned-keys.js';
+import { isRecord } from '../../utils/types/guards.js';
 import {
   CANONICAL_MCP_SERVER_KEYS,
   mcpServersJsonMerger,
 } from '../../core/generate/mcp-servers-merge.js';
+import { parseKiloConfig } from './mcp-format.js';
 import { KILO_CODE_MCP_FILE, KILO_CONFIG_FILE, KILO_GLOBAL_CONFIG_FILE } from './constants.js';
+
+const FORMATTING = { formattingOptions: { insertSpaces: true, tabSize: 2 } };
+const CANONICAL_KEYS = ['type', 'command', 'environment', 'url', 'headers'] as const;
 
 export const mergeKiloConfig: GeneratedOutputMerger = (
   existing,
@@ -25,31 +20,44 @@ export const mergeKiloConfig: GeneratedOutputMerger = (
   resolvedPath,
 ) => {
   if (resolvedPath !== KILO_CONFIG_FILE && resolvedPath !== KILO_GLOBAL_CONFIG_FILE) return null;
-  const base = pending?.content ?? existing;
-  if (base === null) return newContent;
-  // `jsonc` is the file's own format: comments are legal and expected.
-  const preserved = preservedUnparsableBase(base);
-  if (preserved !== null) return preserved;
-  const parsed = JSON.parse(base) as Record<string, unknown>;
-  const incoming: unknown = JSON.parse(newContent);
-  if (incoming === null || typeof incoming !== 'object' || Array.isArray(incoming)) return base;
-  const overlay = incoming as Record<string, unknown>;
-  if (overlay.permission !== undefined) parsed.permission = overlay.permission;
-  if (overlay.instructions !== undefined) parsed.instructions = overlay.instructions;
-  if (overlay.mcp !== undefined) parsed.mcp = overlay.mcp;
-  return JSON.stringify(parsed, null, 2);
+  const initial = pending?.content ?? existing;
+  if (initial === null) return newContent;
+  const old = parseKiloConfig(initial);
+  const overlay = parseKiloConfig(newContent);
+  if (!old || !overlay) return initial;
+  let output = initial;
+  function set(path: string[], value: unknown, previous: unknown): void {
+    if (!isDeepStrictEqual(value, previous)) {
+      output = applyEdits(output, modify(output, path, value, FORMATTING));
+    }
+  }
+
+  for (const key of ['permission', 'instructions']) {
+    if (overlay[key] !== undefined) set([key], overlay[key], old[key]);
+  }
+
+  if (isRecord(overlay.mcp) && (old.mcp === undefined || isRecord(old.mcp))) {
+    const current = isRecord(old.mcp) ? old.mcp : {};
+    for (const [name, server] of Object.entries(overlay.mcp)) {
+      if (!name || name === '__proto__' || name === 'constructor' || name === 'prototype') continue;
+      if (!isRecord(server)) continue;
+      const previous = current[name];
+      if (!isRecord(previous)) {
+        // Other native fields (including enabled:false) remain user-owned.
+        set(['mcp', name], server, previous);
+        continue;
+      }
+      for (const key of CANONICAL_KEYS) set(['mcp', name, key], server[key], previous[key]);
+      if ('oauth' in previous && (previous.type !== server.type || previous.url !== server.url)) {
+        // Never carry old OAuth credentials to a different endpoint.
+        set(['mcp', name, 'oauth'], undefined, previous.oauth);
+      }
+    }
+  }
+  return output;
 };
 
-/**
- * `.kilo/mcp.json` is Kilo's own project MCP store. Kilo is a Roo Code fork, so
- * the extension writes `alwaysAllow`, `disabled` and `timeout` back into the
- * file whenever the user toggles a server; the importer also reads the legacy
- * `.kilocode/mcp.json` it never generates, which only makes sense if the tool
- * writes MCP files in its own directories.
- *
- * Global scope needs no claim: MCP folds into the already co-owned, already
- * merged `kilo.jsonc` there (layout.ts).
- */
+/** Old Kilo store is not generated; retain its co-owned cleanup protection. */
 export const mergeKiloMcpJson: GeneratedOutputMerger = mcpServersJsonMerger(
   [KILO_CODE_MCP_FILE],
   CANONICAL_MCP_SERVER_KEYS,

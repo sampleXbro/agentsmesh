@@ -12,16 +12,11 @@ export function generateAgents(canonical: CanonicalFiles): RulesOutput[] {
 function serializeAgentToCodexToml(agent: CanonicalAgent): string {
   const lines: string[] = [];
   lines.push(`name = ${JSON.stringify(agent.name)}`);
-  if (agent.description) {
-    lines.push(`description = ${JSON.stringify(agent.description)}`);
-  }
+  // The documented standalone format requires a description, even when the
+  // canonical source omitted it. Sandbox, permissions and MCP are inherited.
+  lines.push(`description = ${JSON.stringify(agent.description.trim() || agent.name)}`);
   if (agent.model) {
     lines.push(`model = ${JSON.stringify(agent.model)}`);
-  }
-  if (agent.permissionMode === 'read-only' || agent.permissionMode === 'deny') {
-    lines.push('sandbox_mode = "read-only"');
-  } else if (agent.permissionMode === 'allow') {
-    lines.push('sandbox_mode = "workspace-write"');
   }
   const body = agent.body.trim() || '';
   if (body.includes("'''")) {
@@ -29,6 +24,9 @@ function serializeAgentToCodexToml(agent: CanonicalAgent): string {
     lines.push(`developer_instructions = """\n${escaped}\n"""`);
   } else {
     lines.push(`developer_instructions = '''\n${body}\n'''`);
+  }
+  if (agent.disallowedTools.some((tool) => tool === 'Bash')) {
+    lines.push('', '[features]', 'shell_tool = false');
   }
   return lines.join('\n') + '\n';
 }

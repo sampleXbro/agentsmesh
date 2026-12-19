@@ -23,17 +23,25 @@ export async function buildOpencodeImportPaths(
 ): Promise<void> {
   if (scope === 'global') {
     refs.set(OPENCODE_GLOBAL_AGENTS_MD, `${AB_RULES}/_root.md`);
-    for (const absPath of await listFiles(projectRoot, OPENCODE_GLOBAL_RULES_DIR)) {
-      addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_RULES, '.md');
+    for (const dir of [OPENCODE_GLOBAL_RULES_DIR, OPENCODE_RULES_DIR]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_RULES, '.md');
+      }
     }
-    for (const absPath of await listFiles(projectRoot, OPENCODE_GLOBAL_COMMANDS_DIR)) {
-      addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
+    for (const dir of [OPENCODE_GLOBAL_COMMANDS_DIR, OPENCODE_COMMANDS_DIR]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
+      }
     }
-    for (const absPath of await listFiles(projectRoot, OPENCODE_GLOBAL_AGENTS_DIR)) {
-      addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, '.md');
+    for (const dir of [OPENCODE_GLOBAL_AGENTS_DIR, OPENCODE_AGENTS_DIR]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, '.md');
+      }
     }
-    for (const absPath of await listFiles(projectRoot, OPENCODE_GLOBAL_SKILLS_DIR)) {
-      addSkillLikeMapping(refs, rel(projectRoot, absPath), OPENCODE_GLOBAL_SKILLS_DIR);
+    for (const dir of [OPENCODE_GLOBAL_SKILLS_DIR, OPENCODE_SKILLS_DIR]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSkillLikeMapping(refs, rel(projectRoot, absPath), dir);
+      }
     }
     refs.set(OPENCODE_GLOBAL_CONFIG_FILE, '.agentsmesh/mcp.json');
     return;

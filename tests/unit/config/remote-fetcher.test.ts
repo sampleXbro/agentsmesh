@@ -3,10 +3,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import * as tar from 'tar';
+import { writeTarFixture } from '../../helpers/tar-fixture.js';
 import {
   buildCacheKey,
   parseGithubSource,
@@ -80,7 +80,7 @@ describe('fetchRemoteExtend', () => {
     writeFileSync(join(innerDir, '_root.md'), '---\nroot: true\n---\n# Root\n');
 
     const tarball = join(CACHE_ROOT, 'mock.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['my-org-config-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'my-org-config-v1.0.0');
 
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
@@ -113,7 +113,7 @@ describe('fetchRemoteExtend', () => {
     writeFileSync(join(innerDir, '_root.md'), '---\nroot: true\n---\n# Cached\n');
 
     const tarball = join(CACHE_ROOT, 'cached.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-cache-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'org-cache-v1.0.0');
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
     new Uint8Array(ab).set(new Uint8Array(tarballBytes));
@@ -163,7 +163,7 @@ describe('fetchRemoteExtend', () => {
     writeFileSync(join(freshInnerDir, '_root.md'), '# Fresh remote');
 
     const tarball = join(CACHE_ROOT, 'refresh.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-refresh-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'org-refresh-v1.0.0');
 
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
@@ -194,13 +194,10 @@ describe('fetchRemoteExtend', () => {
     mkdirSync(innerDir, { recursive: true });
     writeFileSync(join(innerDir, '_root.md'), '# Cached');
 
-    const tarball = join(CACHE_ROOT, 'mock-offline.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-ext-v2.0.0']);
-
     const cacheKey = buildCacheKey('github', 'org/ext', 'v2.0.0');
     const extractDir = join(CACHE_ROOT, cacheKey);
     mkdirSync(extractDir, { recursive: true });
-    await tar.x({ file: tarball, cwd: extractDir });
+    cpSync(join(srcDir, 'org-ext-v2.0.0'), join(extractDir, 'org-ext-v2.0.0'), { recursive: true });
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
 
@@ -221,7 +218,7 @@ describe('fetchRemoteExtend', () => {
     writeFileSync(join(innerDir, '_root.md'), '---\nroot: true\n---\n# Root\n');
 
     const tarball = join(CACHE_ROOT, 'token.tar.gz');
-    await tar.c({ file: tarball, gzip: true, cwd: srcDir }, ['org-token-v1.0.0']);
+    await writeTarFixture(srcDir, tarball, 'org-token-v1.0.0');
     const tarballBytes = readFileSync(tarball);
     const ab = new ArrayBuffer(tarballBytes.length);
     new Uint8Array(ab).set(new Uint8Array(tarballBytes));

@@ -33,7 +33,9 @@ describe('claude settings helpers', () => {
             { type: 'command' },
           ],
         },
-        { matcher: '', hooks: [{ type: 'command', command: 'skip' }] },
+        { matcher: 3, hooks: [{ type: 'command', command: 'skip' }] },
+        { hooks: [{ type: 'command', command: 'no matcher' }] },
+        { matcher: '', hooks: [{ type: 'command', command: 'empty matcher' }] },
       ],
       Other: {},
     });
@@ -42,6 +44,8 @@ describe('claude settings helpers', () => {
       PostToolUse: [
         { matcher: '*', type: 'command', command: 'pnpm lint', timeout: 10 },
         { matcher: '*', type: 'prompt', command: 'Fallback prompt text' },
+        { matcher: '*', type: 'command', command: 'no matcher' },
+        { matcher: '*', type: 'command', command: 'empty matcher' },
       ],
     });
   });

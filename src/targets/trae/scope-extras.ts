@@ -1,11 +1,10 @@
-/**
- * `globalSupport.scopeExtras` for Trae.
- *
- * `~/.trae/permission/global.json` is global-only — Trae documents no
- * project-tier permission file — so `globalOnly` gates the scope.
- */
-
-import { globalOnly } from '../catalog/target-descriptor.js';
+/** Native hooks in both scopes; approvals only in the user profile. */
+import type { ScopeExtrasFn } from '../catalog/target-descriptor.js';
 import { generateTraeGlobalPermissions } from './global-permissions.js';
+import { emitTraeNativeHooks } from './hooks.js';
 
-export const traeScopeExtras = globalOnly(generateTraeGlobalPermissions);
+export const traeScopeExtras: ScopeExtrasFn = async (canonical, projectRoot, scope, features) => {
+  const hooks = await emitTraeNativeHooks(canonical, projectRoot, features);
+  if (scope !== 'global') return hooks;
+  return [...hooks, ...(await generateTraeGlobalPermissions(canonical, projectRoot, features))];
+};

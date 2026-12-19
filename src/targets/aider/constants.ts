@@ -22,8 +22,7 @@ export const AIDER_IGNORE = '.aiderignore';
  * the current directory (aider.chat/docs/config/aider_conf.html), so the same
  * relative path serves both scopes. It holds two agentsmesh projections: the
  * `read:` wiring for CONVENTIONS.md, which aider does not auto-discover
- * (project scope only — a home-level `read:` resolves against the working
- * directory), and the hook command keys.
+ * (use ~/CONVENTIONS.md in the home config), and the hook command keys.
  */
 export const AIDER_CONF_FILE = '.aider.conf.yml';
 

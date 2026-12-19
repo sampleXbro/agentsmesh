@@ -1,7 +1,16 @@
 import { z } from 'zod';
+import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { applyEdits, modify } from 'jsonc-parser';
+import { codeConfigPaths, hasV2McpBlock, parseOpenCodeConfig } from './config-format.js';
 import type { CanonicalFiles } from '../../core/types.js';
-import type { GeneratedOutputMerger, TargetLayoutScope } from '../catalog/target-descriptor.js';
-import { OPENCODE_CONFIG_FILE, OPENCODE_GLOBAL_CONFIG_FILE } from './constants.js';
+import type {
+  GeneratedOutputMerger,
+  ScopeExtrasFn,
+  TargetLayoutScope,
+} from '../catalog/target-descriptor.js';
+import { OPENCODE_CONFIG_FILE, OPENCODE_TARGET } from './constants.js';
 import {
   generateMcp,
   generatePermissions,
@@ -9,11 +18,7 @@ import {
   generateIgnore,
 } from './generator.js';
 
-// OpenCode's own schema — NOT Claude's (`permissions`/plural) or Gemini's
-// (`mcpServers`). Using the generic `mergeSettingsJson` here previously
-// dropped every regenerated `mcp`/`permission`/`instructions` key on any
-// generate pass after the first, because that helper only carries over
-// Claude-shaped `permissions`/`hooks` keys from incoming content.
+// Generated V1 settings stay compatible. Existing V2 fields keep their shape.
 const openCodeIncomingSchema = z
   .object({
     mcp: z.record(z.string(), z.unknown()).optional(),
@@ -22,40 +27,84 @@ const openCodeIncomingSchema = z
   })
   .passthrough();
 
-function parseJsonObject(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export const mergeOpenCodeSettings: GeneratedOutputMerger = (
   existing,
   pending,
   newContent,
   resolvedPath,
 ) => {
-  if (resolvedPath !== OPENCODE_CONFIG_FILE && resolvedPath !== OPENCODE_GLOBAL_CONFIG_FILE) {
+  if (![...codeConfigPaths('project'), ...codeConfigPaths('global')].includes(resolvedPath)) {
     return null;
   }
   const base = pending?.content ?? existing;
   if (base === null) return newContent;
-  const merged = parseJsonObject(base);
-  const incoming = openCodeIncomingSchema.parse(JSON.parse(newContent));
-  if (incoming.mcp !== undefined) merged.mcp = incoming.mcp;
-  if (incoming.permission !== undefined) {
-    // Per-tool merge, not whole-key replace: `permission` is shared between the
-    // permissions and ignore features, and a user may hand-write rules for tools
-    // agentsmesh emits nothing for (e.g. `bash`). Generated tools still win.
-    const existingPermission = isRuleMap(merged.permission) ? merged.permission : {};
-    merged.permission = { ...existingPermission, ...incoming.permission };
+  const previous = parseOpenCodeConfig(base);
+  if (!previous) return base;
+  const incoming = openCodeIncomingSchema.safeParse(parseOpenCodeConfig(newContent));
+  if (!incoming.success) return base;
+
+  let updated = base;
+  const set = (path: Array<string | number>, value: unknown, prior: unknown): void => {
+    if (isDeepStrictEqual(value, prior)) return;
+    updated = applyEdits(
+      updated,
+      modify(updated, path, value, {
+        formattingOptions: { insertSpaces: true, tabSize: 2 },
+      }),
+    );
+  };
+
+  if (incoming.data.mcp && (previous.mcp === undefined || isRuleMap(previous.mcp))) {
+    const existing = previous.mcp;
+    const v2 = hasV2McpBlock(existing);
+    const servers = v2 ? existing.servers : isRuleMap(existing) ? existing : {};
+    const prefix = v2 ? ['mcp', 'servers'] : ['mcp'];
+    for (const [name, server] of Object.entries(incoming.data.mcp)) {
+      if (!name || ['__proto__', 'constructor', 'prototype'].includes(name) || !isRuleMap(server))
+        continue;
+      const before = servers[name];
+      if (!isRuleMap(before)) {
+        set([...prefix, name], server, before);
+        continue;
+      }
+      for (const field of ['type', 'command', 'url', 'headers', 'environment', 'description']) {
+        set([...prefix, name, field], server[field], before[field]);
+      }
+      if (
+        'oauth' in before &&
+        before.oauth !== false &&
+        (before.type !== server.type || before.url !== server.url)
+      ) {
+        set([...prefix, name, 'oauth'], undefined, before.oauth);
+      }
+    }
   }
-  if (incoming.instructions !== undefined) merged.instructions = incoming.instructions;
-  return JSON.stringify(merged, null, 2);
+
+  // Native ordered permission policies are not an equivalent legacy map.
+  // Never weaken or rewrite a user's V2 rules by inserting a V1 mirror.
+  if (incoming.data.permission && !Array.isArray(previous.permissions)) {
+    const permission = isRuleMap(previous.permission) ? previous.permission : {};
+    if (previous.permission === undefined || isRuleMap(previous.permission)) {
+      for (const [tool, setting] of Object.entries(incoming.data.permission)) {
+        if (['__proto__', 'constructor', 'prototype'].includes(tool)) continue;
+        set(['permission', tool], setting, permission[tool]);
+      }
+    }
+  }
+  if (incoming.data.instructions) {
+    if (previous.instructions === undefined) {
+      set(['instructions'], incoming.data.instructions, undefined);
+    } else if (Array.isArray(previous.instructions)) {
+      const known = new Set<unknown>(previous.instructions);
+      for (const instruction of incoming.data.instructions) {
+        if (known.has(instruction)) continue;
+        // Append instead of rewriting the array so inline notes survive.
+        set(['instructions', -1], instruction, undefined);
+        known.add(instruction);
+      }
+    }
+  }
+  return updated;
 };
 
 function readPermission(output: { content: string } | undefined): Record<string, unknown> {
@@ -112,3 +161,45 @@ export function emitOpenCodeScopedSettings(
     ? []
     : [{ path: OPENCODE_CONFIG_FILE, content: JSON.stringify(content, null, 2) }];
 }
+
+/** Don't route generation through links or choose a regular config from a conflicting layout. */
+async function inspectConfigPath(
+  root: string,
+  path: string,
+): Promise<'missing' | 'file' | 'blocked'> {
+  const segments = path.split('/');
+  let directory = root;
+  for (const [index, segment] of segments.entries()) {
+    directory = join(directory, segment);
+    const stat = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!stat) return 'missing';
+    if (index === segments.length - 1) return stat.isFile() ? 'file' : 'blocked';
+    if (!stat.isDirectory()) return 'blocked';
+  }
+  return 'missing';
+}
+
+/** Reuse the user's sole JSON/JSONC layer; don't guess where to write layered policy. */
+export const emitOpenCodeConfig: ScopeExtrasFn = async (canonical, root, scope, features) => {
+  const [output] = emitOpenCodeScopedSettings(canonical, scope, features);
+  if (!output) return [];
+  const paths = codeConfigPaths(scope);
+  const observed = await Promise.all(
+    paths.map(async (path) => ({
+      path,
+      state: await inspectConfigPath(root, path),
+    })),
+  );
+  const present = observed.filter(({ state }) => state !== 'missing');
+  const path = present[0]?.path ?? paths[0]!;
+  if (present.length > 1 || present[0]?.state === 'blocked') {
+    const reason = present.some(({ state }) => state === 'blocked')
+      ? 'OpenCode config path is not a regular file or is reached through a link.'
+      : 'Multiple OpenCode config files exist in this scope. Consolidate them before generating settings.';
+    return [{ target: OPENCODE_TARGET, path, status: 'skipped', content: '', skipReason: reason }];
+  }
+  return [{ target: OPENCODE_TARGET, path, status: 'created', content: output.content }];
+};

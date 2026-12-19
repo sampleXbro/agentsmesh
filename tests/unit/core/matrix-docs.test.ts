@@ -57,11 +57,19 @@ function parseFeatureMatrix(
 }
 
 function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .slice(1, -1)
-    .split('|')
-    .map((cell) => cell.trim().replace(/--/g, '—'));
+  return (
+    line
+      .trim()
+      .slice(1, -1)
+      .split('|')
+      // Compare the underlying runtime levels here; codegen tests cover evidence annotations.
+      .map((cell) =>
+        cell
+          .trim()
+          .replace(/--/g, '—')
+          .replace(/(?: \(warning only\)|[?†])$/, ''),
+      )
+  );
 }
 
 function formatMatrixCell(cell: TargetCapabilityValue): string {
@@ -116,7 +124,7 @@ describe('compatibility matrix docs', () => {
       'utf-8',
     );
 
-    expect(supportedTools).toContain('~/.gemini/antigravity/global_workflows/');
+    expect(supportedTools).toContain('~/.gemini/config/global_workflows/');
     expect(supportedTools).not.toContain('commands/workflows are not emitted');
     expect(supportedTools).not.toContain('Workflows/commands are not emitted');
   });

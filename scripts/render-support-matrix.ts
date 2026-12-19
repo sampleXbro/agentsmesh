@@ -1,11 +1,11 @@
 /**
- * Renders README + website support matrices from SUPPORT_MATRIX / SUPPORT_MATRIX_GLOBAL.
+ * Renders README + website matrices from observed project and global generator behavior.
  * Usage: `pnpm matrix:generate` | `pnpm matrix:verify` (non-zero if docs drift from catalog).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SUPPORT_MATRIX, SUPPORT_MATRIX_GLOBAL } from '../src/core/matrix/data.js';
+import { observeSupportMatrices, summarizeEvidence } from './observe-support-matrix.js';
 import {
   buildImportTargetsTable,
   buildMarkdownTable,
@@ -15,6 +15,9 @@ import {
 
 const ROOT =
   process.env.AGENTSMESH_MATRIX_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// Fail closed before writing any file if the engine and advertised matrix disagree.
+const observed = await observeSupportMatrices();
 
 const README_MARKERS = {
   project: {
@@ -84,13 +87,13 @@ function applyAllBlocks(source: string, markers: MarkerSet): string {
     source,
     markers.project.start,
     markers.project.end,
-    buildMarkdownTable(SUPPORT_MATRIX),
+    buildMarkdownTable(observed.project),
   );
   t = replaceBetweenMarkers(
     t,
     markers.global.start,
     markers.global.end,
-    buildMarkdownTable(SUPPORT_MATRIX_GLOBAL),
+    buildMarkdownTable(observed.global),
   );
   t = maybeReplace(
     t,
@@ -187,11 +190,11 @@ function verifyAll(): boolean {
 if (process.argv.includes('--verify')) {
   if (!verifyAll()) {
     process.stderr.write(
-      'matrix:verify failed: docs do not match catalog.\nRun pnpm matrix:generate\n',
+      'matrix:verify failed: docs do not match observed generation behavior.\nRun pnpm matrix:generate\n',
     );
     process.exit(1);
   }
-  process.stdout.write('matrix:verify OK\n');
+  process.stdout.write(summarizeEvidence(observed));
 } else {
   renderAll();
 }

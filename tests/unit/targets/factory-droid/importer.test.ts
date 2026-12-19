@@ -149,7 +149,7 @@ describe('importFromFactoryDroid', () => {
     rmSync(projectRoot, { recursive: true, force: true });
   });
 
-  it('does not import hooks from settings.json (that is the permissions/fallback file)', async () => {
+  it('uses nested settings hooks when there is no standalone override', async () => {
     projectRoot = setupFixture({
       '.factory/settings.json': JSON.stringify({
         hooks: {
@@ -159,13 +159,12 @@ describe('importFromFactoryDroid', () => {
     });
 
     const results = await importFromFactoryDroid(projectRoot);
-    // hooks.json was not present so no hooks should be imported
-    expect(results.find((r) => r.feature === 'hooks')).toBeUndefined();
+    expect(results.find((r) => r.feature === 'hooks')).toBeDefined();
 
     rmSync(projectRoot, { recursive: true, force: true });
   });
 
-  it('does not import hooks from the bare (unwrapped) shape in hooks.json', async () => {
+  it('imports native unwrapped hooks from the standalone file', async () => {
     projectRoot = setupFixture({
       '.factory/hooks.json': JSON.stringify({
         PostToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'x' }] }],
@@ -173,7 +172,7 @@ describe('importFromFactoryDroid', () => {
     });
 
     const results = await importFromFactoryDroid(projectRoot);
-    expect(results.find((r) => r.feature === 'hooks')).toBeUndefined();
+    expect(results.find((r) => r.feature === 'hooks')).toBeDefined();
 
     rmSync(projectRoot, { recursive: true, force: true });
   });

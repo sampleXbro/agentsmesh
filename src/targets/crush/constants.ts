@@ -19,6 +19,8 @@ export const CRUSH_TARGET = 'crush';
 
 // Project-scope paths
 export const CRUSH_ROOT_FILE = 'CRUSH.md';
+export const CRUSH_COMMANDS_DIR = '.crush/commands';
+export const CRUSH_GLOBAL_COMMANDS_DIR = '.config/crush/commands';
 export const CRUSH_SKILLS_DIR = '.crush/skills';
 export const CRUSH_CONFIG_FILE = 'crush.json';
 export const CRUSH_IGNORE = '.crushignore';

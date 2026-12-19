@@ -48,8 +48,9 @@ features:
       .filter((path) => !path.startsWith('.agentsmeshcache'))
       .sort();
     expect(generatedPaths).toEqual([
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
+      '.cline/agents/code-reviewer.yaml',
+      '.cline/agents/researcher.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/mcp.json',
       '.cline/rules/typescript.md',
       '.cline/skills/api-generator/SKILL.md',
@@ -85,18 +86,17 @@ features:
     expect(skillTemplate).toContain("import { z } from 'zod';");
     expect(skillTemplate).toContain('export const createRouteSchema = z.object');
 
-    const agentsYaml = read(projectDir, '.cline/agents.yaml');
+    const agentsYaml = read(projectDir, '.cline/agents/code-reviewer.yaml');
     // agents.yaml is a combined YAML list — head field uses "agents:" key
-    expect(agentsYaml).toContain('agents:');
+    expect(agentsYaml.startsWith('---\n')).toBe(true);
     expect(agentsYaml).toContain('name: code-reviewer');
     expect(agentsYaml).toContain('You are a code reviewer.');
-    expect(agentsYaml).toContain('name: researcher');
+    expect(read(projectDir, '.cline/agents/researcher.yaml')).toContain('name: researcher');
 
-    const hook = read(projectDir, '.cline/hooks/posttooluse-0.sh');
-    expect(hook).toContain('#!/usr/bin/env bash');
-    expect(hook).toContain('# agentsmesh-matcher: Write|Edit');
-    expect(hook).toContain('# agentsmesh-command: prettier --write $FILE_PATH');
-    expect(hook).toContain('set -e');
+    const hook = read(projectDir, '.cline/hooks/PostToolUse.cjs');
+    expect(hook).toContain('// agentsmesh-hook-v2:');
+    expect(hook).toContain('"matcher":"Write|Edit"');
+    expect(hook).toContain('"command":"prettier --write $FILE_PATH"');
 
     const mcp = JSON.parse(read(projectDir, '.cline/mcp.json')) as {
       mcpServers?: Record<string, unknown>;

@@ -56,18 +56,17 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: pnpm typecheck:tests
 
-      # Build BEFORE tests — `pnpm test` includes integration tests
-      # (import.integration.test.ts, watch.integration.test.ts, plugin-flow,
-      # generate-process-lock) that exec `dist/cli.js`. Without this build
-      # they fail on a fresh CI runner with `Cannot find module dist/cli.js`.
+      # Integration and E2E tests both spawn dist/cli.js. Build once per runner.
       - name: Build
         run: pnpm build
 
-      - name: Unit and integration tests
-        run: pnpm test
+      # The default config includes E2E. Leave only the dedicated E2E specs to
+      # the next step (the .test.ts files for E2E helpers still run here).
+      - name: Unit, integration, and contract tests
+        run: pnpm exec vitest run --exclude 'tests/e2e/**/*.e2e.test.ts'
 
       - name: E2E tests
-        run: pnpm test:e2e
+        run: pnpm exec vitest run --config vitest.e2e.config.ts
 
   coverage:
     name: Coverage & contract checks
@@ -111,15 +110,13 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Contract matrix
-        run: pnpm test:contract
-
       - name: Builtin target catalog drift guard
         run: pnpm catalog:verify
 
       - name: Support matrix docs match catalog
         run: pnpm matrix:verify
 
+      # The full coverage config includes the contract matrix and E2E specs.
       - name: Coverage
         run: pnpm test:coverage
 
@@ -242,10 +239,13 @@ jobs:
             binary: agentsmesh-linux-x64
           - os: ubuntu-24.04-arm
             binary: agentsmesh-linux-arm64
-          - os: macos-latest
+          # Use native runners for each Darwin binary, not Rosetta.
+          - os: macos-26-intel
             binary: agentsmesh-darwin-x64
+            expected_arch: x86_64
           - os: macos-latest
             binary: agentsmesh-darwin-arm64
+            expected_arch: arm64
           - os: windows-latest
             binary: agentsmesh-windows-x64.exe
     runs-on: ${{ matrix.os }}
@@ -254,6 +254,15 @@ jobs:
         with:
           name: agentsmesh-binaries
           path: dist-bin
+
+      - name: Verify native macOS host architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.expected_arch }}
+        run: |
+          set -eux
+          test "$(uname -m)" = "$EXPECTED_ARCH"
 
       - name: Smoke-test the binary on its target OS
         shell: bash

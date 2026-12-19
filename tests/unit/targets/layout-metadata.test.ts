@@ -95,15 +95,16 @@ describe('target layout metadata', () => {
     const layout = getTargetLayout('antigravity', 'global');
     expect(layout).toEqual(
       expect.objectContaining({
-        rootInstructionPath: '.gemini/GEMINI.md',
+        rootInstructionPath: '.gemini/config/GEMINI.md',
         skillDir: '.gemini/config/skills',
         managedOutputs: {
           dirs: [
             '.gemini/config/agents',
+            '.gemini/config/rules',
             '.gemini/config/skills',
-            '.gemini/antigravity/global_workflows',
+            '.gemini/config/global_workflows',
           ],
-          files: ['.gemini/GEMINI.md'],
+          files: ['.gemini/config/GEMINI.md'],
           coOwnedFiles: ['.gemini/config/mcp_config.json', '.gemini/config/hooks.json'],
         },
         paths: expect.objectContaining({
@@ -111,13 +112,12 @@ describe('target layout metadata', () => {
           commandPath: expect.any(Function),
           agentPath: expect.any(Function),
         }),
-        renderPrimaryRootInstruction: expect.any(Function),
         rewriteGeneratedPath: expect.any(Function),
       }),
     );
     const mockConfig = {} as import('../../../src/config/core/schema.js').ValidatedConfig;
     expect(layout?.paths.commandPath('deploy', mockConfig)).toBe(
-      '.gemini/antigravity/global_workflows/deploy.md',
+      '.gemini/config/global_workflows/deploy.md',
     );
   });
 
@@ -189,16 +189,19 @@ describe('target layout metadata', () => {
     const layout = getTargetLayout('cline', 'global');
     expect(layout).toEqual(
       expect.objectContaining({
-        skillDir: '.cline/data/settings/skills',
+        rootInstructionPath: '.agents/AGENTS.md',
+        skillDir: '.cline/skills',
         managedOutputs: {
           dirs: [
-            '.cline/data/settings/rules',
+            '.cline/rules',
             'Documents/Cline/Workflows',
             '.cline/hooks',
-            '.cline/data/settings/skills',
+            '.cline/skills',
             '.agents/skills',
+            '.cline/agents',
           ],
-          files: [],
+          files: ['.agents/AGENTS.md'],
+          coOwnedFiles: ['.cline/data/settings/cline_mcp_settings.json'],
         },
         paths: expect.objectContaining({
           rulePath: expect.any(Function),
@@ -218,7 +221,7 @@ describe('target layout metadata', () => {
         globs: [],
         body: '',
       }),
-    ).toBe('.cline/data/settings/rules/typescript.md');
+    ).toBe('.cline/rules/typescript.md');
     expect(layout!.paths.commandPath('commit', {} as never)).toBe(
       'Documents/Cline/Workflows/commit.md',
     );
@@ -226,10 +229,15 @@ describe('target layout metadata', () => {
 
   it('lists Cline global detection paths', () => {
     expect(getTargetDetectionPaths('cline', 'global')).toEqual([
+      '.agents/AGENTS.md',
+      '.cline/data/settings/cline_mcp_settings.json',
+      '.cline/agents',
       '.cline/data/settings/rules',
+      '.cline/data/settings/skills',
+      '.cline/rules',
       'Documents/Cline/Workflows',
       '.cline/hooks',
-      '.cline/data/settings/skills',
+      '.cline/skills',
     ]);
   });
 

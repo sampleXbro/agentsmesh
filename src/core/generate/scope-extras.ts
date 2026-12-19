@@ -42,6 +42,10 @@ export async function emitScopeExtras(
 ): Promise<void> {
   for (const extra of extras) {
     const extraTarget = extra.target ?? target;
+    if (extra.status === 'skipped') {
+      results.push({ ...extra, target: extraTarget });
+      continue;
+    }
     const existing = await readFileSafe(join(projectRoot, extra.path));
     const pendingIdx = results.findIndex((r) => r.path === extra.path && r.target === extraTarget);
     const pending = pendingIdx >= 0 ? results[pendingIdx] : undefined;

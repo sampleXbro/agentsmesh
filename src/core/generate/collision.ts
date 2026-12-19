@@ -95,6 +95,7 @@ function assertNoCaseOnlyPathCollisions(results: readonly GenerateResult[]): voi
 }
 
 export function refreshResultStatus(result: GenerateResult): GenerateResult {
+  if (result.status === 'skipped') return result;
   const status =
     result.currentContent === undefined
       ? 'created'

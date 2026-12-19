@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runLint } from '../../../src/core/lint/linter.js';
 import type { CanonicalFiles, CanonicalCommand } from '../../../src/core/types.js';
 import type { ValidatedConfig } from '../../../src/config/core/schema.js';
@@ -25,6 +28,16 @@ const emptyCanonical: CanonicalFiles = {
 };
 
 describe('runLint dispatches to descriptor lint hooks', () => {
+  let projectRoot: string;
+
+  beforeEach(() => {
+    projectRoot = mkdtempSync(join(tmpdir(), 'am-lint-dispatch-'));
+  });
+
+  afterEach(() => {
+    rmSync(projectRoot, { recursive: true, force: true });
+  });
+
   it('uses copilot lint.commands when commands feature is enabled', async () => {
     const command: CanonicalCommand = {
       source: '.agentsmesh/commands/x.md',
@@ -38,13 +51,18 @@ describe('runLint dispatches to descriptor lint hooks', () => {
       targets: ['copilot'],
       features: ['commands'],
     };
-    const { diagnostics } = await runLint(
-      config,
-      { ...emptyCanonical, commands: [command] },
-      '/tmp',
+    const canonical = { ...emptyCanonical, commands: [command] };
+    const { diagnostics } = await runLint(config, canonical, projectRoot);
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        target: 'copilot',
+        file: command.source,
+        message: expect.stringContaining('allowed-tools'),
+      }),
     );
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics[0]?.target).toBe('copilot');
+
+    const disabled = await runLint({ ...config, features: [] }, canonical, projectRoot);
+    expect(disabled.diagnostics).toEqual([]);
   });
 
   it('uses cursor lint.mcp when mcp feature is enabled', async () => {
@@ -66,7 +84,7 @@ describe('runLint dispatches to descriptor lint hooks', () => {
         },
       },
     };
-    const { diagnostics } = await runLint(config, canonical, '/tmp');
+    const { diagnostics } = await runLint(config, canonical, projectRoot);
     expect(diagnostics.some((d) => d.message.includes('interpolation'))).toBe(true);
   });
 });

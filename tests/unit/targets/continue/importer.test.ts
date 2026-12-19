@@ -160,7 +160,7 @@ describe('importFromContinue — mcp', () => {
       url: 'https://mcp.example.com/sse',
     });
     expect(mcp.mcpServers.plain).toMatchObject({
-      type: 'http',
+      type: 'url',
       url: 'https://mcp.example.com/http',
     });
   });

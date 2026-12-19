@@ -74,9 +74,36 @@ describe('mergeKiloConfig (kilo-code)', () => {
     ['a non-object scalar (number)', '42'],
     ['a non-object scalar (string)', '"hello"'],
     ['invalid JSON', '{not valid json'],
-    ['JSONC with comments', '{\n  // keep me\n  "theme": "dark"\n}'],
   ])('preserves the base verbatim when it is %s', (_label, base) => {
     expect(mergeKiloConfig(base, null, PERMISSION_CONTENT, KILO_CONFIG_FILE)).toBe(base);
+  });
+
+  it('updates leaf keys without losing JSONC comments, disabled servers, or other servers', () => {
+    const base = `{
+      // user comment
+      "mcp": {
+        "entry": {
+          // still disabled
+          "enabled": false,
+          "type": "remote",
+          "url": "https://old.example.test",
+          "oauth": { "clientId": "old" },
+          "timeout": 99,
+        },
+        "keep": { "type": "local", "command": ["node"] },
+      },
+    }`;
+    const incoming = JSON.stringify({
+      mcp: { entry: { type: 'remote', url: 'https://new.example.test' } },
+    });
+    const output = mergeKiloConfig(base, null, incoming, KILO_CONFIG_FILE)!;
+    expect(output).toContain('// user comment');
+    expect(output).toContain('// still disabled');
+    expect(output).toContain('"enabled": false');
+    expect(output).toContain('"timeout": 99');
+    expect(output).toContain('"keep"');
+    expect(output).toContain('https://new.example.test');
+    expect(output).not.toContain('clientId');
   });
 
   it('returns base unchanged when incoming is null', () => {

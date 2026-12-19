@@ -89,7 +89,9 @@ export async function generate(ctx: GenerateContext): Promise<GenerateResult[]> 
   const enabledFeatures: ReadonlySet<string> = new Set(config.features);
   for (const target of targets) {
     const descriptor = getBuiltinTargetDefinition(target) ?? getDescriptor(target);
-    const scopeExtras = descriptor?.globalSupport?.scopeExtras;
+    const scopeExtras =
+      (scope === 'project' ? descriptor?.projectScopeExtras : undefined) ??
+      descriptor?.globalSupport?.scopeExtras;
     if (scopeExtras) {
       const extras = await scopeExtras(
         withTargetRecallHooks(canonical, target),

@@ -2,7 +2,8 @@
  * Cline-specific lint hooks.
  */
 
-import { unsupportedFeature } from '../../core/lint/capability-gap.js';
+import { isBestEffortHookEvent } from '../../core/hook-types.js';
+import { acceptsClineHook } from './hook-generator.js';
 import type { CanonicalFiles, LintDiagnostic } from '../../core/types.js';
 import { createWarning } from '../../core/lint/shared/helpers.js';
 
@@ -18,11 +19,23 @@ export function lintCommands(canonical: CanonicalFiles): LintDiagnostic[] {
     );
 }
 
-export const lintHooks = unsupportedFeature(
-  'hooks',
-  'cline',
-  'cline hooks are emitted as .cline/hooks/*.sh wrapper scripts with a `#!/usr/bin/env bash` header; they require a POSIX shell (git-bash or WSL) to execute on Windows.',
-);
+export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
+  const skipped = Object.entries(canonical.hooks ?? {}).filter(
+    ([event, entries]) =>
+      Array.isArray(entries) &&
+      !isBestEffortHookEvent(event, entries) &&
+      entries.some((entry) => !acceptsClineHook(event, entry)),
+  );
+  return skipped.length === 0
+    ? []
+    : [
+        createWarning(
+          '.agentsmesh/hooks.yaml',
+          'cline',
+          `Cline hook dispatchers cannot project unsupported events, prompt hooks, or invalid/unsupported matchers: ${skipped.map(([event]) => event).join(', ')}.`,
+        ),
+      ];
+}
 
 export function lintPermissions(canonical: CanonicalFiles): LintDiagnostic[] {
   if (!canonical.permissions) return [];

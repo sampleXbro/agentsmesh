@@ -57,7 +57,7 @@ const globalCapabilities: TargetCapabilities = {
   agents: 'native',
   skills: 'native',
   mcp: 'native',
-  hooks: 'partial',
+  hooks: 'native',
   ignore: 'native',
   permissions: 'native',
 };
@@ -104,6 +104,7 @@ export const descriptor = {
       KIRO_GLOBAL_MCP_FILE,
       KIRO_GLOBAL_IGNORE,
       KIRO_GLOBAL_PERMISSIONS_FILE,
+      KIRO_HOOKS_DIR,
     ],
     layout: globalLayout,
     scopeExtras: generateKiroGlobalPermissions,

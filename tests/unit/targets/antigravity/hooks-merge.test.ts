@@ -1,10 +1,3 @@
-/**
- * `.agents/hooks.json` keys the document by user-chosen handler NAME mapping to
- * an object, while agentsmesh writes canonical event names mapping to an array.
- * That shape difference is the ownership line, and there is no hooks importer
- * for Antigravity — an overwritten handler is gone for good.
- */
-
 import { describe, expect, it } from 'vitest';
 import {
   mergeAntigravityHooks,
@@ -16,7 +9,8 @@ import {
   ANTIGRAVITY_MCP_CONFIG,
 } from '../../../../src/targets/antigravity/constants.js';
 
-const GENERATED = JSON.stringify({ PreToolUse: [{ matcher: 'Bash', hooks: [] }] });
+const OWNED = { PreToolUse: [{ matcher: 'run_command', hooks: [] }] };
+const GENERATED = JSON.stringify({ 'agentsmesh-generated': OWNED });
 
 describe('mergeAntigravityHooksContent', () => {
   it('keeps the user handlers and replaces the generated event keys', () => {
@@ -29,9 +23,24 @@ describe('mergeAntigravityHooksContent', () => {
     const merged = JSON.parse(mergeAntigravityHooksContent(base, GENERATED)!);
 
     expect(merged['my-hook']).toEqual({ enabled: true, PreToolUse: [{ matcher: '*' }] });
-    expect(merged.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [] }]);
+    expect(merged['agentsmesh-generated']).toEqual(OWNED);
+    expect(merged.PreToolUse).toBeUndefined();
     // Revocation: an event the run no longer emits is dropped.
     expect(merged.PostToolUse).toBeUndefined();
+  });
+
+  it('preserves disabled flags and revokes an owned group without touching disabled foreign groups', () => {
+    const base = JSON.stringify({
+      manual: { enabled: false, SessionStart: [] },
+      'agentsmesh-generated': { enabled: false, SessionStart: [] },
+    });
+    expect(JSON.parse(mergeAntigravityHooksContent(base, GENERATED)!)).toEqual({
+      manual: { enabled: false, SessionStart: [] },
+      'agentsmesh-generated': { ...OWNED, enabled: false },
+    });
+    expect(JSON.parse(mergeAntigravityHooksContent(base, '{}')!)).toEqual({
+      manual: { enabled: false, SessionStart: [] },
+    });
   });
 
   it('returns null when there is no base to merge into', () => {

@@ -242,7 +242,7 @@ describe('rewriteGeneratedReferences', () => {
     const results: GenerateResult[] = [
       {
         target: 'antigravity',
-        path: '.gemini/GEMINI.md',
+        path: '.gemini/config/GEMINI.md',
         content: 'See [checklist](.agentsmesh/skills/api-gen/references/checklist.md).',
         status: 'created',
       },
@@ -269,7 +269,7 @@ describe('rewriteGeneratedReferences', () => {
     );
 
     expect(rewritten[0]!.content).toContain(
-      '[checklist](./config/skills/api-gen/references/checklist.md)',
+      '[checklist](./skills/api-gen/references/checklist.md)',
     );
   });
 

@@ -1,3 +1,4 @@
+import { KIRO_HOOK_EVENTS } from './hook-format.js';
 /**
  * Kiro-specific lint hooks.
  */
@@ -15,7 +16,7 @@ import { KIRO_TARGET, KIRO_AGENTS_DIR } from './constants.js';
 
 export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
   if (!canonical.hooks || Object.keys(canonical.hooks).length === 0) return [];
-  const supported = ['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'SubagentStop'] as const;
+  const supported = KIRO_HOOK_EVENTS;
   return unsupportedHookEventNames(canonical.hooks, supported).map((event) =>
     createUnsupportedHookWarning(event, KIRO_TARGET, supported, { unsupportedBy: 'Kiro hooks' }),
   );

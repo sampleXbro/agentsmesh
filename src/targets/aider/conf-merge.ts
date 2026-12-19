@@ -15,11 +15,11 @@
  * `auto-lint` / `auto-test` are switches rather than content: an explicit,
  * unmarked value is never flipped, because flipping it would also change what
  * the user's own commands do. `read` is a user-editable list agentsmesh only
- * contributes `CONVENTIONS.md` to, so it is unioned and never marked.
+ * contributes its own convention file to; it marks only added list items.
  */
 
 import { isRecord } from '../../utils/types/guards.js';
-import { Document, Pair, Scalar, YAMLMap, isMap, isScalar, parseDocument } from 'yaml';
+import { Document, Pair, Scalar, YAMLMap, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import { AIDER_HOOK_KEYS } from './hooks-format.js';
 
 /** Written above every key agentsmesh owns; its presence is the ownership proof. */
@@ -73,11 +73,40 @@ function readEntries(value: unknown): string[] {
   return value.filter((entry): entry is string => typeof entry === 'string');
 }
 
+const MANAGED_READ = ' agentsmesh: generated conventions reference';
+
+function managedReadItem(value: unknown): boolean {
+  return isScalar(value) && value.comment?.trim() === MANAGED_READ.trim();
+}
+
 function applyRead(doc: ConfDocument, projected: unknown): void {
-  const current: unknown = (doc.toJS() as Record<string, unknown> | null)?.read;
-  const merged = new Set(readEntries(current));
-  for (const entry of readEntries(projected)) merged.add(entry);
-  doc.set('read', [...merged]);
+  const wanted = new Set(readEntries(projected));
+  const pair = pairFor(doc, 'read');
+  const current = pair?.value;
+  if (pair === null && wanted.size === 0) return;
+  if (pair !== null && !isSeq(current) && (!isScalar(current) || typeof current.value !== 'string'))
+    return;
+
+  if (pair !== null && !isSeq(current) && wanted.size === 0) return;
+  const initial = isSeq(current)
+    ? current
+    : doc.createNode(isScalar(current) && typeof current.value === 'string' ? [current.value] : []);
+  if (!isSeq(initial)) return;
+  if (isScalar(current) && current.comment && isScalar(initial.items[0])) {
+    initial.items[0].comment = current.comment;
+  }
+  const hadManagedRead = initial.items.some(managedReadItem);
+  initial.items = initial.items.filter(
+    (item) => !managedReadItem(item) || (isScalar(item) && wanted.has(String(item.value))),
+  );
+  for (const entry of wanted) {
+    if (initial.items.some((item) => isScalar(item) && item.value === entry)) continue;
+    const value = new Scalar(entry);
+    value.comment = MANAGED_READ;
+    initial.items.push(value);
+  }
+  if (hadManagedRead && initial.items.length === 0) doc.delete('read');
+  else doc.set('read', initial);
 }
 
 function applyHookKeys(doc: ConfDocument, projected: Record<string, unknown>): void {
@@ -97,15 +126,23 @@ function applyHookKeys(doc: ConfDocument, projected: Record<string, unknown>): v
 /** True when the file on disk still carries a key a previous run marked as ours. */
 export function hasManagedAiderKeys(content: string | null): boolean {
   const doc = baseDocument(content);
-  return AIDER_HOOK_KEYS.some((key) => isMarked(pairFor(doc, key)));
+  const read = pairFor(doc, 'read')?.value;
+  return (
+    (isSeq(read) && read.items.some(managedReadItem)) ||
+    AIDER_HOOK_KEYS.some((key) => isMarked(pairFor(doc, key)))
+  );
 }
 
 export function mergeAiderConf(base: string | null, newContent: string): string {
+  if (base?.trim()) {
+    const current = parseDocument(base);
+    if (current.errors.length || !isMap(current.contents)) return base;
+  }
   const doc = baseDocument(base);
   const parsed: unknown = newContent.trim() === '' ? {} : parseDocument(newContent).toJS();
   const projected = isRecord(parsed) ? parsed : {};
 
-  if ('read' in projected) applyRead(doc, projected.read);
+  applyRead(doc, projected.read);
   applyHookKeys(doc, projected);
 
   if (doc.contents.items.length === 0) return '';

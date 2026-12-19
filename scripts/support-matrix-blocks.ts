@@ -3,9 +3,9 @@
  * Kept separate so the orchestrator stays small.
  */
 import type { SupportLevel } from '../src/core/result-types.js';
-import { SUPPORT_MATRIX } from '../src/core/matrix/data.js';
+import type { ObservedCell, ObservedMatrix } from './observe-support-matrix.js';
 import { TARGET_IDS } from '../src/targets/catalog/target-ids.js';
-import type { TargetCapabilityValue } from '../src/targets/catalog/capabilities.js';
+import type { CapabilityFeatureKey } from '../src/targets/catalog/capabilities.js';
 import {
   TARGET_REGISTRY,
   listTargets,
@@ -17,7 +17,7 @@ export const TARGET_LABELS: Record<string, string> = Object.fromEntries(
   TARGET_IDS.map((id) => [id, TARGET_REGISTRY[id]!.metadata.displayName]),
 );
 
-const FEATURE_ROWS: [string, keyof typeof SUPPORT_MATRIX][] = [
+const FEATURE_ROWS: [string, CapabilityFeatureKey][] = [
   ['Rules', 'rules'],
   ['Additional Rules', 'additionalRules'],
   ['Commands', 'commands'],
@@ -36,20 +36,20 @@ const LEVEL_LABELS: Record<SupportLevel, string> = {
   none: '—',
 };
 
-function cellLabel(c: TargetCapabilityValue): string {
-  const base = LEVEL_LABELS[c.level];
-  if (c.flavor && c.flavor !== 'standard') {
-    return `${base} (${c.flavor})`;
-  }
-  return base;
+function cellLabel(c: ObservedCell): string {
+  if (c.evidence === 'none') return LEVEL_LABELS.none;
+  if (c.evidence === 'warning') return 'Partial (warning only)';
+  const flavor = c.flavor && c.flavor !== 'standard' ? ` (${c.flavor})` : '';
+  const flag = c.verdict === 'rejected' ? '†' : c.verdict === 'unverified' ? '?' : '';
+  return `${LEVEL_LABELS[c.level]}${flavor}${flag}`;
 }
 
-export function buildMarkdownTable(matrix: typeof SUPPORT_MATRIX): string {
+export function buildMarkdownTable(matrix: ObservedMatrix): string {
   const headers = ['Feature', ...TARGET_IDS.map((id) => TARGET_LABELS[id])];
   const header = `| ${headers.join(' | ')} |`;
   const sep = `|${headers.map((h) => (h === 'Feature' ? '---' : ':-----------:')).join('|')}|`;
   const lines = FEATURE_ROWS.map(([label, key]) => {
-    const cells = [label, ...TARGET_IDS.map((t) => cellLabel(matrix[key][t]))];
+    const cells = [label, ...TARGET_IDS.map((t) => cellLabel(matrix[key]![t]!))];
     return `| ${cells.join(' | ')} |`;
   });
   return [header, sep, ...lines].join('\n');

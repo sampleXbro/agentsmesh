@@ -16,11 +16,11 @@ export const projectCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'embedded',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'native',
   hooks: 'native',
-  ignore: 'native',
+  ignore: 'none',
   permissions: 'partial',
 };
 
@@ -28,10 +28,10 @@ export const globalCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'embedded',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'native',
   hooks: 'native',
-  ignore: 'native',
+  ignore: 'none',
   permissions: 'native',
 };

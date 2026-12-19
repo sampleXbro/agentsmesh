@@ -19,13 +19,13 @@
  */
 
 import type { TargetLayout } from '../catalog/target-descriptor.js';
-import { renderAntigravityGlobalInstructions } from './generator.js';
 import {
   ANTIGRAVITY_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_HOOKS_FILE,
   ANTIGRAVITY_GLOBAL_MCP_CONFIG,
   ANTIGRAVITY_GLOBAL_ROOT,
+  ANTIGRAVITY_GLOBAL_RULES_DIR,
   ANTIGRAVITY_GLOBAL_SKILLS_DIR,
   ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
   ANTIGRAVITY_HOOKS_FILE,
@@ -60,8 +60,7 @@ export const projectLayout: TargetLayout = {
       ANTIGRAVITY_SKILLS_DIR,
     ],
     files: [ANTIGRAVITY_RULES_ROOT, ANTIGRAVITY_IGNORE_FILE],
-    // hooks.json is keyed by user-chosen handler names and there is no hooks
-    // importer, so an overwritten handler is unrecoverable (see hooks-merge.ts).
+    // Both files contain user-owned entries that must survive our merge.
     coOwnedFiles: [ANTIGRAVITY_MCP_CONFIG, ANTIGRAVITY_HOOKS_FILE],
   },
   paths: {
@@ -79,11 +78,11 @@ export const projectLayout: TargetLayout = {
 
 export const globalLayout: TargetLayout = {
   rootInstructionPath: ANTIGRAVITY_GLOBAL_ROOT,
-  renderPrimaryRootInstruction: renderAntigravityGlobalInstructions,
   skillDir: ANTIGRAVITY_GLOBAL_SKILLS_DIR,
   managedOutputs: {
     dirs: [
       ANTIGRAVITY_GLOBAL_AGENTS_DIR,
+      ANTIGRAVITY_GLOBAL_RULES_DIR,
       ANTIGRAVITY_GLOBAL_SKILLS_DIR,
       ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
     ],
@@ -93,7 +92,9 @@ export const globalLayout: TargetLayout = {
   rewriteGeneratedPath(path) {
     if (path === ANTIGRAVITY_HOOKS_FILE) return ANTIGRAVITY_GLOBAL_HOOKS_FILE;
     if (path === ANTIGRAVITY_RULES_ROOT) return ANTIGRAVITY_GLOBAL_ROOT;
-    if (path.startsWith(`${ANTIGRAVITY_RULES_DIR}/`)) return null;
+    if (path.startsWith(`${ANTIGRAVITY_RULES_DIR}/`)) {
+      return ANTIGRAVITY_GLOBAL_RULES_DIR + path.slice(ANTIGRAVITY_RULES_DIR.length);
+    }
     // No home-directory ignore file is documented for Antigravity.
     if (path === ANTIGRAVITY_IGNORE_FILE) return null;
     if (path.startsWith(`${ANTIGRAVITY_AGENTS_DIR}/`)) {
@@ -109,8 +110,8 @@ export const globalLayout: TargetLayout = {
     return path;
   },
   paths: {
-    rulePath(_slug, _rule) {
-      return ANTIGRAVITY_GLOBAL_ROOT;
+    rulePath(slug, rule) {
+      return rule.root ? ANTIGRAVITY_GLOBAL_ROOT : `${ANTIGRAVITY_GLOBAL_RULES_DIR}/${slug}.md`;
     },
     commandPath(name, _config) {
       return `${ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR}/${name}.md`;

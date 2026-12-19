@@ -46,14 +46,26 @@ export async function generateHooksFeature(
     const ctx = featureContext(target, 'hooks', scope);
     // The engine is the single place recall hooks are projected, for builtins and plugins.
     const projected = withTargetRecallHooks(canonical, target);
-    let outputs = [...gen(projected, ctx)];
+    let outputs: Array<{ path: string; content: string; skipReason?: string }> = [
+      ...gen(projected, ctx),
+    ];
     const descriptor = getBuiltinTargetDefinition(target) ?? getDescriptor(target);
     const post = descriptor?.postProcessHookOutputs;
     if (post) {
-      outputs = [...(await post(projectRoot, projected, outputs))];
+      outputs = [...(await post(projectRoot, projected, outputs, scope))];
     }
     const options = outputMergeOptions(target);
     for (const out of outputs) {
+      if (out.skipReason) {
+        results.push({
+          target,
+          path: out.path,
+          content: out.content,
+          status: 'skipped',
+          skipReason: out.skipReason,
+        });
+        continue;
+      }
       await emitGeneratedOutput(results, target, out, projectRoot, scope, options);
     }
   }

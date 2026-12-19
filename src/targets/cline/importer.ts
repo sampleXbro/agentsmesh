@@ -28,6 +28,10 @@ import {
   CLINE_WORKFLOWS_DIR,
   CLINE_SKILLS_DIR,
   CLINE_GLOBAL_RULES_DIR,
+  CLINE_GLOBAL_RULES_DIR_LEGACY,
+  CLINE_GLOBAL_SKILLS_DIR_LEGACY,
+  CLINE_GLOBAL_WORKFLOWS_DIR,
+  CLINE_GLOBAL_AGENTS_MD,
   CLINE_GLOBAL_SKILLS_DIR,
 } from './constants.js';
 import { importClineMcp } from './mcp-mapper.js';
@@ -75,11 +79,24 @@ export async function importFromCline(
 
   await importClineRules(projectRoot, results, normalize, {
     rulesDir: scope === 'global' ? CLINE_GLOBAL_RULES_DIR : undefined,
-    allowAgentsMdFallback: scope === 'project',
+    rootInstructionPath: scope === 'global' ? CLINE_GLOBAL_AGENTS_MD : undefined,
   });
+  if (scope === 'global' && !results.some((r) => r.feature === 'rules')) {
+    await importClineRules(projectRoot, results, normalize, {
+      rulesDir: CLINE_GLOBAL_RULES_DIR_LEGACY,
+      allowAgentsMdFallback: false,
+    });
+  }
 
   const skillsDir = scope === 'global' ? CLINE_GLOBAL_SKILLS_DIR : CLINE_SKILLS_DIR;
+  const beforeSkills = results.length;
   await importClineSkills(projectRoot, results, normalize, skillsDir);
+  if (scope === 'global' && results.length === beforeSkills) {
+    await importClineSkills(projectRoot, results, normalize, CLINE_GLOBAL_SKILLS_DIR_LEGACY);
+  }
+  if (scope === 'global' && results.length === beforeSkills) {
+    await importClineSkills(projectRoot, results, normalize, '.agents/skills');
+  }
 
   await importClineHooks(projectRoot, results);
 
@@ -89,7 +106,10 @@ export async function importFromCline(
   const destCommandsDir = join(projectRoot, AB_COMMANDS);
   results.push(
     ...(await importFileDirectory({
-      srcDir: join(projectRoot, CLINE_WORKFLOWS_DIR),
+      srcDir: join(
+        projectRoot,
+        scope === 'global' ? CLINE_GLOBAL_WORKFLOWS_DIR : CLINE_WORKFLOWS_DIR,
+      ),
       destDir: destCommandsDir,
       extensions: ['.md'],
       fromTool: 'cline',
@@ -99,12 +119,8 @@ export async function importFromCline(
     })),
   );
 
-  // Ignore, MCP, and agents are project-only surfaces (no documented global
-  // equivalent) — skip them entirely in global scope.
-  if (scope === 'global') return results;
-
-  await importClineIgnore(projectRoot, results);
-  await importClineMcp(projectRoot, results);
+  await importClineMcp(projectRoot, results, scope);
+  if (scope === 'project') await importClineIgnore(projectRoot, results);
   await importClineAgents(projectRoot, results, normalize);
 
   return results;

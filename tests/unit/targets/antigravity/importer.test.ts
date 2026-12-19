@@ -8,7 +8,7 @@ import {
   ANTIGRAVITY_RULES_DIR,
   ANTIGRAVITY_WORKFLOWS_DIR,
   ANTIGRAVITY_SKILLS_DIR,
-  ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
+  ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY,
 } from '../../../../src/targets/antigravity/constants.js';
 import { toPosixPath } from '../../../helpers/posix-path.js';
 
@@ -155,7 +155,7 @@ describe('importFromAntigravity — global scope', () => {
       results.some(
         (r) =>
           r.feature === 'commands' &&
-          toPosixPath(r.fromPath).includes(ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR),
+          toPosixPath(r.fromPath).includes(ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY),
       ),
     ).toBe(true);
     expect(results.some((r) => toPosixPath(r.fromPath).includes('.agents/workflows'))).toBe(false);

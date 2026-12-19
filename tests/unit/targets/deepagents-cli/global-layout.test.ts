@@ -69,8 +69,8 @@ describe('deepagents-cli global layout', () => {
     expect(DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE).toBe('.deepagents/hooks.json');
   });
 
-  it('project capabilities.hooks is none (no project-level hooks surface exists)', () => {
-    expect(descriptor.capabilities.hooks).toBe('none');
+  it('project hooks are native and gated by Deep Agents workspace trust', () => {
+    expect(descriptor.capabilities.hooks).toBe('native');
   });
 
   it('project capabilities.commands is embedded (projected as skills)', () => {
@@ -103,7 +103,7 @@ describe('deepagents-cli global layout', () => {
     expect(descriptor.globalSupport!.detectionPaths).toContain(DEEPAGENTS_CLI_GLOBAL_MCP_FILE);
   });
 
-  it('globalSupport declares a scopeExtras hook for global-only hooks generation', () => {
+  it('declares scope extras for hook generation', () => {
     expect(descriptor.globalSupport!.scopeExtras).toBeDefined();
   });
 
@@ -124,9 +124,11 @@ describe('deepagents-cli global layout', () => {
     expect(descriptor.project.managedOutputs!.dirs).toContain(DEEPAGENTS_CLI_AGENTS_DIR);
     expect(descriptor.project.managedOutputs!.files).toContain(DEEPAGENTS_CLI_ROOT_FILE);
     // Co-owned: `.mcp.json` is the shared MCP file claude-code also writes.
-    expect(descriptor.project.managedOutputs!.coOwnedFiles).toEqual([DEEPAGENTS_CLI_MCP_FILE]);
-    // No project-level hooks file — hooks are none (global-only surface).
-    expect(descriptor.project.managedOutputs!.files).not.toContain('.deepagents/hooks.json');
+    expect(descriptor.project.managedOutputs!.coOwnedFiles).toEqual([
+      DEEPAGENTS_CLI_MCP_FILE,
+      DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
+    ]);
+    expect(descriptor.capabilities.hooks).toBe('native');
   });
 
   it('globalLayout managedOutputs includes global agents dir and co-owns hooks.json', () => {

@@ -24,14 +24,11 @@ import { writeMcpWithMerge } from '../import/mcp-merge.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
 import { mkdirp, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { stringify as stringifyYaml } from 'yaml';
-import {
-  OPENCODE_TARGET,
-  OPENCODE_SKILLS_DIR,
-  OPENCODE_CONFIG_FILE,
-  OPENCODE_GLOBAL_CONFIG_FILE,
-} from './constants.js';
+import { OPENCODE_TARGET, OPENCODE_SKILLS_DIR, OPENCODE_GLOBAL_SKILLS_DIR } from './constants.js';
 import { mapOpenCodePermissionToIgnore } from './ignore-map.js';
 import { descriptor } from './index.js';
+import { codeConfigPaths, hasV2McpBlock, parseOpenCodeConfig } from './config-format.js';
+import { isRecord } from '../../utils/types/guards.js';
 
 function toStringRecord(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -42,85 +39,118 @@ function toStringRecord(value: unknown): Record<string, string> {
   return out;
 }
 
-function parseOpenCodeMcp(content: string): Record<string, McpServer> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return {};
+type ConfigLayer = { path: string; settings: Record<string, unknown> };
+
+async function readLayers(root: string, scope: TargetLayoutScope): Promise<ConfigLayer[]> {
+  const layers: ConfigLayer[] = [];
+  for (const relativePath of codeConfigPaths(scope)) {
+    const path = join(root, relativePath);
+    const content = await readFileSafe(path);
+    if (content === null) continue;
+    const settings = parseOpenCodeConfig(content);
+    if (settings) layers.push({ path, settings });
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  const raw = (parsed as Record<string, unknown>).mcp;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out: Record<string, McpServer> = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const entry = value as Record<string, unknown>;
-    if (typeof entry.url === 'string') {
-      out[name] = {
-        type: 'url',
-        url: entry.url,
-        headers: toStringRecord(entry.headers),
-        env: toStringRecord(entry.environment),
-        ...(typeof entry.description === 'string' ? { description: entry.description } : {}),
-      };
-      continue;
-    }
-    if (Array.isArray(entry.command) && entry.command.length > 0) {
-      const cmdArr = entry.command as string[];
-      const command = cmdArr[0];
-      if (command === undefined) continue;
-      const args = cmdArr.slice(1);
-      out[name] = {
-        type: 'stdio',
-        command,
-        args,
-        env: toStringRecord(entry.environment),
-        ...(typeof entry.description === 'string' ? { description: entry.description } : {}),
-      };
-    }
+  return layers;
+}
+
+function readServer(entry: Record<string, unknown>): McpServer | null {
+  if (entry.enabled === false || entry.disabled === true) return null;
+  const desc = typeof entry.description === 'string' ? { description: entry.description } : {};
+  if (typeof entry.url === 'string' && entry.url.trim()) {
+    return {
+      type: 'url',
+      url: entry.url,
+      headers: toStringRecord(entry.headers),
+      env: toStringRecord(entry.environment),
+      ...desc,
+    };
   }
-  return out;
+  if (!Array.isArray(entry.command) || !entry.command.every((part) => typeof part === 'string'))
+    return null;
+  const [command, ...args] = entry.command as string[];
+  if (!command?.trim()) return null;
+  return { type: 'stdio', command, args, env: toStringRecord(entry.environment), ...desc };
 }
 
 async function importMcp(
   projectRoot: string,
-  scope: TargetLayoutScope,
+  layers: readonly ConfigLayer[],
   results: ImportResult[],
 ): Promise<void> {
-  const configFile = scope === 'global' ? OPENCODE_GLOBAL_CONFIG_FILE : OPENCODE_CONFIG_FILE;
-  const srcPath = join(projectRoot, configFile);
-  const content = await readFileSafe(srcPath);
-  if (content === null) return;
-  const imported = parseOpenCodeMcp(content);
-  if (Object.keys(imported).length === 0) return;
-  await writeMcpWithMerge(projectRoot, AB_MCP, imported);
-  results.push({
-    feature: 'mcp',
-    fromTool: OPENCODE_TARGET,
-    fromPath: srcPath,
-    toPath: AB_MCP,
+  const servers = new Map<string, { path: string; entry: Record<string, unknown> }>();
+  // Explicit native V2 server values take precedence over V1 equivalents.
+  for (const v2 of [false, true]) {
+    for (const { path, settings } of layers) {
+      const mcp = settings.mcp;
+      if (!isRecord(mcp) || hasV2McpBlock(mcp) !== v2) continue;
+      const entries = hasV2McpBlock(mcp) ? mcp.servers : mcp;
+      for (const [name, entry] of Object.entries(entries)) {
+        if (!isRecord(entry)) continue;
+        const lower = servers.get(name)?.entry;
+        const effective = { ...lower, ...entry };
+        if (
+          typeof entry.url === 'string' &&
+          lower?.url !== entry.url &&
+          !Object.hasOwn(entry, 'headers')
+        ) {
+          delete effective.headers;
+        }
+        if (Array.isArray(entry.command) && !Object.hasOwn(entry, 'url')) {
+          delete effective.url;
+          delete effective.headers;
+        }
+        if (v2 && Object.hasOwn(entry, 'disabled')) delete effective.enabled;
+        servers.set(name, { path, entry: effective });
+      }
+    }
+  }
+  const collected = [...servers].flatMap(([name, { path, entry }]) => {
+    const server = readServer(entry);
+    return server ? [{ name, path, server }] : [];
   });
+  if (!collected.length) return;
+  await writeMcpWithMerge(
+    projectRoot,
+    AB_MCP,
+    Object.fromEntries(collected.map(({ name, server }) => [name, server])),
+  );
+  for (const fromPath of new Set(collected.map(({ path }) => path))) {
+    results.push({ feature: 'mcp', fromTool: OPENCODE_TARGET, fromPath, toPath: AB_MCP });
+  }
+}
+
+type LegacyPermission = { path: string; rules: Record<string, unknown> };
+
+function legacyPermissions(layers: readonly ConfigLayer[]): LegacyPermission | undefined {
+  // Native ordered V2 rules cannot be represented by the legacy tool map.
+  if (layers.some(({ settings }) => Array.isArray(settings.permissions))) return undefined;
+
+  const rules = new Map<string, unknown>();
+  let sourcePath: string | undefined;
+  for (const { path, settings } of layers) {
+    const raw = settings.permission;
+    // OpenCode V1 normalizes a top-level action to the wildcard tool.
+    const map = raw === 'allow' || raw === 'ask' || raw === 'deny' ? { '*': raw } : raw;
+    if (!isRecord(map)) continue;
+    for (const [tool, rule] of Object.entries(map)) {
+      const lower = rules.get(tool);
+      // V1 deep-merges only object/object pairs. Changing shape replaces the
+      // tool's rule; overriding an existing pattern retains its match position.
+      rules.set(tool, isRecord(lower) && isRecord(rule) ? { ...lower, ...rule } : rule);
+    }
+    sourcePath = path;
+  }
+  return sourcePath === undefined
+    ? undefined
+    : { path: sourcePath, rules: Object.fromEntries(rules) };
 }
 
 async function importPermissions(
   projectRoot: string,
-  scope: TargetLayoutScope,
+  layer: LegacyPermission,
   results: ImportResult[],
 ): Promise<void> {
-  const configFile = scope === 'global' ? OPENCODE_GLOBAL_CONFIG_FILE : OPENCODE_CONFIG_FILE;
-  const srcPath = join(projectRoot, configFile);
-  const content = await readFileSafe(srcPath);
-  if (content === null) return;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return;
-  }
-  if (!parsed || typeof parsed !== 'object') return;
-  const permission = (parsed as Record<string, unknown>).permission;
-  if (!permission || typeof permission !== 'object' || Array.isArray(permission)) return;
+  const { path: srcPath, rules: permission } = layer;
   const canonical = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
   for (const [name, rule] of Object.entries(permission)) {
     // A tool whose rules were folded into the object form keeps its blanket action
@@ -149,28 +179,17 @@ async function importPermissions(
 
 async function importIgnore(
   projectRoot: string,
-  scope: TargetLayoutScope,
+  layer: LegacyPermission,
   results: ImportResult[],
 ): Promise<void> {
-  const configFile = scope === 'global' ? OPENCODE_GLOBAL_CONFIG_FILE : OPENCODE_CONFIG_FILE;
-  const srcPath = join(projectRoot, configFile);
-  const content = await readFileSafe(srcPath);
-  if (content === null) return;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return;
-  }
-  if (!parsed || typeof parsed !== 'object') return;
-  const patterns = mapOpenCodePermissionToIgnore((parsed as Record<string, unknown>).permission);
+  const patterns = mapOpenCodePermissionToIgnore(layer.rules);
   if (patterns.length === 0) return;
   await mkdirp(join(projectRoot, '.agentsmesh'));
   await writeFileAtomic(join(projectRoot, AB_IGNORE), `${patterns.join('\n')}\n`);
   results.push({
     feature: 'ignore',
     fromTool: OPENCODE_TARGET,
-    fromPath: srcPath,
+    fromPath: layer.path,
     toPath: AB_IGNORE,
   });
 }
@@ -181,11 +200,26 @@ export async function importFromOpenCode(
 ): Promise<ImportResult[]> {
   const { scope, results, normalize } = await beginImport(descriptor, projectRoot, options);
 
-  await importEmbeddedSkills(projectRoot, OPENCODE_SKILLS_DIR, OPENCODE_TARGET, results, normalize);
+  const skillDir = scope === 'global' ? OPENCODE_GLOBAL_SKILLS_DIR : OPENCODE_SKILLS_DIR;
+  const beforeSkills = results.length;
+  await importEmbeddedSkills(projectRoot, skillDir, OPENCODE_TARGET, results, normalize);
+  if (scope === 'global' && results.length === beforeSkills) {
+    await importEmbeddedSkills(
+      projectRoot,
+      OPENCODE_SKILLS_DIR,
+      OPENCODE_TARGET,
+      results,
+      normalize,
+    );
+  }
 
-  await importMcp(projectRoot, scope, results);
-  await importPermissions(projectRoot, scope, results);
-  await importIgnore(projectRoot, scope, results);
+  const layers = await readLayers(projectRoot, scope);
+  await importMcp(projectRoot, layers, results);
+  const permission = legacyPermissions(layers);
+  if (permission) {
+    await importPermissions(projectRoot, permission, results);
+    await importIgnore(projectRoot, permission, results);
+  }
 
   return results;
 }

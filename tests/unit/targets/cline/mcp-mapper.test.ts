@@ -33,7 +33,7 @@ describe('cline MCP mapper', () => {
         description: 'Docs',
       }),
     ).toEqual({
-      type: 'sse',
+      type: 'stdio',
       command: 'npx',
       args: ['-y'],
       env: { TOKEN: 'abc' },
@@ -51,15 +51,15 @@ describe('cline MCP mapper', () => {
         description: 'Remote',
       }),
     ).toEqual({
-      type: 'http',
+      type: 'url',
       url: 'https://mcp.example.com',
       headers: { Authorization: 'Bearer x' },
       env: { TOKEN: 'abc' },
       description: 'Remote',
     });
-    // Defaults type to 'http' when absent, and honors transportType.
+    // Native Cline uses legacy SSE for typeless URL connections.
     expect(mapClineServerToCanonical({ url: 'https://x' })).toEqual({
-      type: 'http',
+      type: 'sse',
       url: 'https://x',
       headers: {},
       env: {},

@@ -11,6 +11,7 @@
  * these four sites never routed through it.
  */
 import { describe, it, expect } from 'vitest';
+import { parse as parseJsonc } from 'jsonc-parser';
 import { mergeRooCodeSettings } from '../../../../src/targets/roo-code/merge.js';
 import { mergeKiloConfig } from '../../../../src/targets/kilo-code/merge.js';
 import {
@@ -48,14 +49,15 @@ describe('roo-code .vscode/settings.json', () => {
 });
 
 describe('kilo-code kilo.jsonc', () => {
-  it('preserves a commented base — the format name means JSON-with-comments', () => {
+  it('merges its keys without dropping user settings or comments', () => {
     const merged = mergeKiloConfig(
       JSONC,
       undefined,
       JSON.stringify({ permission: { read: 'allow' } }),
       'kilo.jsonc',
     );
-    expect(merged).toBe(JSONC);
+    expect(merged).toContain('// my editor prefs');
+    expect(parseJsonc(merged!)).toEqual({ 'editor.fontSize': 14, permission: { read: 'allow' } });
   });
 
   it('still merges its own keys into a well-formed base', () => {

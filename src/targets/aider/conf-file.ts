@@ -13,7 +13,7 @@
  *   - `clearAiderConf` reads the file, so it is the only one that can tell
  *     "delete the keys agentsmesh wrote" from "create an empty config file".
  *     It runs exactly when the projection is empty — a revoked last hook, or a
- *     global run, where `read:` is suppressed.
+ *     run with no conventions.
  */
 
 import { join } from 'node:path';
@@ -34,8 +34,8 @@ export interface AiderConfOutput {
 
 /**
  * The keys agentsmesh claims in `.aider.conf.yml` for this run. A `read:` entry
- * in the home config resolves against the working directory rather than the
- * home directory, so the rules wiring is project scope only.
+ * in the home config uses a literal tilde: Aider expands it before resolving
+ * against the working directory.
  */
 export function projectAiderConf(
   canonical: CanonicalFiles,
@@ -43,12 +43,8 @@ export function projectAiderConf(
   enabledFeatures: ReadonlySet<string>,
 ): Record<string, unknown> {
   const keys: Record<string, unknown> = {};
-  if (
-    scope !== 'global' &&
-    enabledFeatures.has('rules') &&
-    buildAiderConventions(canonical) !== ''
-  ) {
-    keys.read = [AIDER_CONVENTIONS];
+  if (enabledFeatures.has('rules') && buildAiderConventions(canonical) !== '') {
+    keys.read = [scope === 'global' ? `~/${AIDER_CONVENTIONS}` : AIDER_CONVENTIONS];
   }
   if (enabledFeatures.has('hooks')) {
     Object.assign(keys, projectAiderHooks(canonical.hooks).keys);

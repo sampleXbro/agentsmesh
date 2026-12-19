@@ -19,6 +19,7 @@ export const PI_AGENT_ROOT_FILE = 'AGENTS.md';
 export const PI_AGENT_SKILLS_DIR = '.pi/skills';
 export const PI_AGENT_COMMANDS_DIR = '.pi/prompts';
 export const PI_AGENT_SETTINGS_FILE = '.pi/settings.json';
+export const PI_AGENT_MCP_FILE = '.pi/mcp.json';
 
 // Global-level paths (~/.pi/agent/)
 export const PI_AGENT_GLOBAL_DIR = '.pi/agent';
@@ -26,5 +27,6 @@ export const PI_AGENT_GLOBAL_ROOT_FILE = `${PI_AGENT_GLOBAL_DIR}/AGENTS.md`;
 export const PI_AGENT_GLOBAL_SKILLS_DIR = `${PI_AGENT_GLOBAL_DIR}/skills`;
 export const PI_AGENT_GLOBAL_COMMANDS_DIR = `${PI_AGENT_GLOBAL_DIR}/prompts`;
 export const PI_AGENT_GLOBAL_SETTINGS_FILE = `${PI_AGENT_GLOBAL_DIR}/settings.json`;
+export const PI_AGENT_GLOBAL_MCP_FILE = `${PI_AGENT_GLOBAL_DIR}/mcp.json`;
 
 // Canonical paths

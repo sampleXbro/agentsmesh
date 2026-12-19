@@ -22,19 +22,15 @@ interface KiroHookFile {
   hooks: KiroHookEntry[];
 }
 
-const CANONICAL_TO_KIRO_TRIGGER = {
-  UserPromptSubmit: 'UserPromptSubmit',
-  SubagentStop: 'Stop',
-  PreToolUse: 'PreToolUse',
-  PostToolUse: 'PostToolUse',
-} as const;
-
-const KIRO_TO_CANONICAL = new Map<string, keyof typeof CANONICAL_TO_KIRO_TRIGGER>([
-  ['UserPromptSubmit', 'UserPromptSubmit'],
-  ['Stop', 'SubagentStop'],
-  ['PreToolUse', 'PreToolUse'],
-  ['PostToolUse', 'PostToolUse'],
-]);
+// The names match the upstream events exactly. Stop is not SubagentStop.
+export const KIRO_HOOK_EVENTS = [
+  'PreToolUse',
+  'PostToolUse',
+  'UserPromptSubmit',
+  'Stop',
+  'SubagentStop',
+] as const;
+const EVENTS: ReadonlySet<string> = new Set(KIRO_HOOK_EVENTS);
 
 function toKebab(value: string): string {
   return value
@@ -50,9 +46,7 @@ function hookText(entry: HookEntry): string | undefined {
 export function generateKiroHooks(hooks: Hooks): Array<{ name: string; content: string }> {
   const outputs: Array<{ name: string; content: string }> = [];
   for (const [event, entries] of Object.entries(hooks)) {
-    const mappedEvent = event as keyof typeof CANONICAL_TO_KIRO_TRIGGER;
-    if (!(mappedEvent in CANONICAL_TO_KIRO_TRIGGER) || !Array.isArray(entries)) continue;
-    const trigger = CANONICAL_TO_KIRO_TRIGGER[mappedEvent];
+    if (!EVENTS.has(event) || !Array.isArray(entries)) continue;
     let index = 1;
     for (const entry of entries) {
       const text = hookText(entry);
@@ -64,8 +58,9 @@ export function generateKiroHooks(hooks: Hooks): Array<{ name: string; content: 
           : { type: 'command', command: text };
       const hookEntry: KiroHookEntry = {
         name: `${toKebab(event)}-${index}`,
-        trigger,
+        trigger: event,
         ...(matcher !== undefined && { matcher }),
+        ...(entry.type !== 'prompt' && entry.timeout !== undefined && { timeout: entry.timeout }),
         action,
       };
       const file: KiroHookFile = {
@@ -83,12 +78,12 @@ export function generateKiroHooks(hooks: Hooks): Array<{ name: string; content: 
 }
 
 function toCanonicalEntry(hookEntry: KiroHookEntry): { event: string; entry: HookEntry } | null {
-  const canonicalEvent = KIRO_TO_CANONICAL.get(hookEntry.trigger);
-  if (!canonicalEvent) return null;
+  if (!EVENTS.has(hookEntry.trigger) || hookEntry.enabled === false || !hookEntry.action)
+    return null;
   const matcher = hookEntry.matcher ?? '*';
   if (hookEntry.action.type === 'agent' && typeof hookEntry.action.prompt === 'string') {
     return {
-      event: canonicalEvent,
+      event: hookEntry.trigger,
       entry: {
         matcher,
         command: hookEntry.action.prompt,
@@ -99,26 +94,42 @@ function toCanonicalEntry(hookEntry: KiroHookEntry): { event: string; entry: Hoo
   }
   if (hookEntry.action.type === 'command' && typeof hookEntry.action.command === 'string') {
     return {
-      event: canonicalEvent,
-      entry: { matcher, command: hookEntry.action.command, type: 'command' },
+      event: hookEntry.trigger,
+      entry: {
+        matcher,
+        command: hookEntry.action.command,
+        type: 'command',
+        ...(typeof hookEntry.timeout === 'number' && { timeout: hookEntry.timeout }),
+      },
     };
   }
   return null;
 }
 
-export function parseKiroHookFile(content: string): { event: string; entry: HookEntry } | null {
+export function parseKiroHookFile(
+  content: string,
+  onSkippedConfirmation?: (index: number) => void,
+): Array<{ event: string; entry: HookEntry }> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
-    return null;
+    return [];
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
   const file = parsed as Partial<KiroHookFile>;
-  if (!Array.isArray(file.hooks) || file.hooks.length === 0) return null;
-  const hookEntry = file.hooks[0];
-  if (!hookEntry || typeof hookEntry.trigger !== 'string') return null;
-  return toCanonicalEntry(hookEntry as KiroHookEntry);
+  if (file.version !== 'v1' || !Array.isArray(file.hooks)) return [];
+  return file.hooks.flatMap((hook, index) => {
+    if (!hook || typeof hook.trigger !== 'string') return [];
+    // The portable HookEntry has no execution gate. Even an unrecognized
+    // confirm shape must never become an unconditional command on export.
+    if (Object.hasOwn(hook, 'confirm')) {
+      onSkippedConfirmation?.(index);
+      return [];
+    }
+    const entry = toCanonicalEntry(hook);
+    return entry ? [entry] : [];
+  });
 }
 
 export function serializeCanonicalHooks(hooks: Hooks): string {

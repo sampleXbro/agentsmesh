@@ -6,7 +6,7 @@ import { runCli } from './helpers/run-cli.js';
 import { buildCacheKey } from '../../src/config/remote/remote-fetcher.js';
 
 const CACHE_KEY = buildCacheKey('github', 'org/repo', 'v1.0.0');
-import * as tar from 'tar';
+import { writeTarFixture } from '../helpers/tar-fixture.js';
 
 describe('extends and local overrides', () => {
   let dir = '';
@@ -106,7 +106,7 @@ describe('extends and local overrides', () => {
         '---\nroot: true\n---\n# Refreshed remote\n',
       );
       const tarball = join(dir, 'remote.tar.gz');
-      await tar.c({ file: tarball, gzip: true, cwd: remoteSrc }, ['org-repo-v1.0.0']);
+      await writeTarFixture(remoteSrc, tarball, 'org-repo-v1.0.0');
 
       const preloadPath = join(dir, 'mock-fetch.mjs');
       writeFileSync(

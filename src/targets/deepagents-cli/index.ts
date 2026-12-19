@@ -1,3 +1,4 @@
+import { importClaudeMcpEntries } from '../claude-code/mcp-format.js';
 /**
  * Deep Agents CLI target descriptor.
  *
@@ -17,8 +18,8 @@
  * Global mode generates to `~/.deepagents/{agent}/` (AGENTS.md, skills/,
  * agents/ — per-agent-instance, default agent name `"agent"`), plus the flat,
  * unscoped `~/.deepagents/.mcp.json`, `~/.deepagents/hooks.json` and
- * `~/.deepagents/config.toml`. There is no project-level hooks or permissions
- * surface at all (see `global-hooks.ts` and `global-permissions.ts`).
+ * `~/.deepagents/config.toml`. Hooks v2 also supports a trusted project's
+ * `.deepagents/hooks.json`; shell permissions remain user-scoped.
  */
 
 import { AB_AGENTS, AB_RULES } from '../../core/canonical-paths.js';
@@ -36,7 +37,6 @@ import {
 import { deepagentsCliAgentMapper } from './agent-format.js';
 import { mergeDeepagentsMcpJson } from './mcp-merge.js';
 import { deepagentsCliScopeExtras } from './scope-extras.js';
-import { mergeDeepagentsHooksJson } from './hooks-merge.js';
 import { importFromDeepagentsCli } from './importer.js';
 import { lintRules } from './linter.js';
 import { lintPermissions, lintIgnore, lintHooks } from './lint.js';
@@ -50,6 +50,7 @@ import {
   DEEPAGENTS_CLI_GLOBAL_ROOT_FILE,
   DEEPAGENTS_CLI_GLOBAL_AGENTS_DIR,
   DEEPAGENTS_CLI_GLOBAL_MCP_FILE,
+  DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
 } from './constants.js';
 
 export const target: TargetGenerators = {
@@ -77,10 +78,8 @@ const capabilities: TargetCapabilities = {
   agents: 'native',
   skills: 'native',
   mcp: 'native',
-  // No project-level hooks surface exists at all (only global
-  // ~/.deepagents/hooks.json — see global-hooks.ts). 'none' means no support
-  // path exists; lintHooks warns when canonical hooks can't be projected.
-  hooks: 'none',
+  // Project hook loading remains gated by upstream workspace trust.
+  hooks: 'native',
   ignore: 'partial',
   // `_paths.py` exposes no project-tier config.toml, so the only permission
   // surface is the global one (see globalCapabilities + global-permissions.ts).
@@ -112,9 +111,7 @@ export const descriptor = {
   },
   generators: target,
   capabilities,
-  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath) =>
-    mergeDeepagentsMcpJson(existing, pending, newContent, resolvedPath) ??
-    mergeDeepagentsHooksJson(existing, pending, newContent, resolvedPath),
+  mergeGeneratedOutputContent: mergeDeepagentsMcpJson,
   emptyImportMessage:
     'No Deep Agents CLI config found (.deepagents/AGENTS.md, .deepagents/skills, or .mcp.json).',
   lintRules,
@@ -127,9 +124,14 @@ export const descriptor = {
   // agents have their own dedicated `.deepagents/agents/` surface.
   supportsConversion: { commands: true },
   project,
+  projectScopeExtras: deepagentsCliScopeExtras,
   globalSupport: {
     capabilities: globalCapabilities,
-    detectionPaths: [DEEPAGENTS_CLI_GLOBAL_ROOT_FILE, DEEPAGENTS_CLI_GLOBAL_MCP_FILE],
+    detectionPaths: [
+      DEEPAGENTS_CLI_GLOBAL_ROOT_FILE,
+      DEEPAGENTS_CLI_GLOBAL_MCP_FILE,
+      DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
+    ],
     layout: globalLayout,
     scopeExtras: deepagentsCliScopeExtras,
   },
@@ -159,6 +161,7 @@ export const descriptor = {
     mcp: {
       feature: 'mcp',
       mode: 'mcpJson',
+      decodeMcpServers: importClaudeMcpEntries,
       source: {
         project: [DEEPAGENTS_CLI_MCP_FILE],
         global: [DEEPAGENTS_CLI_GLOBAL_MCP_FILE],

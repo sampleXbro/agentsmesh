@@ -3,7 +3,6 @@ import { basename } from 'node:path';
 import type { CanonicalFiles } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
 import { serializeFrontmatter } from '../../utils/text/markdown.js';
-import { hasHookCommand } from '../../core/hook-command.js';
 import {
   TRAE_TARGET,
   TRAE_PROJECT_RULES,
@@ -13,7 +12,6 @@ import {
   TRAE_SKILLS_DIR,
   TRAE_MCP_FILE,
   TRAE_IGNORE,
-  TRAE_HOOKS_FILE,
 } from './constants.js';
 import { ignoreOutput } from '../catalog/ignore-output.js';
 
@@ -82,32 +80,4 @@ export function generateMcp(canonical: CanonicalFiles): TraeOutput[] {
 
 export const generateIgnore = ignoreOutput(TRAE_IGNORE);
 
-/**
- * Generate .trae/hooks.json from canonical hooks.
- *
- * Trae uses a flat JSON format (docs.trae.ai/ide/hooks):
- *   { "version": 1, "hooks": { "<Event>": [{ "matcher", "type", "command", "timeout"? }] } }
- *
- * Only command-type hooks are emitted. Prompt/agent hooks have no on-disk
- * equivalent and are dropped so the round-trip stays symmetric.
- */
-export function generateHooks(canonical: CanonicalFiles): TraeOutput[] {
-  if (!canonical.hooks) return [];
-  const hooks: Record<string, unknown[]> = {};
-  for (const [event, entries] of Object.entries(canonical.hooks)) {
-    if (!Array.isArray(entries)) continue;
-    const mapped = entries.flatMap((entry) => {
-      if (!hasHookCommand(entry) || entry.type === 'prompt') return [];
-      const hook: Record<string, unknown> = {
-        matcher: entry.matcher,
-        type: 'command',
-        command: entry.command,
-      };
-      if (entry.timeout !== undefined) hook.timeout = entry.timeout;
-      return [hook];
-    });
-    if (mapped.length > 0) hooks[event] = mapped;
-  }
-  if (Object.keys(hooks).length === 0) return [];
-  return [{ path: TRAE_HOOKS_FILE, content: JSON.stringify({ version: 1, hooks }, null, 2) }];
-}
+export { generateTraeHooks as generateHooks } from './hooks.js';

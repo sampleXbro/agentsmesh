@@ -19,7 +19,7 @@ function makeCommand(overrides: Partial<CanonicalCommand> = {}): CanonicalComman
   return {
     source: '.agentsmesh/commands/review.md',
     name: 'review',
-    description: '',
+    description: 'An example',
     allowedTools: [],
     body: 'Review the diff.',
     ...overrides,
@@ -38,11 +38,24 @@ describe('crush lintCommands', () => {
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].level).toBe('warning');
     expect(diagnostics[0].target).toBe('crush');
-    expect(diagnostics[0].message).toContain('no native slash-command format');
-    expect(diagnostics[0].message).toContain('supportsConversion');
+    expect(diagnostics[0].message).toContain('plain Markdown');
+    expect(diagnostics[0].message).toContain('allowed-tools');
   });
 
-  it('warns once even with multiple commands', () => {
+  it('warns for either kind of unrepresentable metadata but accepts plain Markdown', () => {
+    const plain = makeCommand({ description: '', source: '.agentsmesh/commands/plain.md' });
+    const guarded = makeCommand({
+      description: '',
+      allowedTools: ['Read'],
+      source: '.agentsmesh/commands/guarded.md',
+    });
+
+    expect(lintCommands(makeCanonical([plain, guarded])).map(({ file }) => file)).toEqual([
+      guarded.source,
+    ]);
+  });
+
+  it('identifies each command with lost metadata', () => {
     const diagnostics = lintCommands(
       makeCanonical([
         makeCommand({ name: 'review' }),
@@ -50,6 +63,6 @@ describe('crush lintCommands', () => {
       ]),
     );
 
-    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics).toHaveLength(2);
   });
 });

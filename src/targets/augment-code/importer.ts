@@ -56,6 +56,8 @@ function canonicalRuleMeta(
   // Accept the legacy boolean `agent_requested: true` for backward compatibility.
   if (frontmatter.type === 'agent_requested' || frontmatter.agent_requested === true) {
     meta.trigger = 'model_decision';
+  } else if (frontmatter.type === 'manual') {
+    meta.trigger = 'manual';
   }
   return meta;
 }

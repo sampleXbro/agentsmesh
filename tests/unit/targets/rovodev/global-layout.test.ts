@@ -65,17 +65,17 @@ describe('rovodev global layout', () => {
     expect(descriptor.globalSupport!.capabilities.mcp).toBe('native');
   });
 
-  it('globalSupport.capabilities has embedded agents', () => {
-    expect(descriptor.globalSupport!.capabilities.agents).toBe('embedded');
+  it('globalSupport.capabilities has native subagents', () => {
+    expect(descriptor.globalSupport!.capabilities.agents).toBe('native');
   });
 
   it('globalSupport.capabilities has partial ignore', () => {
     expect(descriptor.globalSupport!.capabilities.ignore).toBe('partial');
   });
 
-  it('globalSupport.capabilities supports hooks and permissions natively', () => {
+  it('globalSupport.capabilities supports native hooks and a subset of permissions', () => {
     expect(descriptor.globalSupport!.capabilities.hooks).toBe('native');
-    expect(descriptor.globalSupport!.capabilities.permissions).toBe('native');
+    expect(descriptor.globalSupport!.capabilities.permissions).toBe('partial');
   });
 
   it('globalSupport has detection paths', () => {
@@ -85,8 +85,8 @@ describe('rovodev global layout', () => {
     expect(descriptor.globalSupport!.detectionPaths).toContain(ROVODEV_GLOBAL_SKILLS_DIR);
   });
 
-  it('descriptor supports conversion for agents only (commands is native)', () => {
-    expect(descriptor.supportsConversion).toEqual({ agents: true });
+  it('descriptor has native agents and commands without conversion flags', () => {
+    expect(descriptor.supportsConversion).toBeUndefined();
   });
 
   it('project layout has correct rootInstructionPath', () => {
@@ -343,13 +343,13 @@ describe('rovodev emitScopedSettings', () => {
     expect(parsed).toHaveProperty('toolPermissions');
     expect(parsed).not.toHaveProperty('eventHooks');
     const perms = parsed.toolPermissions as { tools: Record<string, unknown> };
-    expect(perms.tools.Read).toBe('allow');
+    expect(perms.tools.open_files).toBe('allow');
   });
 
   it('emits config.yml with both sections when both present', () => {
     const canonical = makeCanonical({
       hooks: { preGenerate: [{ command: 'echo pre' }] },
-      permissions: { allow: ['Bash(**)'], deny: ['rm(**)', 'sudo'], ask: [] },
+      permissions: { allow: ['Bash(git status)'], deny: ['Bash(rm:*)', 'Bash(sudo:*)'], ask: [] },
     });
     const result = descriptor.emitScopedSettings!(
       canonical,
@@ -366,7 +366,7 @@ describe('rovodev emitScopedSettings', () => {
   it('respects disabled features — no hooks emitted when feature disabled', () => {
     const canonical = makeCanonical({
       hooks: { preGenerate: [{ command: 'echo pre' }] },
-      permissions: { allow: ['Bash(**)'], deny: [], ask: [] },
+      permissions: { allow: ['Bash(git status)'], deny: [], ask: [] },
     });
     const result = descriptor.emitScopedSettings!(canonical, 'global', new Set(['permissions']));
     expect(result).toHaveLength(1);

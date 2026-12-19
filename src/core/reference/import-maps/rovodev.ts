@@ -1,6 +1,7 @@
 import { addSimpleFileMapping, addSkillLikeMapping, listFiles, rel } from '../import-map-shared.js';
 import {
   ROVODEV_ROOT_FILE,
+  ROVODEV_AGENTS_DIR,
   ROVODEV_SKILLS_DIR,
   ROVODEV_COMMANDS_DIR,
   ROVODEV_GLOBAL_ROOT_FILE,
@@ -9,7 +10,7 @@ import {
   ROVODEV_GLOBAL_MCP_FILE,
 } from '../../../targets/rovodev/constants.js';
 import type { TargetLayoutScope } from '../../../targets/catalog/target-descriptor.js';
-import { AB_RULES } from './constants.js';
+import { AB_AGENTS, AB_RULES } from './constants.js';
 
 const AB_COMMANDS = '.agentsmesh/commands';
 
@@ -18,6 +19,9 @@ export async function buildRovodevImportPaths(
   projectRoot: string,
   scope: TargetLayoutScope = 'project',
 ): Promise<void> {
+  for (const absPath of await listFiles(projectRoot, ROVODEV_AGENTS_DIR)) {
+    addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, '.md');
+  }
   if (scope === 'global') {
     refs.set(ROVODEV_GLOBAL_ROOT_FILE, `${AB_RULES}/_root.md`);
     for (const absPath of await listFiles(projectRoot, ROVODEV_GLOBAL_SKILLS_DIR)) {

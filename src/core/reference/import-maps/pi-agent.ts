@@ -1,6 +1,8 @@
 import { addSimpleFileMapping, addSkillLikeMapping, listFiles, rel } from '../import-map-shared.js';
 import {
   PI_AGENT_ROOT_FILE,
+  PI_AGENT_MCP_FILE,
+  PI_AGENT_GLOBAL_MCP_FILE,
   PI_AGENT_SKILLS_DIR,
   PI_AGENT_COMMANDS_DIR,
   PI_AGENT_GLOBAL_ROOT_FILE,
@@ -17,6 +19,7 @@ export async function buildPiAgentImportPaths(
 ): Promise<void> {
   if (scope === 'global') {
     refs.set(PI_AGENT_GLOBAL_ROOT_FILE, `${AB_RULES}/_root.md`);
+    refs.set(PI_AGENT_GLOBAL_MCP_FILE, '.agentsmesh/mcp.json');
     for (const absPath of await listFiles(projectRoot, PI_AGENT_GLOBAL_COMMANDS_DIR)) {
       addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
     }
@@ -27,6 +30,7 @@ export async function buildPiAgentImportPaths(
   }
 
   refs.set(PI_AGENT_ROOT_FILE, `${AB_RULES}/_root.md`);
+  refs.set(PI_AGENT_MCP_FILE, '.agentsmesh/mcp.json');
   for (const absPath of await listFiles(projectRoot, PI_AGENT_COMMANDS_DIR)) {
     addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
   }

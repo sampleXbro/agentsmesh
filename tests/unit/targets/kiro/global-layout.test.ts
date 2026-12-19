@@ -71,8 +71,8 @@ describe('kiro global layout — rewriteGeneratedPath', () => {
     expect(rewrite('.kiro/settings/mcp.json')).toBe('.kiro/settings/mcp.json');
   });
 
-  it('suppresses .kiro/hooks/ in global mode (returns null)', () => {
-    expect(rewrite('.kiro/hooks/pre-tool-use.json')).toBeNull();
+  it('keeps .kiro/hooks/ in global mode (Kiro CLI V3)', () => {
+    expect(rewrite('.kiro/hooks/pre-tool-use.json')).toBe('.kiro/hooks/pre-tool-use.json');
   });
 
   it('rewrites .kiroignore to .kiro/settings/kiroignore', () => {

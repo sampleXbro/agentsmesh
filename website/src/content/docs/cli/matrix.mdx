@@ -6,7 +6,9 @@ description: Display the feature-target compatibility matrix for your current Ag
 
 Display the feature-target compatibility matrix for your current configuration. Shows which features are supported natively, embedded as projected skills, or not supported for each configured target.
 
-**Project vs global:** Without `--global`, each cell reflects **project** catalog levels (`descriptor.capabilities`) combined with your `agentsmesh.yaml` conversion settings. With `--global`, cells use **global** catalog levels (`descriptor.globalSupport.capabilities` when present, otherwise the same as project). Those catalog tables are the source of truth for documentation — see the [Supported tools reference](../../reference/supported-tools/) (**Feature matrix (project scope)** and **Feature matrix (global scope)**). The `SUPPORT_MATRIX` and `SUPPORT_MATRIX_GLOBAL` exports in `src/core/matrix/data.ts` match those tables.
+**Project vs global:** Without `--global`, the command uses your project settings. With `--global`, it uses your home configuration and global capabilities. Targets without a global layout show no support; they never fall back to project paths. Both modes apply the conversion settings for the selected scope.
+
+The CLI reports effective support without running the generators. The [supported tools reference](../../reference/supported-tools/) checks default support against the library's actual output for a fixture and distinguishes warning-only features. Neither checks whether an installed IDE accepts a file.
 
 ## Usage
 
@@ -19,7 +21,7 @@ agentsmesh matrix [flags]
 | Flag | Description |
 |------|-------------|
 | `--global` | Show the matrix for canonical home config under `~/.agentsmesh/`. |
-| `--targets <csv>` | Limit matrix columns to specific target IDs. |
+| `--targets <csv>` | Limit table rows and JSON support maps to configured target IDs. Unknown IDs are errors. |
 | `--verbose` | Show detailed feature notes alongside the matrix. |
 
 ## Examples
@@ -76,7 +78,7 @@ Rows are the targets from the `targets` list in your `agentsmesh.yaml`, sorted b
 |--------|---------|
 | `✓` | Feature maps directly to the tool's native config format. |
 | `◆` | Feature is projected into a compatible format with metadata for round-trip import. |
-| `◐` | Limited support — some fields or behaviors may not round-trip. |
+| `◐` | Limited support, which may mean a lint warning and no generated file. |
 | `–` | Not supported. Feature is skipped for this target. |
 
 ## Using the matrix for planning

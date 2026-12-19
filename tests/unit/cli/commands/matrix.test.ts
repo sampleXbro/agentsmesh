@@ -64,6 +64,13 @@ describe('runMatrix', () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.data.targets).toEqual(['claude-code']);
+    expect(result.data.features[0]?.support).toEqual({ 'claude-code': 'native' });
+  });
+
+  it('rejects unknown targets instead of printing an empty column', async () => {
+    await expect(runMatrix({ targets: 'cursor,typo' }, TEST_DIR)).rejects.toThrow(
+      'Unknown target(s) in --targets: typo',
+    );
   });
 
   it('returns empty features when features list is empty', async () => {

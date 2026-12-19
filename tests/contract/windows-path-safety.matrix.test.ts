@@ -97,19 +97,36 @@ function makeConfig(target: BuiltinTargetId): ValidatedConfig {
   };
 }
 
-async function collectOutputs(
+const pathFixtures = new Map<string, Promise<readonly { path: string }[]>>();
+
+function collectOutputs(
+  target: BuiltinTargetId,
+  scope: TargetLayoutScope,
+): Promise<readonly { path: string }[]> {
+  // Both independent assertions read the same generated paths for this clean fixture.
+  const key = `${scope}/${target}`;
+  const existing = pathFixtures.get(key);
+  if (existing !== undefined) return existing;
+
+  const generated = generatePathFixture(target, scope);
+  pathFixtures.set(key, generated);
+  return generated;
+}
+
+async function generatePathFixture(
   target: BuiltinTargetId,
   scope: TargetLayoutScope,
 ): Promise<readonly { path: string }[]> {
   const testDir = mkdtempSync(join(tmpdir(), `am-windows-paths-${target}-${scope}-`));
   try {
     mkdirSync(testDir, { recursive: true });
-    return await generate({
+    const outputs = await generate({
       config: makeConfig(target),
       canonical: makeCanonical(testDir),
       projectRoot: testDir,
       scope,
     });
+    return outputs.map(({ path }) => ({ path }));
   } finally {
     rmSync(testDir, { recursive: true, force: true });
   }

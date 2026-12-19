@@ -177,7 +177,9 @@ describe('importClaudeHooksJson — branch coverage', () => {
     // No matcher → entry skipped → canonical stays empty
     writeFileSync(
       join(dir, '.claude', 'hooks.json'),
-      JSON.stringify({ PreToolUse: [{ hooks: [{ type: 'command', command: 'x' }] }] }),
+      JSON.stringify({
+        PreToolUse: [{ matcher: false, hooks: [{ type: 'command', command: 'x' }] }],
+      }),
     );
     const results: ImportResult[] = [];
     const ok = await importClaudeHooksJson(dir, results);
@@ -362,7 +364,7 @@ describe('importSettings — branch coverage', () => {
       join(dir, '.claude', 'settings.json'),
       JSON.stringify({
         // hooks present but no valid matcher → canonical is {}
-        hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: 'x' }] }] },
+        hooks: { PreToolUse: [{ matcher: false, hooks: [{ type: 'command', command: 'x' }] }] },
       }),
     );
     const results: ImportResult[] = [];

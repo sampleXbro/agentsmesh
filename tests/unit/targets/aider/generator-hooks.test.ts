@@ -64,10 +64,10 @@ describe('emitAiderConf', () => {
     expect(outputs[0].path).toBe(AIDER_CONF_FILE);
   });
 
-  it('wires read: in project scope and suppresses it in global scope', () => {
+  it('wires project and home conventions with the correct relative forms', () => {
     const canonical = makeCanonical({ rules: [ROOT_RULE] });
     expect(projectAiderConf(canonical, 'project', ALL)).toEqual({ read: [AIDER_CONVENTIONS] });
-    expect(projectAiderConf(canonical, 'global', ALL)).toEqual({});
+    expect(projectAiderConf(canonical, 'global', ALL)).toEqual({ read: ['~/CONVENTIONS.md'] });
   });
 
   it('skips read: when the rules feature is off or produces no conventions', () => {

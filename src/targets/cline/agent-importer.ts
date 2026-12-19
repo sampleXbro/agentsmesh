@@ -1,15 +1,7 @@
-/**
- * Import Cline agents from `.cline/agents.yaml` (combined file — the CLI-
- * documented primary surface) back into canonical `.agentsmesh/agents/<name>.md`
- * files.
- *
- * Falls back to the legacy `.cline/agents/<name>.md` directory format when
- * agents.yaml is absent (backward compatibility with the undocumented per-file
- * layout that some earlier agentsmesh versions generated).
- */
+/** Import current per-agent YAML and the earlier combined or Markdown formats. */
 
 import { AB_AGENTS } from '../../core/canonical-paths.js';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { parse as yamlParse } from 'yaml';
 import type { ImportResult } from '../../core/types.js';
 import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
@@ -21,6 +13,7 @@ import { importFileDirectory } from '../import/import-orchestrator.js';
 type Normalize = (content: string, sourceFile: string, destinationFile: string) => string;
 
 const EXTENSION_KEYS: Record<string, string> = {
+  'x-agentsmesh-model': 'model',
   'x-agentsmesh-disallowed-tools': 'disallowedTools',
   'x-agentsmesh-permission-mode': 'permissionMode',
   'x-agentsmesh-max-turns': 'maxTurns',
@@ -34,8 +27,22 @@ function toCanonicalFrontmatter(entry: Record<string, unknown>): Record<string, 
   const canonicalFrontmatter: Record<string, unknown> = {
     name: entry.name,
     description: typeof entry.description === 'string' ? entry.description : undefined,
-    model: typeof entry.model === 'string' ? entry.model : undefined,
-    tools: Array.isArray(entry.tools) ? entry.tools : undefined,
+    model: typeof entry.modelId === 'string' ? entry.modelId : entry.model,
+    maxTurns: entry.maxIterations,
+    skills:
+      typeof entry.skills === 'string'
+        ? entry.skills
+            .split(',')
+            .map((skill) => skill.trim())
+            .filter(Boolean)
+        : entry.skills,
+    tools:
+      typeof entry.tools === 'string'
+        ? entry.tools
+            .split(',')
+            .map((tool) => tool.trim())
+            .filter(Boolean)
+        : entry.tools,
   };
   for (const [extensionKey, canonicalKey] of Object.entries(EXTENSION_KEYS)) {
     if (Object.prototype.hasOwnProperty.call(entry, extensionKey)) {
@@ -76,7 +83,8 @@ async function importClineAgentsYaml(
     if (!entry || typeof entry !== 'object') continue;
     const record = entry as Record<string, unknown>;
     const name = typeof record.name === 'string' && record.name ? record.name : null;
-    if (!name) continue;
+    if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..')
+      continue;
 
     const destPath = join(destDir, `${name}.md`);
     const body = typeof record.prompt === 'string' ? record.prompt : '';
@@ -106,23 +114,38 @@ async function importClineAgentsDirectory(
   projectRoot: string,
   results: ImportResult[],
   normalize: Normalize,
+  native: boolean,
 ): Promise<void> {
   const srcDir = join(projectRoot, CLINE_AGENTS_DIR);
   const destDir = join(projectRoot, AB_AGENTS);
   const imported = await importFileDirectory({
     srcDir,
     destDir,
-    extensions: ['.md'],
+    extensions: native ? ['.yaml', '.yml'] : ['.md'],
     fromTool: CLINE_TARGET,
     normalize,
     mapEntry: async ({ relativePath, normalizeTo }) => {
-      const destPath = join(destDir, relativePath);
+      const name = `${basename(relativePath, extname(relativePath))}.md`;
+      const destPath = join(destDir, name);
       const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
+      if (
+        native &&
+        (!body.trim() ||
+          typeof frontmatter.name !== 'string' ||
+          !frontmatter.name.trim() ||
+          typeof frontmatter.description !== 'string' ||
+          !frontmatter.description.trim())
+      )
+        return null;
       return {
         destPath,
-        toPath: `${AB_AGENTS}/${relativePath}`,
+        toPath: `${AB_AGENTS}/${name}`,
         feature: 'agents',
-        content: await serializeImportedAgentWithFallback(destPath, frontmatter, body),
+        content: await serializeImportedAgentWithFallback(
+          destPath,
+          native ? toCanonicalFrontmatter(frontmatter) : frontmatter,
+          body,
+        ),
       };
     },
   });
@@ -144,6 +167,8 @@ export async function importClineAgents(
 ): Promise<void> {
   const found = await importClineAgentsYaml(projectRoot, results, normalize);
   if (!found) {
-    await importClineAgentsDirectory(projectRoot, results, normalize);
+    await importClineAgentsDirectory(projectRoot, results, normalize, false);
   }
+  // Current native definitions take precedence over any legacy artifact with the same name.
+  await importClineAgentsDirectory(projectRoot, results, normalize, true);
 }

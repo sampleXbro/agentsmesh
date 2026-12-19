@@ -14,7 +14,9 @@ const mockTarExtract = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../../../src/config/remote/git-remote.js', () => ({
   fetchGitRemoteExtend: mockFetchGitRemoteExtend,
 }));
-vi.mock('tar', () => ({ extract: mockTarExtract }));
+vi.mock('../../../src/config/remote/github-archive.js', () => ({
+  extractGithubArchive: mockTarExtract,
+}));
 
 function buildCacheKey(provider: string, identifier: string, ref: string): string {
   const safe = (value: string): string => value.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -60,7 +62,7 @@ describe('github-remote — extra branches', () => {
           statusText: 'OK',
         }),
       );
-      mockTarExtract.mockImplementationOnce(async ({ cwd }: { cwd: string }) => {
+      mockTarExtract.mockImplementationOnce(async (_bytes: Uint8Array, cwd: string) => {
         mkdirSync(join(cwd, 'extracted-top'), { recursive: true });
       });
       const result = await fetchGithubRemoteExtend(

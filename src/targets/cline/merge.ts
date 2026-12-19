@@ -20,9 +20,12 @@ import {
   CANONICAL_MCP_SERVER_KEYS,
   mcpServersJsonMerger,
 } from '../../core/generate/mcp-servers-merge.js';
-import { CLINE_AGENTS_FILE, CLINE_MCP_SETTINGS } from './constants.js';
+import { CLINE_AGENTS_FILE, CLINE_GLOBAL_MCP_SETTINGS, CLINE_MCP_SETTINGS } from './constants.js';
 
-const mergeMcp = mcpServersJsonMerger([CLINE_MCP_SETTINGS], CANONICAL_MCP_SERVER_KEYS);
+const mergeMcp = mcpServersJsonMerger(
+  [CLINE_MCP_SETTINGS, CLINE_GLOBAL_MCP_SETTINGS],
+  CANONICAL_MCP_SERVER_KEYS,
+);
 const mergeAgents = ownedYamlKeysMerger([CLINE_AGENTS_FILE], ['agents']);
 
 export const mergeClineOutput: GeneratedOutputMerger = firstMerger([mergeMcp, mergeAgents]);

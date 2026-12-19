@@ -510,9 +510,7 @@ describe('generateHooks (trae)', () => {
     expect(Array.isArray(hooks['PreToolUse'])).toBe(true);
     const entry = hooks['PreToolUse']![0] as Record<string, unknown>;
     expect(entry.matcher).toBe('.*');
-    expect(entry.type).toBe('command');
-    expect(entry.command).toBe('echo pre');
-    expect(entry.timeout).toBe(30);
+    expect(entry.hooks).toEqual([{ type: 'command', command: 'echo pre', timeout: 30 }]);
   });
 
   it('includes multiple events in hooks output', () => {
@@ -541,7 +539,7 @@ describe('generateHooks (trae)', () => {
     const parsed = JSON.parse(results[0].content) as Record<string, unknown>;
     const hooks = parsed.hooks as Record<string, unknown[]>;
     const entry = hooks['PreToolUse']![0] as Record<string, unknown>;
-    expect(Object.prototype.hasOwnProperty.call(entry, 'timeout')).toBe(false);
+    expect(entry.hooks).toEqual([{ type: 'command', command: 'echo hi' }]);
   });
 
   it('drops prompt-type hook entries (command-only round-trip)', () => {

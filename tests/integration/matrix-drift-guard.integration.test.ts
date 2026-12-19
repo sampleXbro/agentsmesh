@@ -1,7 +1,7 @@
 /**
  * P1-4: Matrix drift guard.
  * Verifies that `matrix:verify` fails with non-zero exit when documentation
- * drifts from the live target catalog.
+ * drifts from the observed generator output.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -10,11 +10,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveNodeBin } from '../helpers/node-bin.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(REPO_ROOT, 'scripts', 'render-support-matrix.ts');
-const TSX = resolveNodeBin(REPO_ROOT, 'tsx');
 const MDX_REL = join('website', 'src', 'content', 'docs', 'reference', 'supported-tools.mdx');
 
 let tmpRoot: string;
@@ -38,12 +36,9 @@ afterEach(() => rmSync(tmpRoot, { recursive: true, force: true }));
 
 function runVerify(root: string): { status: number; stderr: string; stdout: string } {
   try {
-    const stdout = execFileSync(TSX, [SCRIPT, '--verify'], {
+    const stdout = execFileSync(process.execPath, ['--import', 'tsx', SCRIPT, '--verify'], {
       env: { ...process.env, AGENTSMESH_MATRIX_ROOT: root },
       encoding: 'utf-8',
-      // `tsx` resolves to `tsx.cmd` on Windows; Node refuses to invoke `.cmd`
-      // files via execFileSync without a shell. Static args make this safe.
-      shell: process.platform === 'win32',
     });
     return { status: 0, stderr: '', stdout };
   } catch (e) {
@@ -76,7 +71,7 @@ function injectDrift(filePath: string, marker: string): void {
 }
 
 describe('matrix drift guard', () => {
-  it('passes verify when README/MDX match the catalog', () => {
+  it('passes verify when README/MDX match observed behavior', () => {
     const result = runVerify(tmpRoot);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('matrix:verify OK');

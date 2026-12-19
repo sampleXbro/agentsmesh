@@ -61,7 +61,7 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     expect(content).not.toContain('description: 42');
   });
 
-  it('maps sandbox_mode "workspace-write" to "allow"', async () => {
+  it('never turns an ineffective child workspace-write setting into an allow grant', async () => {
     const agentsDir = join(projectRoot, CODEX_AGENTS_DIR);
     mkdirSync(agentsDir, { recursive: true });
     writeFileSync(
@@ -79,7 +79,7 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     await importCodexAgentsFromToml(projectRoot, results, identityNormalize);
     expect(results).toHaveLength(1);
     const content = readFileSync(join(projectRoot, '.agentsmesh/agents/writer.md'), 'utf-8');
-    expect(content).toContain('permissionMode: allow');
+    expect(content).not.toContain('permissionMode: allow');
   });
 
   it('uses empty permission mode for unknown sandbox value', async () => {
@@ -104,7 +104,7 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     expect(content).not.toMatch(/permissionMode:\s*danger-zone/);
   });
 
-  it('keeps mcp_servers list and filters non-string entries', async () => {
+  it('does not export an ineffective child mcp_servers list', async () => {
     const agentsDir = join(projectRoot, CODEX_AGENTS_DIR);
     mkdirSync(agentsDir, { recursive: true });
     writeFileSync(
@@ -122,8 +122,8 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     await importCodexAgentsFromToml(projectRoot, results, identityNormalize);
     expect(results).toHaveLength(1);
     const content = readFileSync(join(projectRoot, '.agentsmesh/agents/with-mcp.md'), 'utf-8');
-    expect(content).toContain('alpha');
-    expect(content).toContain('beta');
+    expect(content).not.toContain('alpha');
+    expect(content).not.toContain('beta');
   });
 
   it('treats non-array mcp_servers as empty list', async () => {
@@ -145,6 +145,27 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     expect(results).toHaveLength(1);
     const content = readFileSync(join(projectRoot, '.agentsmesh/agents/bad-mcp.md'), 'utf-8');
     expect(content).not.toContain('not-an-array');
+  });
+
+  it('keeps native whole-shell restrictions and names an agent from its safe file', async () => {
+    const agentsDir = join(projectRoot, CODEX_AGENTS_DIR);
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(
+      join(agentsDir, 'safe.toml'),
+      [
+        'name = "../outside"',
+        'description = "Fixture"',
+        'developer_instructions = "Review."',
+        '[features]',
+        'shell_tool = false',
+      ].join('\n'),
+    );
+    const results: ImportResult[] = [];
+    await importCodexAgentsFromToml(projectRoot, results, identityNormalize);
+    expect(results[0]?.toPath).toBe('.agentsmesh/agents/safe.md');
+    const content = readFileSync(join(projectRoot, '.agentsmesh/agents/safe.md'), 'utf8');
+    expect(content).toContain('Bash');
+    expect(content).not.toContain('../outside');
   });
 
   it('skips non-toml files in the agents directory', async () => {

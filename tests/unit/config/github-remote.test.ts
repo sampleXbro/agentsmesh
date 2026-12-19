@@ -11,8 +11,8 @@ vi.mock('../../../src/config/remote/git-remote.js', () => ({
   fetchGitRemoteExtend: mockFetchGitRemoteExtend,
 }));
 
-vi.mock('tar', () => ({
-  extract: mockTarExtract,
+vi.mock('../../../src/config/remote/github-archive.js', () => ({
+  extractGithubArchive: mockTarExtract,
 }));
 
 function buildCacheKey(provider: string, identifier: string, ref: string): string {
@@ -182,10 +182,10 @@ describe('fetchGithubRemoteExtend', () => {
         .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }),
     );
 
-    // tar.extract is mocked — instead of real extraction, create the top-level dir manually
+    // The archive reader is mocked — instead of real extraction, create the top-level dir manually
     // so findExtractTopDir returns a result (without .agentsmesh/ inside)
-    mockTarExtract.mockImplementationOnce(async (opts: { cwd: string }) => {
-      mkdirSync(join(opts.cwd, 'org-repo-v1.0.0'), { recursive: true });
+    mockTarExtract.mockImplementationOnce(async (_bytes: Uint8Array, cwd: string) => {
+      mkdirSync(join(cwd, 'org-repo-v1.0.0'), { recursive: true });
     });
 
     const result = await fetchGithubRemoteExtend(
@@ -226,58 +226,5 @@ describe('fetchGithubRemoteExtend', () => {
         false,
       ),
     ).rejects.toBe('network-boom-string');
-  });
-
-  it('passes a tar extraction filter that rejects zip-slip paths', async () => {
-    const cacheDir = join(tmpdir(), 'am-gh-remote-zipslip-test');
-    mkdirSync(cacheDir, { recursive: true });
-
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ tag_name: 'v1.0.0' }) })
-        .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }),
-    );
-
-    mockTarExtract.mockImplementationOnce(
-      async (opts: {
-        cwd: string;
-        strict?: boolean;
-        filter?: (entryPath: string, entry?: { type?: string }) => boolean;
-      }) => {
-        expect(opts.strict).toBe(true);
-        expect(opts.filter?.('../escape.txt')).toBe(false);
-        expect(opts.filter?.('/absolute/path.txt')).toBe(false);
-        // Allowlist: only File and Directory entries are extracted.
-        expect(opts.filter?.('org-repo-v1.0.0/.agentsmesh/rules/_root.md', { type: 'File' })).toBe(
-          true,
-        );
-        expect(opts.filter?.('org-repo-v1.0.0/dir', { type: 'Directory' })).toBe(true);
-        expect(opts.filter?.('org-repo-v1.0.0/link', { type: 'SymbolicLink' })).toBe(false);
-        expect(opts.filter?.('org-repo-v1.0.0/hardlink', { type: 'Link' })).toBe(false);
-        // Entries with no declared type or with unknown / exotic types must be
-        // rejected too (defense-in-depth — a future tar variant could emit a
-        // hardlink under a different label like `GNULongLink`).
-        expect(opts.filter?.('org-repo-v1.0.0/untyped')).toBe(false);
-        expect(opts.filter?.('org-repo-v1.0.0/fifo', { type: 'FIFO' })).toBe(false);
-        expect(opts.filter?.('org-repo-v1.0.0/dev', { type: 'CharacterDevice' })).toBe(false);
-        expect(opts.filter?.('org-repo-v1.0.0/dev', { type: 'BlockDevice' })).toBe(false);
-        expect(opts.filter?.('org-repo-v1.0.0/odd', { type: 'GNULongLink' })).toBe(false);
-        mkdirSync(join(opts.cwd, 'org-repo-v1.0.0'), { recursive: true });
-      },
-    );
-
-    const result = await fetchGithubRemoteExtend(
-      { org: 'org', repo: 'repo', tag: 'latest' },
-      'test-extend',
-      {},
-      cacheDir,
-      buildCacheKey,
-      false,
-    );
-
-    expect(result.version).toBe('v1.0.0');
-    rmSync(cacheDir, { recursive: true, force: true });
   });
 });

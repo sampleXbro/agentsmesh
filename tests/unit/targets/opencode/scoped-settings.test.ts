@@ -1,3 +1,4 @@
+import { parseOpenCodeConfig } from '../../../../src/targets/opencode/config-format.js';
 import { describe, it, expect } from 'vitest';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
 import {
@@ -74,7 +75,7 @@ describe('mergeOpenCodeSettings (opencode)', () => {
     expect(parsed.theme).toBe('pending');
   });
 
-  it('overwrites stale mcp/permission/instructions from a prior generate with the fresh values', () => {
+  it('merges fresh legacy config values without deleting unrelated MCP server definitions', () => {
     // Regression: mergeOpenCodeSettings used to delegate to the Claude-shaped
     // mergeSettingsJson, which only carries over `permissions`(plural)/`hooks`
     // — silently freezing `mcp`/`permission`/`instructions` at whatever a
@@ -91,9 +92,48 @@ describe('mergeOpenCodeSettings (opencode)', () => {
     });
     const result = mergeOpenCodeSettings(existing, null, newContent, OPENCODE_CONFIG_FILE);
     expect(JSON.parse(result as string)).toEqual({
-      mcp: { fresh: { type: 'local', command: ['node', 'x.js'] } },
+      mcp: {
+        old: { type: 'local', command: ['stale'] },
+        fresh: { type: 'local', command: ['node', 'x.js'] },
+      },
       permission: { bash: 'deny' },
-      instructions: ['.opencode/rules/*.md'],
+      instructions: ['stale/*.md', '.opencode/rules/*.md'],
+    });
+  });
+
+  it('updates only the nested V2 MCP wire shape and preserves ordered permissions and JSONC', () => {
+    const before = `{
+      // user comment
+      "permissions": [{"action":"shell", "resource":"git push *", "effect":"deny"}],
+      "mcp": {
+        "servers": {
+          "existing": {"type":"remote","url":"https://old.example.test", "disabled":true,
+                       "timeout":{"catalog":30}, "oauth":{"client_id":"fixture"}},
+        },
+      },
+    }`;
+    const incoming = JSON.stringify({
+      mcp: { existing: { type: 'remote', url: 'https://new.example.test' } },
+      permission: { shell: 'allow' },
+    });
+    const output = mergeOpenCodeSettings(before, undefined, incoming, OPENCODE_CONFIG_FILE)!;
+    expect(output).toContain('// user comment');
+    expect(output).not.toContain('client_id');
+    expect(output).not.toContain('"permission":');
+    expect(output).toContain('"disabled":true');
+    const config = parseOpenCodeConfig(output)!;
+    expect(config.permissions).toEqual([
+      { action: 'shell', resource: 'git push *', effect: 'deny' },
+    ]);
+    expect(config.mcp).toEqual({
+      servers: {
+        existing: {
+          type: 'remote',
+          url: 'https://new.example.test',
+          disabled: true,
+          timeout: { catalog: 30 },
+        },
+      },
     });
   });
 });

@@ -124,9 +124,13 @@ function makeAgent(overrides: Partial<CanonicalAgent> = {}): CanonicalAgent {
 }
 
 describe('codex-cli lintAgents', () => {
-  it('returns [] when every agent field has a Codex TOML key', () => {
-    const agents = [makeAgent({ model: 'gpt-5', permissionMode: 'read-only', mcpServers: ['x'] })];
-    expect(lintAgents({ ...makeCanonical(null), agents })).toEqual([]);
+  it('allows supported agent fields and warns on inherited sandbox and MCP settings', () => {
+    const supported = [makeAgent({ model: 'gpt-5', disallowedTools: ['Bash'] })];
+    expect(lintAgents({ ...makeCanonical(null), agents: supported })).toEqual([]);
+    const inherited = [makeAgent({ permissionMode: 'read-only', mcpServers: ['docs'] })];
+    expect(lintAgents({ ...makeCanonical(null), agents: inherited })[0]?.message).toContain(
+      'permissions and MCP servers inherit from the parent session',
+    );
   });
 
   it('warns once per agent, naming every field the TOML never carries', () => {
@@ -138,7 +142,7 @@ describe('codex-cli lintAgents', () => {
         file: '.agentsmesh/agents/reviewer.md',
         target: 'codex-cli',
         message:
-          'Codex agent TOML supports name, description, developer_instructions, model, sandbox_mode and mcp_servers; canonical maxTurns, tools are not projected to .codex/agents/reviewer.toml.',
+          'Codex agent permissions and MCP servers inherit from the parent session. canonical maxTurns, tools are not projected to .codex/agents/reviewer.toml.',
       },
     ]);
   });

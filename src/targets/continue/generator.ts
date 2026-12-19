@@ -1,3 +1,4 @@
+import { serializeClaudeMcp } from '../claude-code/mcp-format.js';
 import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import { basename } from 'node:path';
 import type { CanonicalFiles } from '../../core/types.js';
@@ -59,7 +60,7 @@ export function generateMcp(canonical: CanonicalFiles): ContinueOutput[] {
   return [
     {
       path: CONTINUE_MCP_FILE,
-      content: JSON.stringify({ mcpServers: canonical.mcp.mcpServers }, null, 2),
+      content: serializeClaudeMcp(canonical.mcp),
     },
   ];
 }

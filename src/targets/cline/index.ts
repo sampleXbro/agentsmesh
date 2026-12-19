@@ -19,13 +19,19 @@ import {
   CLINE_SKILLS_DIR,
   CLINE_GLOBAL_SKILLS_DIR,
   CLINE_AGENTS_FILE,
+  CLINE_AGENTS_DIR,
   CLINE_MCP_SETTINGS,
   CLINE_IGNORE,
   CLINE_GLOBAL_RULES_DIR,
+  CLINE_GLOBAL_RULES_DIR_LEGACY,
+  CLINE_GLOBAL_SKILLS_DIR_LEGACY,
+  CLINE_GLOBAL_MCP_SETTINGS,
+  CLINE_GLOBAL_AGENTS_MD,
   CLINE_GLOBAL_WORKFLOWS_DIR,
 } from './constants.js';
 import { importFromCline } from './importer.js';
 import { mergeClineOutput } from './merge.js';
+import { protectNativeClineHooks } from './hook-generator.js';
 import { lintRules } from './linter.js';
 import { lintCommands, lintHooks, lintPermissions } from './lint.js';
 import { buildClineImportPaths } from '../../core/reference/import-map-builders.js';
@@ -48,7 +54,13 @@ const project: TargetLayout = {
   rootInstructionPath: CLINE_AGENTS_MD,
   skillDir: CLINE_SKILLS_DIR,
   managedOutputs: {
-    dirs: [CLINE_SKILLS_DIR, CLINE_RULES_DIR, CLINE_HOOKS_DIR, CLINE_WORKFLOWS_DIR],
+    dirs: [
+      CLINE_SKILLS_DIR,
+      CLINE_RULES_DIR,
+      CLINE_HOOKS_DIR,
+      CLINE_WORKFLOWS_DIR,
+      CLINE_AGENTS_DIR,
+    ],
     files: ['AGENTS.md', CLINE_IGNORE, `${CLINE_RULES_DIR}/typescript.md`],
     // Cline's own MCP settings file (its MCP panel writes `disabled`,
     // `autoApprove` and `timeout` back into it) and the combined agents
@@ -63,14 +75,14 @@ const project: TargetLayout = {
     commandPath(name, _config) {
       return `${CLINE_WORKFLOWS_DIR}/${name}.md`;
     },
-    // agents.yaml is a combined file — all agents go to the same output file
-    agentPath(_name) {
-      return CLINE_AGENTS_FILE;
+    agentPath(name) {
+      return `${CLINE_AGENTS_DIR}/${name}.yaml`;
     },
   },
 };
 
 const globalLayout: TargetLayout = {
+  rootInstructionPath: CLINE_GLOBAL_AGENTS_MD,
   skillDir: CLINE_GLOBAL_SKILLS_DIR,
   managedOutputs: {
     dirs: [
@@ -79,11 +91,14 @@ const globalLayout: TargetLayout = {
       CLINE_HOOKS_DIR,
       CLINE_GLOBAL_SKILLS_DIR,
       '.agents/skills',
+      CLINE_AGENTS_DIR,
     ],
-    files: [],
+    files: [CLINE_GLOBAL_AGENTS_MD],
+    coOwnedFiles: [CLINE_GLOBAL_MCP_SETTINGS],
   },
   rewriteGeneratedPath(path) {
-    if (path === CLINE_AGENTS_MD) return null;
+    if (path === CLINE_AGENTS_MD) return CLINE_GLOBAL_AGENTS_MD;
+    if (path === CLINE_MCP_SETTINGS) return CLINE_GLOBAL_MCP_SETTINGS;
     if (path.startsWith(`${CLINE_WORKFLOWS_DIR}/`)) {
       return `${CLINE_GLOBAL_WORKFLOWS_DIR}/${path.slice(CLINE_WORKFLOWS_DIR.length + 1)}`;
     }
@@ -105,25 +120,25 @@ const globalLayout: TargetLayout = {
     return null;
   },
   paths: {
-    rulePath(slug, _rule) {
-      return `${CLINE_GLOBAL_RULES_DIR}/${slug}.md`;
+    rulePath(slug, rule) {
+      return rule.root ? CLINE_GLOBAL_AGENTS_MD : `${CLINE_GLOBAL_RULES_DIR}/${slug}.md`;
     },
     commandPath(name, _config) {
       return `${CLINE_GLOBAL_WORKFLOWS_DIR}/${name}.md`;
     },
-    agentPath(_name) {
-      return null;
+    agentPath(name) {
+      return `${CLINE_AGENTS_DIR}/${name}.yaml`;
     },
   },
 };
 
 const globalCapabilities: TargetCapabilities = {
-  rules: 'none',
+  rules: 'native',
   additionalRules: 'native',
   commands: cap('native', 'workflows'),
-  agents: 'none',
+  agents: 'native',
   skills: 'native',
-  mcp: 'none',
+  mcp: 'native',
   hooks: 'native',
   ignore: 'none',
   permissions: 'partial',
@@ -151,7 +166,6 @@ export const descriptor = {
   },
   emptyImportMessage:
     'No Cline config found (.cline/rules, .clineignore, .cline/mcp.json, .cline/agents.yaml, or .cline/skills).',
-  supportsConversion: { agents: true },
   lintRules,
   lint: {
     commands: lintCommands,
@@ -162,6 +176,11 @@ export const descriptor = {
   globalSupport: {
     capabilities: globalCapabilities,
     detectionPaths: [
+      CLINE_GLOBAL_AGENTS_MD,
+      CLINE_GLOBAL_MCP_SETTINGS,
+      CLINE_AGENTS_DIR,
+      CLINE_GLOBAL_RULES_DIR_LEGACY,
+      CLINE_GLOBAL_SKILLS_DIR_LEGACY,
       CLINE_GLOBAL_RULES_DIR,
       CLINE_GLOBAL_WORKFLOWS_DIR,
       CLINE_HOOKS_DIR,
@@ -181,11 +200,8 @@ export const descriptor = {
       },
     ],
   },
-  // Project agentPath returns the combined `.cline/agents.yaml` for all agent
-  // names — multiple canonical agents share one output file. Global scope has
-  // no agents surface (agentPath returns null there). `agentsToSkills: false`
-  // is kept so the shared "none → embedded via skill projection" upgrade never
-  // fires for global scope, which has no agents surface at all.
+  // Current native agents in both scopes never convert to skills.
   conversionDefaults: { agentsToSkills: false },
+  postProcessHookOutputs: protectNativeClineHooks,
   mergeGeneratedOutputContent: mergeClineOutput,
 } satisfies TargetDescriptor;

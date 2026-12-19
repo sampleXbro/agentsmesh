@@ -188,8 +188,8 @@ describe('.aider.conf.yml is never overwritten wholesale', () => {
   it('writes then revokes the hook keys in global scope without a stray file', async () => {
     const dir = makeProject(null);
     try {
-      const none = await runGenerateInto(dir, canonicalFiles({ rules: [ROOT_RULE] }), 'global');
-      expect(none).toBeNull();
+      const wired = await runGenerateInto(dir, canonicalFiles({ rules: [ROOT_RULE] }), 'global');
+      expect(parseYaml(wired!)).toEqual({ read: ['~/CONVENTIONS.md'] });
 
       const first = await runGenerateInto(
         dir,

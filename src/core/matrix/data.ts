@@ -2,7 +2,11 @@ import type { SupportLevel } from '../types.js';
 import type { TargetCapabilities } from '../../targets/catalog/target.interface.js';
 import type { TargetCapabilityValue } from '../../targets/catalog/capabilities.js';
 import { TARGET_IDS } from '../../targets/catalog/target-ids.js';
-import { getTargetCapabilities } from '../../targets/catalog/builtin-targets.js';
+import { configSchema } from '../../config/core/schema.js';
+import {
+  getEffectiveTargetSupportLevel,
+  getTargetCapabilities,
+} from '../../targets/catalog/builtin-targets.js';
 import { colorEnabled } from '../../utils/output/color.js';
 
 const FEATURE_IDS = [
@@ -20,24 +24,25 @@ const FEATURE_IDS = [
 function buildSupportMatrix(
   scope: 'project' | 'global',
 ): Record<string, Record<string, TargetCapabilityValue>> {
+  const defaults = configSchema.parse({ version: 1 });
   return Object.fromEntries(
     FEATURE_IDS.map((feature) => [
       feature,
       Object.fromEntries(
         TARGET_IDS.map((targetId) => {
-          const caps = getTargetCapabilities(targetId, scope);
-          const cell = caps?.[feature];
-          return [targetId, cell ?? { level: 'none' as const }];
+          const cell = getTargetCapabilities(targetId, scope)?.[feature];
+          const level = getEffectiveTargetSupportLevel(targetId, feature, defaults, scope);
+          return [targetId, cell?.level === level ? cell : { level }];
         }),
       ),
     ]),
   ) as Record<string, Record<string, TargetCapabilityValue>>;
 }
 
-/** Project-scope catalog levels (`descriptor.capabilities`), normalized with optional flavors. */
+/** Default project support including enabled skill conversions. */
 export const SUPPORT_MATRIX = buildSupportMatrix('project');
 
-/** Global-scope catalog levels (`globalSupport` / legacy global caps), normalized. */
+/** Default global support including enabled skill conversions. */
 export const SUPPORT_MATRIX_GLOBAL = buildSupportMatrix('global');
 
 export const LEVEL_SYMBOL: Record<SupportLevel, string> = {

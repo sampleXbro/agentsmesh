@@ -2,8 +2,9 @@ import type { TargetPathContract } from './types.js';
 
 export const clineContract: TargetPathContract = {
   generated: [
-    '.cline/agents.yaml',
-    '.cline/hooks/posttooluse-0.sh',
+    '.cline/agents/code-reviewer.yaml',
+    '.cline/agents/researcher.yaml',
+    '.cline/hooks/PostToolUse.cjs',
     '.cline/mcp.json',
     '.cline/rules/typescript.md',
     '.cline/skills/api-generator/SKILL.md',

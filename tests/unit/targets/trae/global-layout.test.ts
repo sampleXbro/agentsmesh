@@ -71,7 +71,7 @@ describe('trae descriptor global layout', () => {
     expect(rewrite(`${TRAE_COMMANDS_DIR}/review.md`)).toBe(`${TRAE_GLOBAL_COMMANDS_DIR}/review.md`);
   });
 
-  it('rewriteGeneratedPath rewrites .trae/hooks.json to .trae-cn/hooks.json', () => {
+  it('international hook path stays .trae/hooks.json relative to home', () => {
     const rewrite = descriptor.globalSupport!.layout.rewriteGeneratedPath!;
     expect(rewrite(TRAE_HOOKS_FILE)).toBe(TRAE_GLOBAL_HOOKS_FILE);
   });
@@ -122,7 +122,7 @@ describe('trae descriptor global layout', () => {
     const projectResults = await generate({ config, canonical, projectRoot, scope: 'project' });
 
     expect(globalResults.find((r) => r.path === TRAE_GLOBAL_PERMISSIONS_FILE)?.content).toContain(
-      '"npm run test"',
+      '"npm run test *"',
     );
     expect(projectResults.find((r) => r.path === TRAE_GLOBAL_PERMISSIONS_FILE)).toBeUndefined();
   });

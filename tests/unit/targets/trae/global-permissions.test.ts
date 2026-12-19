@@ -63,12 +63,13 @@ describe('serializeTraePermissions', () => {
         defaultCustomProfile: {
           approval: {
             commandRules: {
-              prefix: { 'npm run test': { approval: 'allow' }, curl: { approval: 'deny' } },
+              'npm run test *': { approval: 'allow' },
+              'curl *': { approval: 'deny' },
             },
           },
         },
       },
-      resourceAuthorization: { filesystem: { readWrite: [], readOnly: ['./docs'] } },
+      resourceAuthorization: { filesystem: { readOnly: ['./docs'] } },
     });
     expect(content!.endsWith('\n')).toBe(true);
   });
@@ -102,7 +103,7 @@ describe('serializeTraePermissions', () => {
             sceneRules: { shellFileProtection: true },
             commandRules: {
               regex: { '^ls': { approval: 'allow' } },
-              prefix: { ls: { approval: 'allow' } },
+              'ls *': { approval: 'allow' },
             },
             mcpRules: { 'server/tool': { approval: 'ask' } },
           },
@@ -114,11 +115,11 @@ describe('serializeTraePermissions', () => {
     });
   });
 
-  it('preserves extra rule fields such as execEnv on a rule it rewrites', () => {
+  it('preserves sandbox and does not relax a native deny into allow', () => {
     const existing = JSON.stringify({
       customProfiles: {
         defaultCustomProfile: {
-          approval: { commandRules: { prefix: { ls: { approval: 'deny', execEnv: 'sandbox' } } } },
+          approval: { commandRules: { 'ls *': { approval: 'deny', execEnv: 'sandbox' } } },
         },
       },
     });
@@ -128,7 +129,7 @@ describe('serializeTraePermissions', () => {
       customProfiles: {
         defaultCustomProfile: {
           approval: {
-            commandRules: { prefix: { ls: { approval: 'allow', execEnv: 'sandbox' } } },
+            commandRules: { 'ls *': { approval: 'deny', execEnv: 'sandbox' } },
           },
         },
       },
@@ -150,7 +151,10 @@ describe('serializeTraePermissions', () => {
       customProfiles: {
         defaultCustomProfile: {
           approval: {
-            commandRules: { prefix: { curl: { approval: 'allow' }, ls: { approval: 'allow' } } },
+            commandRules: {
+              prefix: { curl: { approval: 'allow' } },
+              'ls *': { approval: 'allow' },
+            },
           },
         },
       },
@@ -163,15 +167,8 @@ describe('serializeTraePermissions', () => {
     expect(serializeTraePermissions({ allow: [], deny: [] }, '{"unrelated": 1}')).toBeNull();
   });
 
-  it('starts from a fresh document when the existing file is unparseable', () => {
-    const json = parsed(serializeTraePermissions({ allow: ['Bash(ls:*)'], deny: [] }, '{broken')!);
-    expect(json).toMatchObject({
-      customProfiles: {
-        defaultCustomProfile: {
-          approval: { commandRules: { prefix: { ls: { approval: 'allow' } } } },
-        },
-      },
-    });
+  it('does not replace a malformed native permissions file', () => {
+    expect(serializeTraePermissions({ allow: ['Bash(ls:*)'], deny: [] }, '{broken')).toBeNull();
   });
 });
 

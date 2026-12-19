@@ -2,6 +2,7 @@ import type { TargetPathContract } from './types.js';
 
 export const piAgentContract: TargetPathContract = {
   generated: [
+    '.pi/mcp.json',
     '.pi/prompts/review.md',
     '.pi/settings.json',
     '.pi/skills/am-agent-code-reviewer/SKILL.md',
@@ -15,6 +16,7 @@ export const piAgentContract: TargetPathContract = {
     '.agentsmesh/agents/code-reviewer.md',
     '.agentsmesh/agents/researcher.md',
     '.agentsmesh/commands/review.md',
+    '.agentsmesh/mcp.json',
     '.agentsmesh/permissions.yaml',
     '.agentsmesh/rules/_root.md',
     '.agentsmesh/skills/api-generator/SKILL.md',

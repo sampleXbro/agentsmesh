@@ -276,7 +276,7 @@ describe('generateHooks (factory-droid)', () => {
     expect(generateHooks(makeCanonical({ hooks: {} }))).toHaveLength(0);
   });
 
-  it('emits .factory/hooks.json (not settings.json) with hooks key wrapping events', () => {
+  it('emits unwrapped events in standalone .factory/hooks.json', () => {
     const results = generateHooks(
       makeCanonical({
         hooks: {
@@ -293,11 +293,11 @@ describe('generateHooks (factory-droid)', () => {
     expect(results).toHaveLength(1);
     expect(results[0].path).toBe(FACTORY_DROID_HOOKS_FILE);
     expect(results[0].path).not.toBe(FACTORY_DROID_SETTINGS_FILE);
-    const parsed = JSON.parse(results[0].content) as { hooks?: Record<string, unknown> };
-    // Factory Droid nests events under "hooks" (codex-cli shape), NOT bare top-level.
-    expect(parsed.PreToolUse).toBeUndefined();
-    expect(parsed.hooks).toBeDefined();
-    expect(parsed.hooks!.PreToolUse).toBeDefined();
+    const parsed = JSON.parse(results[0].content);
+    expect(parsed.hooks).toBeUndefined();
+    expect(parsed.PreToolUse).toEqual([
+      { matcher: '*', hooks: [{ type: 'command', command: 'echo pre' }] },
+    ]);
   });
 
   it('drops prompt-type handlers (Factory hooks are command-only)', () => {

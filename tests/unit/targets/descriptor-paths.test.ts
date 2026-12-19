@@ -254,17 +254,17 @@ describe('descriptor.project.paths.agentPath', () => {
     expect(result).toBe('.gemini/skills/am-agent-reviewer/SKILL.md');
   });
 
-  it('cline default: returns .cline/agents.yaml (combined file, all agents share one output)', () => {
+  it('cline default: returns .cline/agents/<name>.yaml', () => {
     const result = cline.project.paths.agentPath('reviewer', config);
-    expect(result).toBe('.cline/agents.yaml');
+    expect(result).toBe('.cline/agents/reviewer.yaml');
   });
 
-  it('cline with conversion OFF: returns .cline/agents.yaml (combined file, not projected)', () => {
+  it('cline with conversion OFF: returns .cline/agents/<name>.yaml (not projected)', () => {
     const configWithConversionOff = baseConfig({
       conversions: { agents_to_skills: { cline: false } },
     });
     expect(cline.project.paths.agentPath('reviewer', configWithConversionOff)).toBe(
-      '.cline/agents.yaml',
+      '.cline/agents/reviewer.yaml',
     );
   });
 

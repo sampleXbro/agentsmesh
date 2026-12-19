@@ -63,8 +63,11 @@
               },
               "type": {
                 "type": "string",
-                "const": "url",
-                "description": "url transport — connects to a remote HTTP/SSE endpoint"
+                "enum": [
+                  "url",
+                  "sse"
+                ],
+                "description": "Remote transport: url for Streamable HTTP, or sse for legacy SSE"
               },
               "env": {
                 "default": {},

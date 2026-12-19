@@ -1,7 +1,6 @@
 import { join } from 'node:path';
-import { readdir, writeFile } from 'node:fs/promises';
-import { mkdir, rm } from 'node:fs/promises';
-import * as tar from 'tar';
+import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { extractGithubArchive } from './github-archive.js';
 import { exists } from '../../utils/filesystem/fs.js';
 import { redactUrlSecrets } from '../../utils/output/redact-url-secrets.js';
 import { fetchGitRemoteExtend } from './git-remote.js';
@@ -159,39 +158,26 @@ export async function fetchGithubRemoteExtend(
       : err;
   }
 
-  await rm(extractDir, { recursive: true, force: true });
-  await mkdir(extractDir, { recursive: true });
-  const tarPath = join(extractDir, 'archive.tar.gz');
-  await writeFile(tarPath, tarballBytes);
+  await mkdir(cacheDir, { recursive: true });
+  const staging = await mkdtemp(join(cacheDir, '.extract-'));
   try {
-    await tar.extract({
-      file: tarPath,
-      cwd: extractDir,
-      strict: true,
-      // Allowlist entry types instead of denylist: only `File` and `Directory`
-      // can be extracted. Hardlinks (`Link`), symlinks (`SymbolicLink`), FIFOs,
-      // character/block devices, and any future/exotic tar entry type are
-      // rejected. A denylist would silently let an unknown variant through.
-      filter: (entryPath, entry) => {
-        if (isZipSlipPath(entryPath)) return false;
-        const type = entry && 'type' in entry ? entry.type : undefined;
-        return type === 'File' || type === 'Directory';
-      },
-    });
+    // Limit both compressed HTTP bytes and decompressed tar data.
+    const maxExpandedBytes = Math.min(MAX_TARBALL_BYTES * 8, MAX_MAX_TARBALL_MB * 1024 * 1024);
+    await extractGithubArchive(tarballBytes, staging, maxExpandedBytes);
+    const topDir = await findExtractTopDir(staging);
+    if (!topDir) {
+      throw new Error(
+        `Extend "${extendName}": archive has no top-level directory. ` +
+          `Expected a single top-level directory inside the archive.`,
+      );
+    }
+    // Never use a partial or invalid download as the cached snapshot.
+    await rm(extractDir, { recursive: true, force: true });
+    await rename(staging, extractDir);
+    return { resolvedPath: join(extractDir, topDir), version: tag };
   } finally {
-    await rm(tarPath, { force: true }).catch(() => {});
+    await rm(staging, { recursive: true, force: true }).catch(() => {});
   }
-
-  const topDir = await findExtractTopDir(extractDir);
-  if (!topDir) {
-    throw new Error(
-      `Extend "${extendName}": archive has no top-level directory. ` +
-        `Expected a single top-level directory inside the archive.`,
-    );
-  }
-
-  const resolvedPath = join(extractDir, topDir);
-  return { resolvedPath, version: tag };
 }
 
 async function findExtractTopDir(extractDir: string): Promise<string | null> {
@@ -203,11 +189,6 @@ async function findExtractTopDir(extractDir: string): Promise<string | null> {
 function buildGithubCloneUrl(org: string, repo: string, token?: string): string {
   if (!token) return `https://github.com/${org}/${repo}.git`;
   return `https://x-access-token:${encodeURIComponent(token)}@github.com/${org}/${repo}.git`;
-}
-
-function isZipSlipPath(entryPath: string): boolean {
-  const normalized = entryPath.replace(/\\/g, '/');
-  return normalized.startsWith('/') || normalized.split('/').includes('..');
 }
 
 async function fetchGithubDefaultBranch(

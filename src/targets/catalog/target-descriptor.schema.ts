@@ -108,6 +108,7 @@ type GeneratorsShape = z.infer<typeof generatorsSchema>;
 interface DescriptorShape {
   readonly generators: GeneratorsShape;
   readonly emitScopedSettings?: unknown;
+  readonly projectScopeExtras?: unknown;
   readonly globalSupport?: { readonly scopeExtras?: unknown };
 }
 
@@ -137,12 +138,15 @@ function validateCapabilityImplementations(
   ctx: z.RefinementCtx,
   pathPrefix: readonly (string | number)[],
 ): void {
-  // `scopeExtras` runs only at global scope, so it can satisfy a settings-backed
-  // capability (mcp/hooks/ignore/permissions) when validating global caps —
-  // e.g. Continue emits ~/.continue/permissions.yaml from its scopeExtras.
+  // A legacy global callback may receive project scope, but it does not
+  // declare that it implements the project capability. Use its explicit
+  // counterpart for a settings surface that reads project files.
   const isGlobalScope = pathPrefix[0] === 'globalSupport';
+  const scopeExtrasName = isGlobalScope ? 'globalSupport.scopeExtras' : 'projectScopeExtras';
   const hasScopeExtras =
-    isGlobalScope && typeof descriptor.globalSupport?.scopeExtras === 'function';
+    typeof (isGlobalScope
+      ? descriptor.globalSupport?.scopeExtras
+      : descriptor.projectScopeExtras) === 'function';
   for (const requirement of generatorRequirements) {
     const level = capabilityLevel(capabilities[requirement.feature]);
     if (level === 'none') continue;
@@ -152,11 +156,7 @@ function validateCapabilityImplementations(
       settingsBacked && typeof descriptor.emitScopedSettings === 'function';
     const hasScopeExtrasEmitter = settingsBacked && hasScopeExtras;
     if (hasGenerator || hasSettingsEmitter || hasScopeExtrasEmitter) continue;
-    const settingsHint = settingsBacked
-      ? isGlobalScope
-        ? ' or emitScopedSettings or globalSupport.scopeExtras'
-        : ' or emitScopedSettings'
-      : '';
+    const settingsHint = settingsBacked ? ` or emitScopedSettings or ${scopeExtrasName}` : '';
     ctx.addIssue({
       code: 'custom',
       path: [...pathPrefix, requirement.feature],
@@ -225,6 +225,7 @@ const targetDescriptorSchemaBase = z
     excludeFromStarterInit: z.boolean().optional(),
     conversionDefaults: conversionDefaultsSchema.optional(),
     emitScopedSettings: z.function().optional(),
+    projectScopeExtras: z.function().optional(),
     mergeGeneratedOutputContent: z.function().optional(),
     postProcessHookOutputs: z.function().optional(),
     hookContextEvents: z.array(z.string()).optional(),

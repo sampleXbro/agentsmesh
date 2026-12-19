@@ -31,8 +31,15 @@ export async function runMatrix(
   const targetFilter = parseTargetsFlag(flags.targets);
   const { config, canonical } = loaded ?? (await loadProjectContext(root, { scope }));
 
-  const targets = targetFilter ?? [...config.targets, ...(config.pluginTargets ?? [])];
-  const rows = buildCompatibilityMatrix(config, canonical, scope);
+  const available = [...config.targets, ...(config.pluginTargets ?? [])];
+  const targets = targetFilter ?? available;
+  const unknown = targets.filter((target) => !available.includes(target));
+  if (unknown.length) {
+    throw new Error(
+      `Unknown target(s) in --targets: ${unknown.join(', ')}. Available: ${available.join(', ')}`,
+    );
+  }
+  const rows = buildCompatibilityMatrix(config, canonical, scope, targets);
   const verboseDetails = formatVerboseDetails(canonical);
 
   return {

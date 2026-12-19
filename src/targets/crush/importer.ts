@@ -9,12 +9,14 @@
  *   - `.crushignore`     — ignore patterns
  */
 
-import { AB_MCP } from '../../core/canonical-paths.js';
+import { AB_COMMANDS, AB_MCP } from '../../core/canonical-paths.js';
 import { dirname, join } from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 import type { ImportResult, McpServer } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
+import { importFileDirectory } from '../import/import-orchestrator.js';
+import { serializeImportedCommandWithFallback } from '../import/import-metadata.js';
 import { beginImport } from '../import/descriptor-import-runner.js';
 import { mkdirp, readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { toStringArray, toStringRecord } from '../import/shared-import-helpers.js';
@@ -22,6 +24,8 @@ import type { HookEntry } from '../../core/hook-types.js';
 import { descriptor } from './index.js';
 import {
   CRUSH_TARGET,
+  CRUSH_COMMANDS_DIR,
+  CRUSH_GLOBAL_COMMANDS_DIR,
   CRUSH_SKILLS_DIR,
   CRUSH_GLOBAL_SKILLS_DIR,
   CRUSH_CONFIG_FILE,
@@ -37,6 +41,31 @@ export async function importFromCrush(
   const skillsDir = scope === 'global' ? CRUSH_GLOBAL_SKILLS_DIR : CRUSH_SKILLS_DIR;
   await importEmbeddedSkills(projectRoot, skillsDir, CRUSH_TARGET, results, normalize);
 
+  const commandsDir = scope === 'global' ? CRUSH_GLOBAL_COMMANDS_DIR : CRUSH_COMMANDS_DIR;
+  const destDir = join(projectRoot, AB_COMMANDS);
+  // Current native command bodies override any legacy projected skills.
+  results.push(
+    ...(await importFileDirectory({
+      srcDir: join(projectRoot, commandsDir),
+      destDir,
+      extensions: ['.md'],
+      fromTool: CRUSH_TARGET,
+      normalize,
+      mapEntry: async ({ relativePath, normalizeTo }) => {
+        const destPath = join(destDir, relativePath);
+        return {
+          destPath,
+          toPath: `${AB_COMMANDS}/${relativePath}`,
+          feature: 'commands',
+          content: await serializeImportedCommandWithFallback(
+            destPath,
+            { hasDescription: false, hasAllowedTools: false, allowedTools: [] },
+            normalizeTo(destPath),
+          ),
+        };
+      },
+    })),
+  );
   await importCrushConfigJson(projectRoot, scope, results);
 
   return results;

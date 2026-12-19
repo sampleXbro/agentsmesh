@@ -1,5 +1,5 @@
 import { AB_HOOKS, AB_ROOT_RULE, AB_RULES } from '../../core/canonical-paths.js';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import type { Hooks, ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createImportReferenceNormalizer } from '../../core/reference/import-rewriter.js';
@@ -14,6 +14,7 @@ import {
   readFileSafe,
   writeFileAtomic,
 } from '../../utils/filesystem/fs.js';
+import { logger } from '../../utils/output/logger.js';
 import { parseFrontmatter } from '../../utils/text/markdown.js';
 import { parseKiroHookFile, serializeCanonicalHooks } from './hook-format.js';
 import { importKiroAgentPermissions, importKiroGlobalPermissions } from './permissions-import.js';
@@ -111,10 +112,15 @@ async function importHooks(projectRoot: string, results: ImportResult[]): Promis
   const hooks: Hooks = {};
   for (const absPath of await readDirRecursiveNoSymlinks(join(projectRoot, KIRO_HOOKS_DIR))) {
     if (!absPath.endsWith('.json')) continue;
-    const parsed = parseKiroHookFile((await readFileSafe(absPath)) ?? '');
-    if (!parsed) continue;
-    hooks[parsed.event] ??= [];
-    hooks[parsed.event]!.push(parsed.entry);
+    const file = relative(projectRoot, absPath).replaceAll('\\', '/');
+    const entries = parseKiroHookFile((await readFileSafe(absPath)) ?? '', (index) => {
+      logger.warn(
+        `Skipping ${file} hooks[${index}]: canonical hooks cannot preserve Kiro confirmation.`,
+      );
+    });
+    for (const { event, entry } of entries) {
+      (hooks[event] ??= []).push(entry);
+    }
   }
   if (Object.keys(hooks).length === 0) return;
   const destPath = join(projectRoot, AB_HOOKS);
@@ -141,6 +147,6 @@ export async function importFromKiro(
   await importEmbeddedSkills(projectRoot, KIRO_SKILLS_DIR, KIRO_TARGET, results, normalize);
   if (scope === 'global') await importKiroGlobalPermissions(projectRoot, results);
   else await importKiroAgentPermissions(projectRoot, results);
-  if (scope === 'project') await importHooks(projectRoot, results);
+  await importHooks(projectRoot, results);
   return results;
 }
