@@ -74,7 +74,10 @@ describe('CI binary smoke tests', () => {
   it('checks both Darwin binaries on the expected native host architecture before running them', () => {
     const job = readCiWorkflow().jobs['smoke-binaries']!;
     const matrix = job.strategy?.matrix?.include ?? [];
-    const darwin = matrix.filter(({ binary }) => binary.startsWith('agentsmesh-darwin-'));
+    const darwin = matrix.filter(({ binary }) => {
+      if (typeof binary !== 'string') throw new Error('Expected a binary name in the smoke matrix');
+      return binary.startsWith('agentsmesh-darwin-');
+    });
     expect(Object.fromEntries(darwin.map(({ binary, expected_arch }) => [binary, expected_arch])))
       .toEqual({ 'agentsmesh-darwin-x64': 'x86_64', 'agentsmesh-darwin-arm64': 'arm64' });
     expect(job['runs-on']).toBe('${{ matrix.os }}');
