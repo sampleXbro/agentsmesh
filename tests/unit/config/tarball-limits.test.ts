@@ -34,6 +34,16 @@ describe('readBoundedResponse', () => {
     );
   });
 
+  it('checks the size of a response without a stream too', async () => {
+    const buffered = (size: number): Response =>
+      ({ body: null, arrayBuffer: async () => new ArrayBuffer(size) }) as unknown as Response;
+
+    expect(await readBoundedResponse(buffered(3), 3)).toEqual(new Uint8Array(3));
+    await expect(readBoundedResponse(buffered(4), 3)).rejects.toThrow(
+      'remote response is 4 bytes; exceeds cap of 3',
+    );
+  });
+
   it('returns the bytes in order when they fit', async () => {
     const bytes = new Uint8Array([1, 2, 3]);
     expect(await readBoundedResponse(new Response(bytes), 3)).toEqual(bytes);

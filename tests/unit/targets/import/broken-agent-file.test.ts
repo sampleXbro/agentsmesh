@@ -46,7 +46,9 @@ describe('import with one broken agent file', () => {
     expect(results.map(({ toPath }) => toPath)).toEqual(['.agentsmesh/agents/reviewer.md']);
     expect(readdirSync(join(root, '.agentsmesh/agents'))).toEqual(['reviewer.md']);
     expect(stderr.match(/⚠ skipping/g)).toHaveLength(1);
-    expect(stderr).toContain(`⚠ skipping ${root}/${dir}/broken.${extension}: `);
+    // Messages print forward slashes on Windows too.
+    const shownRoot = root.replaceAll('\\', '/');
+    expect(stderr).toContain(`⚠ skipping ${shownRoot}/${dir}/broken.${extension}: `);
   });
 
   it('a broken Claude agent does not stop the import of another tool', async () => {

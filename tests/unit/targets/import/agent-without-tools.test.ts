@@ -8,6 +8,8 @@ import { runTargetImport } from '../../../../src/targets/import/run-target-impor
 import { useTempProject } from '../../../helpers/temp-project.js';
 
 const project = useTempProject('am-no-tools-');
+/** Messages print forward slashes on Windows too. */
+const shownRoot = (): string => project.root().replaceAll('\\', '/');
 const CANONICAL = '.agentsmesh/agents/reader.md';
 const LIMITED = '---\nname: reader\ndescription: Reads\ntools:\n  - Read\n---\n\nRead only.\n';
 const agent = (tools: string): string =>
@@ -42,7 +44,7 @@ describe.each([
     expect(await run()).toEqual([]);
     expect(existsSync(join(project.root(), CANONICAL))).toBe(false);
     expect(stderr).toBe(
-      `⚠ skipping ${project.root()}/${file}: its empty "tools" list allows no tool, but in a canonical agent it would allow every tool\n`,
+      `⚠ skipping ${shownRoot()}/${file}: its empty "tools" list allows no tool, but in a canonical agent it would allow every tool\n`,
     );
   });
 

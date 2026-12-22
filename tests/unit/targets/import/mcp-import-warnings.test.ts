@@ -6,6 +6,8 @@ import { runTargetImport } from '../../../../src/targets/import/run-target-impor
 import { useTempProject } from '../../../helpers/temp-project.js';
 
 const project = useTempProject('am-mcp-warn-');
+/** Messages print forward slashes on Windows too. */
+const shownRoot = (): string => project.root().replaceAll('\\', '/');
 let stderr = '';
 
 beforeEach(() => {
@@ -41,7 +43,7 @@ it('names a server that is switched off or unknown', async () => {
     'socket',
   ]);
   expect(stderr).toBe(
-    `⚠ skipping MCP servers in ${project.root()}/.mcp.json: switched off, or of a kind canonical cannot hold: off, sdk\n`,
+    `⚠ skipping MCP servers in ${shownRoot()}/.mcp.json: switched off, or of a kind canonical cannot hold: off, sdk\n`,
   );
 });
 
@@ -50,6 +52,6 @@ it('reports a broken file', async () => {
 
   expect(await run('claude-code')).toEqual([]);
   expect(stderr).toBe(
-    `⚠ skipping MCP servers in ${project.root()}/.mcp.json: the file is not valid JSON\n`,
+    `⚠ skipping MCP servers in ${shownRoot()}/.mcp.json: the file is not valid JSON\n`,
   );
 });

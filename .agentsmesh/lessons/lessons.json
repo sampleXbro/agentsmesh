@@ -12109,6 +12109,21 @@
         "t-glob-86844292"
       ]
     },
+    "windows-paths-in-a-test-that-expects": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "97db330b"
+      ],
+      "rule": "In a test that expects a printed message with a temp folder in it, build the expected text from root.replaceAll('\\\\', '/'), never from the raw root: agentsmesh prints forward slashes, so a raw mkdtemp root passes on macOS and Linux and fails only in the Windows CI jobs.",
+      "status": "active",
+      "topics": [
+        "windows-paths"
+      ],
+      "triggers": [
+        "t-glob-4c29ad88",
+        "t-kw-44cf271e"
+      ]
+    },
     "windows-paths-in-tests-that-must-pass": {
       "createdAt": "2026-09-23",
       "evidence": [
@@ -15559,6 +15574,10 @@
     "t-kw-439288b5": {
       "kind": "keyword",
       "pattern": "gemini permissions policies"
+    },
+    "t-kw-44cf271e": {
+      "kind": "keyword",
+      "pattern": "expected warning message path"
     },
     "t-kw-45ee2cca": {
       "kind": "keyword",

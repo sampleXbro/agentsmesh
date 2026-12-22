@@ -74,6 +74,14 @@ describe('copilot global layout — rewriteGeneratedPath', () => {
   it('suppresses .github/hooks/ in global mode (returns null)', () => {
     expect(rewrite('.github/hooks/scripts/pre-commit.sh')).toBeNull();
   });
+
+  it('suppresses .vscode/mcp.json, because global servers go to ~/.copilot/mcp-config.json', () => {
+    expect(rewrite('.vscode/mcp.json')).toBeNull();
+  });
+
+  it('keeps a path that is global already', () => {
+    expect(rewrite('.copilot/AGENTS.md')).toBe('.copilot/AGENTS.md');
+  });
 });
 
 describe('copilot global layout — mirrorGlobalPath', () => {

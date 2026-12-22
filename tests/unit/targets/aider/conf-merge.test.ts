@@ -109,6 +109,17 @@ describe('mergeAiderConf', () => {
     expect(mergeAiderConf(comments, '')).toBe(comments);
   });
 
+  it('leaves a read: value it cannot add to as it is', () => {
+    const existing = 'read:\n  docs: NOTES.md\n';
+    expect(mergeAiderConf(existing, READ)).toBe(existing);
+  });
+
+  it('keeps the comment of a scalar read: value when it becomes a list', () => {
+    const merged = mergeAiderConf('read: NOTES.md # mine\n', READ);
+    expect(merged).toContain('- NOTES.md # mine\n');
+    expect(parseYaml(merged)).toEqual({ read: ['NOTES.md', 'CONVENTIONS.md'] });
+  });
+
   it('ignores a projection that is not a YAML map', () => {
     expect(parseYaml(mergeAiderConf('model: gpt-4o\n', 'plain scalar'))).toEqual({
       model: 'gpt-4o',

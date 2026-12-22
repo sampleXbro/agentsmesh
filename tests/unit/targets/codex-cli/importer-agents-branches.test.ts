@@ -168,6 +168,16 @@ describe('importCodexAgentsFromToml — branch coverage', () => {
     expect(content).not.toContain('../outside');
   });
 
+  it.each([['name = "broken'], ['= 1']])('imports the other agents when one is %j', async (bad) => {
+    const agentsDir = join(projectRoot, CODEX_AGENTS_DIR);
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(join(agentsDir, 'bad.toml'), bad);
+    writeFileSync(join(agentsDir, 'good.toml'), 'developer_instructions = "Review."');
+    const results: ImportResult[] = [];
+    await importCodexAgentsFromToml(projectRoot, results, identityNormalize);
+    expect(results.map(({ toPath }) => toPath)).toEqual(['.agentsmesh/agents/good.md']);
+  });
+
   it('skips non-toml files in the agents directory', async () => {
     const agentsDir = join(projectRoot, CODEX_AGENTS_DIR);
     mkdirSync(agentsDir, { recursive: true });

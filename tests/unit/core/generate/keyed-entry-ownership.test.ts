@@ -23,6 +23,11 @@ describe('mergeOwnedEntries', () => {
     });
   });
 
+  it('takes the generated value of a shared entry when nothing combines the two', () => {
+    const next = { ours: { command: 'new' } };
+    expect(mergeOwnedEntries(base, next, ['ours'])).toEqual({ ...base, ...next });
+  });
+
   it('updates in place, appends new entries and combines shared ones', () => {
     const merged = mergeOwnedEntries(
       base,

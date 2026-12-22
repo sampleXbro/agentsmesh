@@ -64,6 +64,11 @@ describe('emitToSoleConfig', () => {
     expect(await emit()).toEqual(skipped('tool.json'));
   });
 
+  it.skipIf(process.platform === 'win32')('stops when it cannot look at a candidate', async () => {
+    symlinkSync('.tool', join(root, '.tool'));
+    await expect(emit()).rejects.toMatchObject({ code: 'ELOOP' });
+  });
+
   describe('a linked folder', () => {
     const link = (target: string): void => {
       mkdirSync(target, { recursive: true });

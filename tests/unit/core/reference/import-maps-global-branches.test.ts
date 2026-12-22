@@ -4,11 +4,12 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildQwenCodeImportPaths } from '../../../../src/core/reference/import-maps/qwen-code.js';
 import { buildRooCodeImportPaths } from '../../../../src/core/reference/import-maps/roo-code.js';
 import { buildOpencodeImportPaths } from '../../../../src/core/reference/import-maps/opencode.js';
+import { buildCopilotImportPaths } from '../../../../src/core/reference/import-maps/copilot.js';
 import { buildKiloCodeImportPaths } from '../../../../src/core/reference/import-maps/kilo-code.js';
 import {
   QWEN_GLOBAL_ROOT,
@@ -123,5 +124,37 @@ describe('per-target import-map builders — global-scope branches', () => {
     expect(refs.get(KILO_CODE_GLOBAL_AGENTS_MD)).toBe('.agentsmesh/rules/_root.md');
     expect(refs.get(KILO_GLOBAL_CONFIG_FILE)).toBe('.agentsmesh/mcp.json');
     expect(refs.size).toBe(2);
+  });
+
+  function writeAll(...paths: readonly string[]): void {
+    for (const path of paths) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), 'x');
+    }
+  }
+
+  it('opencode global scope maps files in ~/.config/opencode and in ~/.opencode', async () => {
+    const files = ['rules/ts.md', 'commands/sync.md', 'agents/qa.md', 'skills/pdf/SKILL.md'];
+    const folders = ['.config/opencode', '.opencode'];
+    writeAll(...folders.flatMap((folder) => files.map((file) => `${folder}/${file}`)));
+    const refs = new Map<string, string>();
+    await buildOpencodeImportPaths(refs, root, 'global');
+    for (const folder of folders) {
+      for (const file of files) expect(refs.get(`${folder}/${file}`)).toBe(`.agentsmesh/${file}`);
+    }
+  });
+
+  it('copilot global scope maps instructions, agents and skills in ~/.copilot', async () => {
+    writeAll(
+      '.copilot/instructions/ts.instructions.md',
+      '.copilot/agents/qa.agent.md',
+      '.copilot/skills/pdf/SKILL.md',
+    );
+    const refs = new Map<string, string>();
+    await buildCopilotImportPaths(refs, root, 'global');
+    expect(refs.get('.copilot/copilot-instructions.md')).toBe('.agentsmesh/rules/_root.md');
+    expect(refs.get('.copilot/instructions/ts.instructions.md')).toBe('.agentsmesh/rules/ts.md');
+    expect(refs.get('.copilot/agents/qa.agent.md')).toBe('.agentsmesh/agents/qa.md');
+    expect(refs.get('.copilot/skills/pdf/SKILL.md')).toBe('.agentsmesh/skills/pdf/SKILL.md');
   });
 });

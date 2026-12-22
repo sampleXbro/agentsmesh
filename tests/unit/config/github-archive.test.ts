@@ -143,6 +143,14 @@ describe('hostile and unusual archives', () => {
     expect(await readFile(join(target, 'top/hard'), 'utf8')).toBe('plain');
   });
 
+  // Windows gives another code for it.
+  it.skipIf(process.platform === 'win32')('stops when a file cannot be written', async () => {
+    const name = `top/${'n'.repeat(300)}.md`;
+    await expect(unpack([{ header: { name }, body: 'x' }])).rejects.toMatchObject({
+      code: 'ENAMETOOLONG',
+    });
+  });
+
   it('skips and reports names that some systems cannot store', async () => {
     const tooLong = `top/${'d/'.repeat(600)}x.md`;
     const names = ['top/aux.md', 'top/a:b.md', 'top/x.', 'top/nul/in-device-dir.md', tooLong];

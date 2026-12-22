@@ -116,6 +116,39 @@ describe('importFromOpenCode — parseOpenCodeMcp branches', () => {
     });
   });
 
+  const writeServer = (file: string, server: Record<string, unknown>): void =>
+    writeFileSync(join(projectRoot, file), JSON.stringify({ mcp: { web: server } }));
+  const readServers = (): unknown =>
+    JSON.parse(readFileSync(join(projectRoot, '.agentsmesh/mcp.json'), 'utf8'));
+
+  it('never sends the headers of one config layer to the URL of another', async () => {
+    const headers = { Authorization: 'Bearer old' };
+    writeServer('opencode.json', { type: 'remote', url: 'https://old.example', headers });
+    writeServer('opencode.jsonc', { url: 'https://new.example' });
+    await importFromOpenCode(projectRoot);
+    expect(readServers()).toEqual({
+      mcpServers: { web: { type: 'url', url: 'https://new.example', headers: {}, env: {} } },
+    });
+  });
+
+  it('keeps the headers when a later config layer repeats the same URL', async () => {
+    const headers = { Authorization: 'Bearer same' };
+    writeServer('opencode.json', { type: 'remote', url: 'https://one.example', headers });
+    writeServer('opencode.jsonc', { url: 'https://one.example' });
+    await importFromOpenCode(projectRoot);
+    expect(readServers()).toEqual({
+      mcpServers: { web: { type: 'url', url: 'https://one.example', headers, env: {} } },
+    });
+  });
+
+  it.each([['npx server'], [['npx', 1]], [undefined]])(
+    'skips a local server whose command is %j',
+    async (command) => {
+      writeServer('opencode.json', { type: 'local', command });
+      expect(await importFromOpenCode(projectRoot)).toEqual([]);
+    },
+  );
+
   it('returns no results when opencode.json is missing', async () => {
     const results = await importFromOpenCode(projectRoot);
     expect(results.find((r) => r.feature === 'mcp')).toBeUndefined();
