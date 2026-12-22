@@ -272,7 +272,10 @@ export function findBrokenMarkdownLinks(
 export function validateGeneratedMarkdownLinks(
   results: GenerateResult[],
   projectRoot: string,
-  options: { packOriginatedKeys?: ReadonlySet<string> } = {},
+  options: {
+    packOriginatedKeys?: ReadonlySet<string>;
+    packOutputPaths?: ReadonlySet<string>;
+  } = {},
 ): void {
   const broken = findBrokenMarkdownLinks(results, projectRoot);
   if (broken.length === 0) return;
@@ -282,7 +285,9 @@ export function validateGeneratedMarkdownLinks(
   const warnings: BrokenMarkdownLink[] = [];
   for (const b of broken) {
     const key = canonicalKeyFromOutputPath(b.generatePath);
-    const isPackOriginated = packKeys !== undefined && key !== null && packKeys.has(key);
+    const isPackOriginated =
+      options.packOutputPaths?.has(b.generatePath) === true ||
+      (packKeys !== undefined && key !== null && packKeys.has(key));
     if (isSkillGeneratedOutput(b.generatePath) || isPackOriginated) {
       warnings.push(b);
     } else {

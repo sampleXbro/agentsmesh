@@ -3,6 +3,8 @@ import { pathApi } from '../path-helpers.js';
 import { buildImportReferenceMap } from './import-map.js';
 import { rewriteFileLinks } from './link-rebaser.js';
 import type { TargetLayoutScope } from '../../targets/catalog/target-descriptor.js';
+import { managedOutputPaths } from '../../targets/catalog/managed-outputs.js';
+import { getDescriptor } from '../../targets/catalog/registry.js';
 import { TARGET_IDS } from '../../targets/catalog/target-ids.js';
 
 function pathVariants(api: ReturnType<typeof pathApi>, path: string): string[] {
@@ -20,20 +22,43 @@ function pathVariants(api: ReturnType<typeof pathApi>, path: string): string[] {
   return variants;
 }
 
+function managesPath(target: string, scope: TargetLayoutScope, path: string): boolean {
+  const descriptor = getDescriptor(target);
+  const layout = scope === 'global' ? descriptor?.globalSupport?.layout : descriptor?.project;
+  return managedOutputPaths(layout).some(
+    (managed) => path === managed || path.startsWith(`${managed}/`),
+  );
+}
+
+/**
+ * Several targets can map one path to different canonical files. The importing target
+ * decides; without it, a target that generates the path beats one that only reads it.
+ */
+async function collectRefs(
+  target: string,
+  projectRoot: string,
+  scope: TargetLayoutScope,
+): Promise<Map<string, string>> {
+  const readers = new Map<string, string>();
+  const writers = new Map<string, string>();
+  for (const candidate of TARGET_IDS) {
+    if (candidate === target) continue;
+    const refs = await buildImportReferenceMap(candidate, projectRoot, scope);
+    for (const [path, canonicalPath] of refs) {
+      (managesPath(candidate, scope, path) ? writers : readers).set(path, canonicalPath);
+    }
+  }
+  const own = await buildImportReferenceMap(target, projectRoot, scope);
+  return new Map([...readers, ...writers, ...own]);
+}
+
 export async function createImportReferenceNormalizer(
   target: string,
   projectRoot: string,
   scope: TargetLayoutScope = 'project',
 ): Promise<(content: string, sourceFile: string, destinationFile: string) => string> {
   const api = pathApi(projectRoot);
-  const refs = new Map<string, string>();
-  const targets = Array.from(new Set([target, ...TARGET_IDS]));
-  for (const candidate of targets) {
-    const candidateRefs = await buildImportReferenceMap(candidate, projectRoot, scope);
-    for (const [targetPath, canonicalPath] of candidateRefs.entries()) {
-      refs.set(targetPath, canonicalPath);
-    }
-  }
+  const refs = await collectRefs(target, projectRoot, scope);
   const artifactMap = new Map<string, string>();
   for (const [targetPath, canonicalPath] of refs.entries()) {
     const canonicalAbsPath = api.normalize(api.join(projectRoot, canonicalPath));

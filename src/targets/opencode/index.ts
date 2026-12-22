@@ -27,13 +27,11 @@ import {
   OPENCODE_COMMANDS_DIR,
   OPENCODE_AGENTS_DIR,
   OPENCODE_SKILLS_DIR,
-  OPENCODE_CONFIG_FILE,
   OPENCODE_GLOBAL_AGENTS_MD,
   OPENCODE_GLOBAL_RULES_DIR,
   OPENCODE_GLOBAL_COMMANDS_DIR,
   OPENCODE_GLOBAL_AGENTS_DIR,
   OPENCODE_GLOBAL_SKILLS_DIR,
-  OPENCODE_GLOBAL_CONFIG_FILE,
 } from './constants.js';
 import { importFromOpenCode } from './importer.js';
 import {
@@ -44,7 +42,9 @@ import {
 import { lintRules } from './linter.js';
 import { lintHooks, lintIgnore } from './lint.js';
 import { buildOpencodeImportPaths } from '../../core/reference/import-map-builders.js';
-import { emitOpenCodeScopedSettings, mergeOpenCodeSettings } from './scoped-settings.js';
+import { emitOpenCodeConfig } from './scoped-settings.js';
+import { mergeOpenCodeSettings } from './settings-merge.js';
+import { codeConfigPaths } from './config-format.js';
 import { capabilities, globalLayout, project } from './layout.js';
 
 export const target: TargetGenerators = {
@@ -75,7 +75,9 @@ export const descriptor = {
     ignore: lintIgnore,
   },
   project,
+  projectScopeExtras: emitOpenCodeConfig,
   globalSupport: {
+    scopeExtras: emitOpenCodeConfig,
     capabilities,
     detectionPaths: [
       OPENCODE_GLOBAL_AGENTS_MD,
@@ -83,12 +85,16 @@ export const descriptor = {
       OPENCODE_GLOBAL_COMMANDS_DIR,
       OPENCODE_GLOBAL_AGENTS_DIR,
       OPENCODE_GLOBAL_SKILLS_DIR,
-      OPENCODE_GLOBAL_CONFIG_FILE,
+      ...codeConfigPaths('global'),
+      // Older versions wrote these four directories relative to HOME.
+      OPENCODE_RULES_DIR,
+      OPENCODE_COMMANDS_DIR,
+      OPENCODE_AGENTS_DIR,
+      OPENCODE_SKILLS_DIR,
     ],
     layout: globalLayout,
   },
   mergeGeneratedOutputContent: mergeOpenCodeSettings,
-  emitScopedSettings: emitOpenCodeScopedSettings,
   importer: {
     rules: [
       {
@@ -109,6 +115,7 @@ export const descriptor = {
           project: [OPENCODE_RULES_DIR],
           global: [OPENCODE_GLOBAL_RULES_DIR],
         },
+        fallbacks: { global: [OPENCODE_RULES_DIR] },
         canonicalDir: AB_RULES,
         extensions: ['.md'],
         map: opencodeNonRootRuleMapper,
@@ -121,6 +128,7 @@ export const descriptor = {
         project: [OPENCODE_COMMANDS_DIR],
         global: [OPENCODE_GLOBAL_COMMANDS_DIR],
       },
+      fallbacks: { global: [OPENCODE_COMMANDS_DIR] },
       canonicalDir: AB_COMMANDS,
       extensions: ['.md'],
       map: opencodeCommandMapper,
@@ -132,6 +140,7 @@ export const descriptor = {
         project: [OPENCODE_AGENTS_DIR],
         global: [OPENCODE_GLOBAL_AGENTS_DIR],
       },
+      fallbacks: { global: [OPENCODE_AGENTS_DIR] },
       canonicalDir: AB_AGENTS,
       extensions: ['.md'],
       map: opencodeAgentMapper,
@@ -145,7 +154,6 @@ export const descriptor = {
     OPENCODE_COMMANDS_DIR,
     OPENCODE_AGENTS_DIR,
     OPENCODE_SKILLS_DIR,
-    OPENCODE_CONFIG_FILE,
-    'opencode.jsonc',
+    ...codeConfigPaths('project'),
   ],
 } satisfies TargetDescriptor;

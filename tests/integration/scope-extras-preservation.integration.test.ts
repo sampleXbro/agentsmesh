@@ -118,7 +118,7 @@ describe('scopeExtras output never replaces a user-co-owned config wholesale', (
           $schema: 'https://example.invalid/copilot.json',
           mcpServers: {
             ctx: { command: 'npx', args: ['-y', 'ctx'], tools: ['search'], enabled: false },
-            gone: { command: 'old' },
+            mine: { command: 'user-only' },
           },
         },
         null,
@@ -142,7 +142,7 @@ describe('scopeExtras output never replaces a user-co-owned config wholesale', (
     expect(servers.ctx!.tools).toEqual(['search']);
     expect(servers.ctx!.enabled).toBe(false);
     expect(servers.ctx!.command).toBe('npx');
-    expect(servers.gone).toBeUndefined();
+    expect(servers.mine).toEqual({ command: 'user-only' });
   });
 
   it('continue ~/.continue/config.yaml keeps models, apiKey and the assistant name', async () => {
@@ -253,40 +253,24 @@ describe('scopeExtras output never replaces a user-co-owned config wholesale', (
     expect(content).toContain('read_file');
   });
 
-  it('deepagents-cli ~/.deepagents/hooks.json keeps unmapped-event hooks and foreign keys', async () => {
-    seed(
-      '.deepagents/hooks.json',
-      JSON.stringify(
-        {
-          version: 2,
-          hooks: [
-            { command: ['notify', 'me'], events: ['tool.error'] },
-            { command: ['bash', '-c', 'old'], events: ['session.start'] },
-          ],
-        },
-        null,
-        2,
-      ),
-    );
+  it('Deep Agents preserves legacy hooks when their execution semantics cannot be migrated safely', async () => {
+    const existing = JSON.stringify({
+      version: 2,
+      hooks: [
+        { command: ['notify', 'me'], events: ['tool.error'] },
+        { command: ['bash', '-c', 'old'], events: ['session.start'] },
+      ],
+    });
+    seed('.deepagents/hooks.json', existing);
 
     const canonical = emptyCanonical();
     canonical.hooks = { SessionStart: [{ matcher: '', type: 'command', command: 'echo hi' }] };
 
     const results = await runGlobal('deepagents-cli', ['hooks'], canonical);
-    const parsed = JSON.parse(emitted(results, '.deepagents/hooks.json').content) as {
-      version: number;
-      hooks: Array<{ command: string[]; events: string[] }>;
-    };
-
-    expect(parsed.version).toBe(2);
-    expect(parsed.hooks).toContainEqual({ command: ['notify', 'me'], events: ['tool.error'] });
-    expect(parsed.hooks).toContainEqual({
-      command: ['bash', '-c', 'echo hi'],
-      events: ['session.start'],
-    });
-    expect(parsed.hooks).not.toContainEqual({
-      command: ['bash', '-c', 'old'],
-      events: ['session.start'],
+    expect(emitted(results, '.deepagents/hooks.json')).toMatchObject({
+      status: 'skipped',
+      content: existing,
+      skipReason: expect.stringContaining('Migrate'),
     });
   });
 

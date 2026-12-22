@@ -9,6 +9,7 @@ describe('renderConvert', () => {
     renderConvert({
       exitCode: 0,
       data: {
+        scope: 'project',
         from: 'claude-code',
         to: 'cursor',
         mode: 'convert',
@@ -24,6 +25,7 @@ describe('renderConvert', () => {
     renderConvert({
       exitCode: 0,
       data: {
+        scope: 'project',
         from: 'claude-code',
         to: 'cursor',
         mode: 'convert',
@@ -48,6 +50,7 @@ describe('renderConvert', () => {
     renderConvert({
       exitCode: 0,
       data: {
+        scope: 'project',
         from: 'claude-code',
         to: 'cursor',
         mode: 'dry-run',
@@ -67,6 +70,7 @@ describe('renderConvert', () => {
     renderConvert({
       exitCode: 0,
       data: {
+        scope: 'project',
         from: 'claude-code',
         to: 'cursor',
         mode: 'convert',

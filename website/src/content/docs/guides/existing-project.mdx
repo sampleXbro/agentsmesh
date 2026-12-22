@@ -55,8 +55,8 @@ If your project already has AI tool configs scattered across `.claude/`, `.curso
      Permissions, ignore patterns and MCP servers add up the same way, entry by entry.
      When two tools have a rule, command or agent with the same name and different text,
      `init --yes` keeps both and saves the later one as `<name>-<tool>.md`; review them.
-     With separate `agentsmesh import` runs, commands, skills, hooks and same-name rules
-     are last-import-wins.
+     With separate `agentsmesh import` runs, commands, skills and same-name rules are
+     last-import-wins; [hooks depend on the tool](../../cli/import/#importing-more-than-one-tool).
    </Aside>
 
 3. **Configure agentsmesh.yaml**

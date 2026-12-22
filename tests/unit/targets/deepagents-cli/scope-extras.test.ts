@@ -7,6 +7,7 @@ import { deepagentsCliScopeExtras } from '../../../../src/targets/deepagents-cli
 import {
   DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
   DEEPAGENTS_CLI_GLOBAL_CONFIG_FILE,
+  DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE,
 } from '../../../../src/targets/deepagents-cli/constants.js';
 
 function makeCanonical(overrides: Partial<CanonicalFiles> = {}): CanonicalFiles {
@@ -43,14 +44,17 @@ describe('deepagentsCliScopeExtras', () => {
     rmSync(projectRoot, { recursive: true, force: true });
   });
 
-  it('returns [] at project scope (both surfaces are global-only)', async () => {
+  it('only emits hooks at project scope (permissions are global-only)', async () => {
     const results = await deepagentsCliScopeExtras(
       FULL,
       projectRoot,
       'project',
       new Set(['hooks', 'permissions']),
     );
-    expect(results).toEqual([]);
+    expect(results.map((r) => r.path)).toEqual([
+      DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
+      DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE,
+    ]);
   });
 
   it('emits both the hooks file and the config.toml at global scope', async () => {
@@ -62,6 +66,7 @@ describe('deepagentsCliScopeExtras', () => {
     );
     expect(results.map((r) => r.path)).toEqual([
       DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
+      DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE,
       DEEPAGENTS_CLI_GLOBAL_CONFIG_FILE,
     ]);
   });
@@ -78,7 +83,10 @@ describe('deepagentsCliScopeExtras', () => {
 
   it('emits only the hooks file when permissions are disabled', async () => {
     const results = await deepagentsCliScopeExtras(FULL, projectRoot, 'global', new Set(['hooks']));
-    expect(results.map((r) => r.path)).toEqual([DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE]);
+    expect(results.map((r) => r.path)).toEqual([
+      DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE,
+      DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE,
+    ]);
   });
 
   it('returns [] at global scope when canonical has neither hooks nor permissions', async () => {

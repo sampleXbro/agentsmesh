@@ -73,4 +73,36 @@ describe('importFromCopilot — MCP', () => {
     const results = await importFromCopilot(TEST_DIR);
     expect(results.find((r) => r.feature === 'mcp')).toBeUndefined();
   });
+  it('lets disabled CLI definitions shadow VS Code without reactivating them', async () => {
+    mkdirSync(join(TEST_DIR, '.vscode'), { recursive: true });
+    mkdirSync(join(TEST_DIR, '.github'), { recursive: true });
+    writeFileSync(
+      join(TEST_DIR, COPILOT_MCP_JSON),
+      `{
+      // Editor layer
+      "servers": {
+        "from-editor": {"type":"stdio","command":"example-editor"},
+        "disabled": {"type":"stdio","command":"example-disabled"},
+      },
+    }`,
+    );
+    writeFileSync(
+      join(TEST_DIR, '.github/mcp.json'),
+      JSON.stringify({
+        mcpServers: {
+          'from-cli': { type: 'local', command: 'example-cli' },
+          disabled: { type: 'local', command: 'example-disabled' },
+        },
+      }),
+    );
+    writeFileSync(
+      join(TEST_DIR, '.mcp.json'),
+      JSON.stringify({
+        mcpServers: { disabled: { enabled: false } },
+      }),
+    );
+    await importFromCopilot(TEST_DIR);
+    const imported = JSON.parse(readFileSync(join(TEST_DIR, '.agentsmesh/mcp.json'), 'utf8'));
+    expect(Object.keys(imported.mcpServers).sort()).toEqual(['from-cli', 'from-editor']);
+  });
 });

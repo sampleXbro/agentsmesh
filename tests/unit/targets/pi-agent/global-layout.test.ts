@@ -10,6 +10,8 @@ import {
   PI_AGENT_SKILLS_DIR,
   PI_AGENT_COMMANDS_DIR,
   PI_AGENT_GLOBAL_ROOT_FILE,
+  PI_AGENT_MCP_FILE,
+  PI_AGENT_GLOBAL_MCP_FILE,
   PI_AGENT_GLOBAL_SKILLS_DIR,
   PI_AGENT_GLOBAL_COMMANDS_DIR,
 } from '../../../../src/targets/pi-agent/constants.js';
@@ -45,16 +47,18 @@ describe('pi-agent global layout', () => {
   });
 
   it('globalSupport has detection paths', () => {
-    expect(descriptor.globalSupport!.detectionPaths).toHaveLength(1);
-    expect(descriptor.globalSupport!.detectionPaths).toContain(PI_AGENT_GLOBAL_ROOT_FILE);
+    expect(descriptor.globalSupport!.detectionPaths).toEqual([
+      PI_AGENT_GLOBAL_ROOT_FILE,
+      PI_AGENT_GLOBAL_MCP_FILE,
+    ]);
   });
 
   it('descriptor declares shared artifacts as consumer', () => {
     expect(descriptor.sharedArtifacts).toEqual({ '.agents/skills/': 'consumer' });
   });
 
-  it('descriptor lint object has no mcp handler (mcp is none)', () => {
-    expect(descriptor.lint).not.toHaveProperty('mcp');
+  it('descriptor lint object lints unsupported MCP transports', () => {
+    expect(descriptor.lint).toHaveProperty('mcp', expect.any(Function));
   });
 
   it('descriptor projects agents only (commands are native)', () => {
@@ -66,7 +70,11 @@ describe('pi-agent global layout', () => {
   });
 
   it('descriptor has correct detection paths', () => {
-    expect(descriptor.detectionPaths).toEqual([PI_AGENT_ROOT_FILE, PI_AGENT_SKILLS_DIR]);
+    expect(descriptor.detectionPaths).toEqual([
+      PI_AGENT_ROOT_FILE,
+      PI_AGENT_SKILLS_DIR,
+      PI_AGENT_MCP_FILE,
+    ]);
   });
 
   it('descriptor capabilities are correct', () => {
@@ -76,7 +84,7 @@ describe('pi-agent global layout', () => {
       commands: 'native',
       agents: 'none',
       skills: 'native',
-      mcp: 'none',
+      mcp: 'native',
       hooks: 'partial',
       ignore: 'partial',
       permissions: 'native',
@@ -87,6 +95,7 @@ describe('pi-agent global layout', () => {
     expect(descriptor.project.managedOutputs).toEqual({
       dirs: [PI_AGENT_SKILLS_DIR, PI_AGENT_COMMANDS_DIR],
       files: [PI_AGENT_ROOT_FILE],
+      coOwnedFiles: [PI_AGENT_MCP_FILE],
     });
   });
 
@@ -94,6 +103,7 @@ describe('pi-agent global layout', () => {
     expect(descriptor.globalSupport!.layout.managedOutputs).toEqual({
       dirs: [PI_AGENT_GLOBAL_SKILLS_DIR, PI_AGENT_GLOBAL_COMMANDS_DIR],
       files: [PI_AGENT_GLOBAL_ROOT_FILE],
+      coOwnedFiles: [PI_AGENT_GLOBAL_MCP_FILE],
     });
   });
 

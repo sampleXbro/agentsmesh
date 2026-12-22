@@ -2,9 +2,9 @@ import type { TargetPathContract } from './types.js';
 
 export const crushContract: TargetPathContract = {
   generated: [
+    '.crush/commands/review.md',
     '.crush/skills/am-agent-code-reviewer/SKILL.md',
     '.crush/skills/am-agent-researcher/SKILL.md',
-    '.crush/skills/am-command-review/SKILL.md',
     '.crush/skills/api-generator/SKILL.md',
     '.crush/skills/api-generator/references/route-checklist.md',
     '.crush/skills/api-generator/template.ts',

@@ -10,7 +10,7 @@
  * - Copilot: .github/copilot/pull_request_review.json
  * - Gemini: .gemini/.env, .gemini/system.md, .gemini/sandbox-* (skills now supported)
  * - Cline: standalone CLI paths per docs.cline.bot/cli/cli-reference (.cline/rules/,
- *   .cline/hooks/, .cline/skills/, .cline/mcp.json, .cline/agents.yaml); the legacy
+ *   .cline/hooks/, .cline/skills/, .cline/agents/); Cline has no project MCP file, and the legacy
  *   flat-file `.clinerules` convention is no longer generated or imported.
  */
 
@@ -763,7 +763,6 @@ describe('agents-folder-structure-research: Cline (docs.cline.bot/cli/cli-refere
   const EXPECTED_PATHS = {
     rulesDir: '.cline/rules/', // CLI docs: `.cline/rules/` (directory-based, project-only)
     ignore: '.clineignore', // docs.cline.bot/customization/clineignore: project-only, no global equivalent
-    mcp: '.cline/mcp.json', // CLI docs: `.cline/mcp.json` (project-only)
     skillsDir: '.cline/skills/',
   };
 
@@ -827,7 +826,7 @@ describe('agents-folder-structure-research: Cline (docs.cline.bot/cli/cli-refere
     expect(s!.content).toContain('Debug steps.');
   });
 
-  it('generates .cline/mcp.json for MCP', async () => {
+  it('writes no project file for MCP: Cline reads servers only from its global settings', async () => {
     const canonical = fullCanonical({
       rootBody: '# Root',
       mcp: {
@@ -841,8 +840,7 @@ describe('agents-folder-structure-research: Cline (docs.cline.bot/cli/cli-refere
       canonical,
       projectRoot: TEST_DIR,
     });
-    const m = results.find((x) => x.path === EXPECTED_PATHS.mcp);
-    expect(m).toBeDefined();
+    expect(results.map((x) => x.path)).toEqual(['AGENTS.md']);
   });
 
   it('generates .clinerules/workflows/*.md from commands (research: workflows)', async () => {
@@ -1174,7 +1172,7 @@ describe('agents-folder-structure-research: Antigravity (docs §8)', () => {
   };
   // Gaps: no agents folder, no MCP file, no hooks, no ignore (only .gitignore per docs)
 
-  it('generates .agents/rules/general.md from root rule (plain body, no frontmatter)', async () => {
+  it('generates .agents/rules/general.md from root rule with native always-on frontmatter', async () => {
     const results = await generate({
       config: config({ targets: ['antigravity'], features: ['rules'] }),
       canonical: canonicalWithRoot('# Antigravity Root'),
@@ -1184,7 +1182,7 @@ describe('agents-folder-structure-research: Antigravity (docs §8)', () => {
     expect(root).toBeDefined();
     expect(root!.content).toContain('Antigravity Root');
     expect(root!.content).not.toContain('root: true');
-    expect(root!.content).not.toContain('---');
+    expect(root!.content).toMatch(/^---\ntrigger: always_on\n---\n/);
   });
 
   it('generates .agents/rules/*.md for non-root rules', async () => {

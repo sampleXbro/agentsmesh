@@ -26,6 +26,7 @@ const IN_SYNC: CheckData = {
   outputsRemoved: [],
   outputsStale: [],
   staleTargets: [],
+  outputsSkipped: [],
   outputsUntracked: [],
   outputsChecked: true,
 };

@@ -5,16 +5,7 @@
 import { ui } from '../ui/ui.js';
 import type { GenerateCommandResult } from '../commands/generate.js';
 import type { GenerateData } from '../command-result.js';
-
-/**
- * Format a generated-output path for user-facing log lines.
- * In global mode the path is resolved against the user home directory, not the
- * project root — prefix with `~/` so users don't misread a log line like
- * `✓ updated .claude/settings.json` as a project-local write.
- */
-function formatDisplayPath(scope: 'project' | 'global', relPath: string): string {
-  return scope === 'global' ? `~/${relPath}` : relPath;
-}
+import { formatDisplayPath, outputWarnings } from './skipped-outputs.js';
 
 const KEPT_BECAUSE: Record<NonNullable<GenerateData['kept']>[number]['reason'], string> = {
   edited:
@@ -31,8 +22,10 @@ export function keptWarning(
   return `Kept ${formatDisplayPath(scope, path)}: ${KEPT_BECAUSE[reason]}`;
 }
 
-function renderKept(data: GenerateData): void {
+/** Everything the run left alone or wants the user to know. */
+function renderWarnings(data: GenerateData): void {
   for (const kept of data.kept ?? []) ui.warn(keptWarning(data.scope, kept));
+  for (const line of outputWarnings(data.scope, data)) ui.warn(line);
 }
 
 function renderCheck(data: GenerateData): void {
@@ -43,9 +36,14 @@ function renderCheck(data: GenerateData): void {
     ui.error(`[check] ${f.status} ${formatDisplayPath(scope, f.path)} (${f.target})`);
   }
   for (const path of stale) ui.error(`[check] stale ${formatDisplayPath(scope, path)}`);
-  renderKept(data);
+  renderWarnings(data);
   if (drifted.length === 0 && stale.length === 0) {
-    ui.success('Generated files are in sync.');
+    if (data.skipped === undefined) ui.success('Generated files are in sync.');
+    else {
+      ui.error(
+        "Some files were not written. Fix or remove them, then run 'agentsmesh generate' again.",
+      );
+    }
     return;
   }
   const fix = drifted.length > 0 ? 'update' : 'remove';
@@ -59,7 +57,7 @@ function renderDryRun(data: GenerateData): void {
   for (const path of data.removed ?? []) {
     ui.info(`[dry-run] removed ${formatDisplayPath(data.scope, path)}`);
   }
-  renderKept(data);
+  renderWarnings(data);
 }
 
 function renderGenerated(data: GenerateData): void {
@@ -71,7 +69,7 @@ function renderGenerated(data: GenerateData): void {
     }
   }
   for (const path of removed) ui.success(`removed ${formatDisplayPath(scope, path)}`);
-  renderKept(data);
+  renderWarnings(data);
   if (files.length === 0 && removed.length === 0) return;
 
   const { created, updated, unchanged } = data.summary;
@@ -88,7 +86,7 @@ function renderGenerated(data: GenerateData): void {
 
 export function renderGenerate(result: GenerateCommandResult): void {
   const { data } = result;
-  if (data.files.length === 0) {
+  if (data.files.length === 0 && data.skipped === undefined) {
     if (data.emptyReason === 'no-global-support') {
       ui.info('No files to generate (target has no global mode — try without --global).');
     } else {

@@ -108,3 +108,9 @@ describe('opencode ignore round-trip', () => {
     expect(mapOpenCodePermissionToIgnore(mapIgnoreToOpenCodePermission(first))).toEqual(first);
   });
 });
+
+it('recovers unprefixed native patterns without adding a blank ignore line', () => {
+  expect(mapOpenCodePermissionToIgnore({ read: { '': 'deny', 'docs/*': 'deny' } })).toEqual([
+    'docs/*',
+  ]);
+});

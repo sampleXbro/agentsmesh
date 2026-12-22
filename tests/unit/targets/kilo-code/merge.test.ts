@@ -74,9 +74,41 @@ describe('mergeKiloConfig (kilo-code)', () => {
     ['a non-object scalar (number)', '42'],
     ['a non-object scalar (string)', '"hello"'],
     ['invalid JSON', '{not valid json'],
-    ['JSONC with comments', '{\n  // keep me\n  "theme": "dark"\n}'],
   ])('preserves the base verbatim when it is %s', (_label, base) => {
     expect(mergeKiloConfig(base, null, PERMISSION_CONTENT, KILO_CONFIG_FILE)).toBe(base);
+  });
+
+  it('updates leaf keys without losing JSONC comments, disabled servers, or other servers', () => {
+    const base = `{
+      // user comment
+      "mcp": {
+        "entry": {
+          // still disabled
+          "enabled": false,
+          "type": "remote",
+          "url": "https://old.example.test",
+          "oauth": { "clientId": "old" },
+          "timeout": 99,
+        },
+        "keep": { "type": "local", "command": ["node"] },
+      },
+    }`;
+    const incoming = JSON.stringify({
+      mcp: { entry: { type: 'remote', url: 'https://new.example.test' } },
+    });
+    expect(mergeKiloConfig(base, null, incoming, KILO_CONFIG_FILE)).toBe(`{
+      // user comment
+      "mcp": {
+        "entry": {
+          // still disabled
+          "enabled": false,
+          "type": "remote",
+          "url": "https://new.example.test",
+          "timeout": 99,
+        },
+        "keep": { "type": "local", "command": ["node"] },
+      },
+    }`);
   });
 
   it('returns base unchanged when incoming is null', () => {
@@ -111,6 +143,38 @@ describe('mergeKiloConfig (kilo-code)', () => {
     const parsed = JSON.parse(result as string) as Record<string, unknown>;
     expect(parsed.custom).toBe('keep');
     expect(parsed.instructions).toEqual(['rules/*.md']);
+  });
+
+  it("adds to the user's own instructions and permission rules", () => {
+    const existing = {
+      instructions: ['mine.md'],
+      permission: { edit: 'deny', read: 'ask', bash: { '*': 'ask', 'git status': 'allow' } },
+    };
+    const incoming = { instructions: ['rules/*.md'], permission: { read: 'allow' } };
+    const merge = (base: string): string =>
+      mergeKiloConfig(base, null, JSON.stringify(incoming), KILO_GLOBAL_CONFIG_FILE)!;
+    const once = merge(JSON.stringify(existing));
+    expect(JSON.parse(once)).toEqual({
+      instructions: ['mine.md', 'rules/*.md'],
+      permission: { ...existing.permission, read: 'allow' },
+    });
+    expect(merge(once)).toBe(once);
+  });
+
+  it('keeps a bare permission action as the rule for all other tools', () => {
+    expect(
+      JSON.parse(mergeKiloConfig('{"permission":"ask"}', null, PERMISSION_CONTENT, 'kilo.json')!),
+    ).toEqual({ permission: { '*': 'ask', ...JSON.parse(PERMISSION_CONTENT).permission } });
+  });
+
+  it('writes into a V2 `mcp.servers` block when the user has one', () => {
+    const mine = { type: 'local', command: ['mine'] };
+    const ours = { type: 'local', command: ['ours'] };
+    const existing = JSON.stringify({ mcp: { timeout: 5, servers: { mine } } });
+    const incoming = JSON.stringify({ mcp: { ours } });
+    expect(JSON.parse(mergeKiloConfig(existing, null, incoming, '.kilo/kilo.json')!)).toEqual({
+      mcp: { timeout: 5, servers: { mine, ours } },
+    });
   });
 
   it('overlays the mcp key (global MCP servers)', () => {

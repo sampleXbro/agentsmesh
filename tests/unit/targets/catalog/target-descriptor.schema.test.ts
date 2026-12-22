@@ -196,9 +196,42 @@ describe('targetDescriptorSchema', () => {
     ).not.toThrow();
   });
 
-  it('does not let scopeExtras satisfy a project-scope settings-backed capability', () => {
-    // scopeExtras runs at global scope only, so a project-scope native permissions
-    // capability still requires generatePermissions/emitScopedSettings.
+  it('accepts a project settings-backed capability through its explicit async emitter', () => {
+    expect(() =>
+      validateDescriptor({
+        ...minimalDescriptor,
+        capabilities: { ...minimalDescriptor.capabilities, hooks: 'native' },
+        projectScopeExtras: async () => [],
+      }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    'projectScopeExtras',
+    'postProcessHookOutputs',
+    'mergeGeneratedOutputContent',
+    'emitScopedSettings',
+  ])('rejects a %s that is not a function', (field) => {
+    const result = targetDescriptorSchema.safeParse({ ...minimalDescriptor, [field]: {} });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]]);
+  });
+
+  it('rejects a globalSupport.scopeExtras that is not a function', () => {
+    const result = targetDescriptorSchema.safeParse({
+      ...minimalDescriptor,
+      globalSupport: {
+        capabilities: minimalDescriptor.capabilities,
+        detectionPaths: [],
+        layout: minimalDescriptor.project,
+        scopeExtras: [],
+      },
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['globalSupport', 'scopeExtras'],
+    ]);
+  });
+
+  it('does not let a global-only declaration satisfy a project settings-backed capability', () => {
     expect(() =>
       validateDescriptor({
         ...minimalDescriptor,

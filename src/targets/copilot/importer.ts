@@ -21,7 +21,7 @@ import {
 } from './constants.js';
 import { importHooks } from './hook-parser.js';
 import { importSkills } from './skills-adapter.js';
-import { importCopilotGlobalMcp } from './global-mcp.js';
+import { importCopilotGlobalMcp, importCopilotProjectCliMcp } from './global-mcp.js';
 import { descriptor } from './index.js';
 
 export async function importFromCopilot(
@@ -37,6 +37,7 @@ export async function importFromCopilot(
   );
   if (scope === 'project') {
     await importHooks(projectRoot, results);
+    await importCopilotProjectCliMcp(projectRoot, results);
   } else {
     await importHooks(projectRoot, results, {
       hooksDirRel: COPILOT_GLOBAL_HOOKS_DIR,

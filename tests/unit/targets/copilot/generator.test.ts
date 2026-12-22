@@ -170,6 +170,28 @@ describe('generateRules (copilot)', () => {
     expect(contextFile).toBeUndefined();
   });
 
+  it('in global mode writes a marked `**` for always-on rules and leaves manual rules out', () => {
+    const rule = { root: false, targets: [], description: '', globs: [] };
+    const canonical = makeCanonical({
+      rules: [
+        { ...rule, source: 'rules/plain.md', body: 'Plain.' },
+        { ...rule, source: 'rules/always.md', body: 'Always.', trigger: 'always_on' },
+        { ...rule, source: 'rules/every.md', body: 'Every file.', globs: ['**'] },
+        { ...rule, source: 'rules/asked.md', body: 'Asked.', trigger: 'manual' },
+        { ...rule, source: 'rules/asked-ts.md', body: 'Ts.', trigger: 'manual', globs: ['*.ts'] },
+      ],
+    });
+    const marked = '---\napplyTo: "**"\nx-agentsmesh-applyTo-default: true\n---\n\n';
+    expect(generateRules(canonical, { capability: { level: 'native' }, scope: 'global' })).toEqual([
+      { path: '.github/instructions/plain.instructions.md', content: `${marked}Plain.` },
+      { path: '.github/instructions/always.instructions.md', content: `${marked}Always.` },
+      {
+        path: '.github/instructions/every.instructions.md',
+        content: '---\napplyTo: "**"\n---\n\nEvery file.',
+      },
+    ]);
+  });
+
   it('generateAgents produces .github/agents/{name}.agent.md', () => {
     const canonical = makeCanonical({
       agents: [
@@ -517,7 +539,10 @@ describe('generateMcp (copilot)', () => {
       },
     });
     const results = generateMcp(canonical, { capability: { level: 'native' }, scope: 'project' });
-    expect(results).toHaveLength(1);
+    expect(results).toHaveLength(2);
+    expect(results[1]?.path).toBe('.github/mcp.json');
+    const cli = JSON.parse(results[1]!.content);
+    expect(cli.mcpServers[Object.keys(cli.mcpServers)[0]!].type).toBe('local');
     expect(results[0]!.path).toBe('.vscode/mcp.json');
     const parsed = JSON.parse(results[0]!.content) as { servers: Record<string, unknown> };
     expect(parsed).toHaveProperty('servers');

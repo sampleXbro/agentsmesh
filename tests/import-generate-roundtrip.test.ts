@@ -594,6 +594,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.github/hooks/agentsmesh.json',
       '.github/hooks/scripts/posttooluse-0.sh',
       '.github/instructions/typescript.instructions.md',
+      '.github/mcp.json',
       '.github/prompts/review.prompt.md',
       '.github/skills/qa/SKILL.md',
       '.vscode/mcp.json',
@@ -630,7 +631,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
     expect(parsed.hooks).toBeDefined();
   });
 
-  it('Cline generates rules + AGENTS.md + skills + mcp + ignore', async () => {
+  it('Cline generates rules + AGENTS.md + skills + ignore, but no project mcp', async () => {
     const results = await generate({
       config: allFeaturesConfig(['cline']),
       canonical,
@@ -638,9 +639,8 @@ describe('generate: full canonical → all agents produce all supported outputs'
     });
     const paths = results.map((r) => r.path).sort();
     expect(paths).toEqual([
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
-      '.cline/mcp.json',
+      '.cline/agents/reviewer.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
       '.clineignore',
@@ -779,9 +779,8 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.claude/settings.json',
       '.claude/skills/qa/SKILL.md',
       '.claudeignore',
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
-      '.cline/mcp.json',
+      '.cline/agents/reviewer.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
       '.clineignore',
@@ -819,6 +818,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.github/hooks/agentsmesh.json',
       '.github/hooks/scripts/posttooluse-0.sh',
       '.github/instructions/typescript.instructions.md',
+      '.github/mcp.json',
       '.github/prompts/review.prompt.md',
       '.github/skills/qa/SKILL.md',
       '.junie/AGENTS.md',

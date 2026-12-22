@@ -12,9 +12,9 @@ export function buildCompatibilityMatrix(
   config: ValidatedConfig,
   canonical: CanonicalFiles,
   scope: TargetLayoutScope = 'project',
+  targets: readonly string[] = [...config.targets, ...(config.pluginTargets ?? [])],
 ): CompatibilityRow[] {
   const rows: CompatibilityRow[] = [];
-  const targets = [...config.targets, ...(config.pluginTargets ?? [])];
 
   for (const featureId of config.features) {
     let label: string;

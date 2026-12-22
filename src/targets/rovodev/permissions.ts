@@ -1,63 +1,136 @@
-/**
- * Rovo Dev `toolPermissions` builder — projects canonical `allow`/`ask`/`deny`
- * pattern lists onto the real nested schema documented at
- * https://support.atlassian.com/rovo/docs/manage-rovo-dev-cli-settings/:
- *
- *   toolPermissions:
- *     tools:
- *       <toolName>: allow|ask|deny        # e.g. "Read", "Read(./.env)"
- *       bash:
- *         default: allow|ask|deny          # bare "Bash" pattern
- *         commands:                        # "Bash(<command>[:*])" patterns
- *           - command: <command>
- *             permission: allow|ask|deny
- */
+/** Native Rovo Dev CLI toolPermissions, with escaped shell patterns. */
+import { dirname, join } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { AB_PERMISSIONS } from '../../core/canonical-paths.js';
+import type { ImportResult, Permissions } from '../../core/types.js';
+import { readFileSafe, mkdirp, writeFileAtomic } from '../../utils/filesystem/fs.js';
+import { isRecord } from '../../utils/types/guards.js';
+import { bashRegex, coversRule, parseBashRule, patternFromRegex } from './bash-patterns.js';
+import { ROVODEV_GLOBAL_CONFIG_FILE, ROVODEV_TARGET } from './constants.js';
+import { DECISIONS, isDecision, type Decision } from './decisions.js';
+import { canonicalToolName, ROVO_FILE_TOOLS } from './tool-names.js';
 
-import type { Permissions } from '../../core/types.js';
+const NATIVE_TOOLS = new Set(ROVO_FILE_TOOLS.values());
 
-type Decision = 'allow' | 'ask' | 'deny';
-
-interface BashSubTable {
-  default?: Decision;
-  commands?: { command: string; permission: Decision }[];
+export function acceptsRovoPermission(pattern: string): boolean {
+  return parseBashRule(pattern) !== null || ROVO_FILE_TOOLS.has(pattern.trim());
 }
 
-/** Extracts the raw command string from a `Bash(<command>[:*])` canonical pattern. */
-function bashCommandFromPattern(pattern: string): string | null {
-  const match = /^Bash\((.*)\)$/s.exec(pattern.trim());
-  if (!match) return null;
-  let command = match[1]!.trim();
-  if (command.endsWith(':*')) command = command.slice(0, -2).trim();
-  return command || null;
+/**
+ * Scoped `allow` and `ask` rules that a Bash deny covers. Canonical deny always wins,
+ * but in Rovo Dev a command rule overrides `bash.default` and can shadow another rule.
+ */
+export function blockedRovoRules(permissions: Permissions): string[] {
+  const denied = (permissions.deny ?? []).flatMap((pattern) => parseBashRule(pattern) ?? []);
+  return [...(permissions.allow ?? []), ...(permissions.ask ?? [])].filter((pattern) => {
+    const rule = parseBashRule(pattern);
+    return rule !== null && rule.command !== '' && denied.some((deny) => coversRule(deny, rule));
+  });
 }
 
 export function buildToolPermissions(permissions: Permissions): Record<string, unknown> | null {
-  const entries: { pattern: string; decision: Decision }[] = [
-    ...(permissions.allow ?? []).map((pattern) => ({ pattern, decision: 'allow' as const })),
-    ...(permissions.ask ?? []).map((pattern) => ({ pattern, decision: 'ask' as const })),
-    ...(permissions.deny ?? []).map((pattern) => ({ pattern, decision: 'deny' as const })),
-  ];
-  if (entries.length === 0) return null;
-
-  const tools: Record<string, unknown> = {};
-  const bash: BashSubTable = {};
-
-  for (const { pattern, decision } of entries) {
-    if (pattern.trim() === 'Bash') {
-      bash.default = decision;
-      continue;
+  let fallback: Decision | undefined;
+  const commands = new Map<string, Decision>();
+  const tools = new Map<string, Decision>();
+  const blocked = new Set(blockedRovoRules(permissions));
+  // Strictest list last, so it wins when a rule is listed twice.
+  for (const decision of DECISIONS) {
+    for (const pattern of permissions[decision] ?? []) {
+      const tool = ROVO_FILE_TOOLS.get(pattern.trim());
+      if (tool) tools.set(tool, decision);
+      const rule = parseBashRule(pattern);
+      if (rule === null || (decision !== 'deny' && blocked.has(pattern))) continue;
+      if (rule.command === '') fallback = decision;
+      else commands.set(bashRegex(rule), decision);
     }
-    const command = bashCommandFromPattern(pattern);
-    if (command !== null) {
-      bash.commands = [...(bash.commands ?? []), { command, permission: decision }];
-      continue;
+  }
+  if (!tools.size && !commands.size && !fallback) return null;
+  return {
+    ...(tools.size > 0 && { tools: Object.fromEntries(tools) }),
+    ...((commands.size || fallback) && {
+      bash: {
+        ...(fallback && { default: fallback }),
+        ...(commands.size > 0 && {
+          commands: [...commands]
+            .sort((a, b) => DECISIONS.indexOf(b[1]) - DECISIONS.indexOf(a[1]))
+            .map(([command, permission]) => ({ command, permission })),
+        }),
+      },
+    }),
+  };
+}
+
+export function parseRovoPermissions(raw: unknown): Permissions | null {
+  if (!isRecord(raw)) return null;
+  const permissions: Required<Permissions> = { allow: [], ask: [], deny: [] };
+  if (isRecord(raw.tools)) {
+    for (const [tool, permission] of Object.entries(raw.tools)) {
+      if (!NATIVE_TOOLS.has(tool) || !isDecision(permission)) continue;
+      permissions[permission].push(canonicalToolName(tool));
     }
-    tools[pattern] = decision;
   }
-
-  if (bash.default !== undefined || bash.commands !== undefined) {
-    tools.bash = bash;
+  if (isRecord(raw.bash)) {
+    if (isDecision(raw.bash.default)) permissions[raw.bash.default].push('Bash');
+    if (Array.isArray(raw.bash.commands)) {
+      for (const definition of raw.bash.commands) {
+        if (
+          !isRecord(definition) ||
+          typeof definition.command !== 'string' ||
+          !isDecision(definition.permission)
+        )
+          continue;
+        const translated = patternFromRegex(definition.command);
+        if (translated) permissions[definition.permission].push(translated);
+      }
+    }
   }
+  return DECISIONS.some((key) => permissions[key].length) ? permissions : null;
+}
 
-  return { tools };
+export async function importRovoPermissions(root: string, results: ImportResult[]): Promise<void> {
+  const fromPath = join(root, ROVODEV_GLOBAL_CONFIG_FILE);
+  const content = await readFileSafe(fromPath);
+  if (!content) return;
+  let parsed: unknown;
+  try {
+    parsed = parse(content);
+  } catch {
+    return;
+  }
+  const permissions = isRecord(parsed) ? parseRovoPermissions(parsed.toolPermissions) : null;
+  if (!permissions) return;
+  const dest = join(root, AB_PERMISSIONS);
+  let existing: unknown;
+  const before = await readFileSafe(dest);
+  if (before) {
+    try {
+      existing = parse(before);
+    } catch {
+      return;
+    }
+  }
+  const combined = isRecord(existing) ? { ...existing } : {};
+  // Don't remove existing canonical policies this adapter cannot represent,
+  // and do not replace a more restrictive canonical decision.
+  const decisions = new Map<string, Decision>();
+  for (const list of DECISIONS) {
+    const current = combined[list];
+    if (Array.isArray(current)) {
+      for (const item of current) if (typeof item === 'string') decisions.set(item, list);
+    }
+    for (const item of permissions[list] ?? []) decisions.set(item, list);
+  }
+  for (const list of DECISIONS) {
+    combined[list] = [...decisions]
+      .filter(([, decision]) => list === decision)
+      .map(([pattern]) => pattern);
+  }
+  await mkdirp(dirname(dest));
+  await writeFileAtomic(dest, stringify(combined));
+  results.push({
+    fromTool: ROVODEV_TARGET,
+    fromPath,
+    toPath: AB_PERMISSIONS,
+    feature: 'permissions',
+  });
 }

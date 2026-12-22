@@ -2,11 +2,10 @@
  * Copilot importer descriptor — declarative scan+map rules dispatched by the
  * shared `runDescriptorImport` orchestrator.
  *
- * MCP round-trips through `.vscode/mcp.json`. Copilot writes the server map under
- * the VS Code `servers` key (not `mcpServers`), so the spec sets `mcpServersKey`.
+ * MCP layers are collected by the imperative importer before writing canonical files.
  */
 
-import { AB_AGENTS, AB_COMMANDS, AB_MCP, AB_RULES } from '../../core/canonical-paths.js';
+import { AB_AGENTS, AB_COMMANDS, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetImporterDescriptor } from '../catalog/import-descriptor.js';
 import {
   COPILOT_INSTRUCTIONS,
@@ -14,8 +13,8 @@ import {
   COPILOT_CONTEXT_DIR,
   COPILOT_PROMPTS_DIR,
   COPILOT_AGENTS_DIR,
-  COPILOT_MCP_JSON,
   COPILOT_GLOBAL_INSTRUCTIONS,
+  COPILOT_GLOBAL_INSTRUCTIONS_DIR,
   COPILOT_GLOBAL_AGENTS_DIR,
 } from './constants.js';
 import {
@@ -50,7 +49,7 @@ export const copilotImporterSpec: TargetImporterDescriptor = {
       // uses `applyTo` instead of `globs`.
       feature: 'rules',
       mode: 'directory',
-      source: { project: [COPILOT_INSTRUCTIONS_DIR] },
+      source: { project: [COPILOT_INSTRUCTIONS_DIR], global: [COPILOT_GLOBAL_INSTRUCTIONS_DIR] },
       canonicalDir: AB_RULES,
       extensions: ['.instructions.md', '.md'],
       map: copilotNewRuleMapper,
@@ -73,14 +72,5 @@ export const copilotImporterSpec: TargetImporterDescriptor = {
     canonicalDir: AB_AGENTS,
     extensions: ['.agent.md'],
     map: copilotAgentMapper,
-  },
-  mcp: {
-    // `.vscode/mcp.json` uses the VS Code `servers` key (project scope only).
-    feature: 'mcp',
-    mode: 'mcpJson',
-    source: { project: [COPILOT_MCP_JSON] },
-    canonicalDir: '.agentsmesh',
-    canonicalFilename: AB_MCP,
-    mcpServersKey: 'servers',
   },
 };

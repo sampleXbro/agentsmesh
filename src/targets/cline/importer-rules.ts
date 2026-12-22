@@ -44,6 +44,7 @@ export interface ImportClineRulesOptions {
    * `projectRoot` is `$HOME`, which has no canonical `AGENTS.md` concept.
    */
   allowAgentsMdFallback?: boolean;
+  rootInstructionPath?: string;
 }
 
 /**
@@ -72,7 +73,7 @@ export async function importClineRules(
     rootSourcePath = rootPath;
     await writeRootRule(destRulesDir, rootPath, rootContent, normalize, results);
   } else if (allowAgentsMdFallback) {
-    const agentsMdPath = join(projectRoot, CLINE_AGENTS_MD);
+    const agentsMdPath = join(projectRoot, options.rootInstructionPath ?? CLINE_AGENTS_MD);
     const agentsMdContent = await readFileSafe(agentsMdPath);
     if (agentsMdContent !== null) {
       rootSourcePath = agentsMdPath;

@@ -1,3 +1,9 @@
+/** Why the last run did not write an output. */
+export interface SkippedOutputRecord {
+  target: string;
+  reason: string;
+}
+
 /** Lock file structure */
 export interface LockFile {
   generatedAt: string;
@@ -16,4 +22,10 @@ export interface LockFile {
   outputs?: Record<string, string>;
   /** Targets a `generate --targets` run left out after sources changed; see lock-stale-targets.ts. */
   staleTargets?: string[];
+  /** Outputs the last run refused to write, by path; see lock-skipped-outputs.ts. */
+  skippedOutputs?: Record<string, SkippedOutputRecord>;
+  /** Entries agentsmesh wrote into shared files, by path and container; see lock-owned-entries.ts. */
+  ownedEntries?: Readonly<Record<string, Record<string, string[]>>>;
+  /** The file has git conflict markers: records are of both sides, checksums are empty. Never written. */
+  conflicted?: boolean;
 }

@@ -2,6 +2,7 @@ import type { TargetPathContract } from './types.js';
 
 export const traeContract: TargetPathContract = {
   generated: [
+    '.trae/.agentsmesh-hook-ownership.json',
     '.trae/.ignore',
     '.trae/agents/code-reviewer.md',
     '.trae/agents/researcher.md',

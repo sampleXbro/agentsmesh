@@ -141,7 +141,7 @@ describe('replit-agent sharing .agents/skills with other targets', () => {
     ]);
   });
 
-  it('dedupes command and agent skills against goose instead of failing on collision', async () => {
+  it('dedupes projected commands and keeps Goose native agents separate', async () => {
     const results = await generate({
       config: baseConfig({ targets: ['replit-agent', 'goose'] }),
       canonical: canonical({ commands: [review], agents: [codeReviewer] }),
@@ -151,6 +151,7 @@ describe('replit-agent sharing .agents/skills with other targets', () => {
     expect(results.map((r) => r.path).sort()).toEqual([
       `${REPLIT_AGENT_SKILLS_DIR}/am-agent-code-reviewer/SKILL.md`,
       `${REPLIT_AGENT_SKILLS_DIR}/am-command-review/SKILL.md`,
+      '.goose/agents/code-reviewer.md',
     ]);
   });
 });

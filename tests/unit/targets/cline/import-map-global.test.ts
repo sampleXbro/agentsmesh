@@ -61,17 +61,14 @@ describe('buildClineImportPaths — global scope', () => {
     );
   });
 
-  it('does not map project-mode .cline/rules/ paths in global scope', async () => {
+  it('maps native global .cline/rules/ with the same relative directory as project', async () => {
     mkdirSync(join(TEST_DIR, '.cline', 'rules'), { recursive: true });
     writeFileSync(join(TEST_DIR, '.cline', 'rules', 'typescript.md'), '# TS\n');
 
     const refs = new Map<string, string>();
     await buildClineImportPaths(refs, TEST_DIR, 'global');
 
-    // Project-scope `.cline/rules/` should not appear in global scope refs.
-    for (const key of refs.keys()) {
-      expect(key).not.toMatch(/^\.cline\/rules\//);
-    }
+    expect(refs.get('.cline/rules/typescript.md')).toBe('.agentsmesh/rules/typescript.md');
   });
 });
 

@@ -91,14 +91,33 @@ describe('mergeAiderConf', () => {
     expect(mergeAiderConf(null, '')).toBe('');
   });
 
-  it('starts from a fresh document when the existing config is not a YAML map', () => {
-    expect(parseYaml(mergeAiderConf('just a scalar', READ))).toEqual({ read: ['CONVENTIONS.md'] });
+  it('preserves an existing non-map config', () => {
+    expect(mergeAiderConf('just a scalar', READ)).toBe('just a scalar');
   });
 
-  it('starts from a fresh document when the existing config is unparseable', () => {
-    expect(parseYaml(mergeAiderConf('read: [broken', READ))).toEqual({
-      read: ['CONVENTIONS.md'],
-    });
+  it('leaves malformed user YAML unchanged', () => {
+    expect(mergeAiderConf('read: [broken', READ)).toBe('read: [broken');
+  });
+
+  it('writes below a file of comments, and gives that file back when its keys go', () => {
+    const comments = '# model: sonnet\n# read: NOTES.md\n';
+    const filled = mergeAiderConf(comments, FULL);
+
+    expect(filled.startsWith(`${comments}\nread:\n`)).toBe(true);
+    expect(mergeAiderConf(filled, FULL)).toBe(filled);
+    expect(mergeAiderConf(filled, '')).toBe(comments);
+    expect(mergeAiderConf(comments, '')).toBe(comments);
+  });
+
+  it('leaves a read: value it cannot add to as it is', () => {
+    const existing = 'read:\n  docs: NOTES.md\n';
+    expect(mergeAiderConf(existing, READ)).toBe(existing);
+  });
+
+  it('keeps the comment of a scalar read: value when it becomes a list', () => {
+    const merged = mergeAiderConf('read: NOTES.md # mine\n', READ);
+    expect(merged).toContain('- NOTES.md # mine\n');
+    expect(parseYaml(merged)).toEqual({ read: ['NOTES.md', 'CONVENTIONS.md'] });
   });
 
   it('ignores a projection that is not a YAML map', () => {
@@ -113,5 +132,14 @@ describe('hasManagedAiderKeys', () => {
     expect(hasManagedAiderKeys(null)).toBe(false);
     expect(hasManagedAiderKeys('model: gpt-4o\nlint-cmd:\n  - ruff\n')).toBe(false);
     expect(hasManagedAiderKeys('# my note\nlint-cmd:\n  - ruff\n')).toBe(false);
+  });
+  it('revokes only AgentsMesh-marked convention entries and keeps operator comments', () => {
+    const base = 'model: fixture\nread:\n  - notes.md # keep\n';
+    const generated = mergeAiderConf(base, 'read: [~/CONVENTIONS.md]');
+    expect(parseYaml(generated).read).toEqual(['notes.md', '~/CONVENTIONS.md']);
+    expect(generated).toContain('# keep');
+    const revoked = mergeAiderConf(generated, '');
+    expect(parseYaml(revoked).read).toEqual(['notes.md']);
+    expect(revoked).toContain('# keep');
   });
 });

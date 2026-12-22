@@ -40,10 +40,11 @@ export const mergeJunieOutput: GeneratedOutputMerger = (
   pending,
   newContent,
   resolvedPath,
+  ledger,
 ) => {
   if (resolvedPath === JUNIE_GLOBAL_CONFIG) return mergeJunieConfig(existing, newContent);
   return (
-    mergeMcp(existing, pending, newContent, resolvedPath) ??
+    mergeMcp(existing, pending, newContent, resolvedPath, ledger) ??
     mergeAllowlist(existing, pending, newContent, resolvedPath)
   );
 };

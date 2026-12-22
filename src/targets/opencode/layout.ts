@@ -1,8 +1,11 @@
 import type { TargetCapabilities } from '../catalog/target.interface.js';
 import type { TargetLayout } from '../catalog/target-descriptor.js';
 import { mirrorSkillsToAgents } from '../catalog/skill-mirror.js';
+import { codeConfigPaths } from './config-format.js';
 import {
   OPENCODE_ROOT_RULE,
+  OPENCODE_DIR,
+  OPENCODE_GLOBAL_DIR,
   OPENCODE_RULES_DIR,
   OPENCODE_COMMANDS_DIR,
   OPENCODE_AGENTS_DIR,
@@ -25,7 +28,7 @@ export const project: TargetLayout = {
     files: [OPENCODE_ROOT_RULE],
     // OpenCode's own config (model, provider, theme, keybinds); agentsmesh
     // overlays mcp / permission / instructions only.
-    coOwnedFiles: [OPENCODE_CONFIG_FILE],
+    coOwnedFiles: codeConfigPaths('project'),
   },
   paths: {
     rulePath: (slug) => `${OPENCODE_RULES_DIR}/${slug}.md`,
@@ -46,11 +49,14 @@ export const globalLayout: TargetLayout = {
       OPENCODE_GLOBAL_AGENTS_SKILLS_DIR,
     ],
     files: [OPENCODE_GLOBAL_AGENTS_MD],
-    coOwnedFiles: [OPENCODE_GLOBAL_CONFIG_FILE],
+    coOwnedFiles: codeConfigPaths('global'),
   },
   rewriteGeneratedPath(path) {
     if (path === OPENCODE_ROOT_RULE) return OPENCODE_GLOBAL_AGENTS_MD;
     if (path === OPENCODE_CONFIG_FILE) return OPENCODE_GLOBAL_CONFIG_FILE;
+    if (path.startsWith(`${OPENCODE_DIR}/`)) {
+      return OPENCODE_GLOBAL_DIR + path.slice(OPENCODE_DIR.length);
+    }
     return path;
   },
   mirrorGlobalPath(path, activeTargets) {

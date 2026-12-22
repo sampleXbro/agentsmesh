@@ -1,20 +1,21 @@
 /**
- * Entry-scoped merge for JSON config files keyed by `mcpServers`.
+ * Entry-scoped merge for JSON config files that hold a map of MCP servers.
  *
- * Three targets write an `mcpServers` map into a file the tool itself also
- * writes (Antigravity's `mcp_config.json`, Goose's plugin `.mcp.json`, Copilot
- * CLI's `~/.copilot/mcp-config.json`). Each needs the same two guarantees, so
- * the rule lives here once rather than being re-derived per target:
+ * Many targets write such a map into a file the tool itself also writes.
+ * Each needs the same guarantees, so the rule lives here once:
  *
- *   - the server SET is exactly canonical's, so a server dropped from canonical
- *     is revoked rather than left running;
- *   - within a surviving server, every key canonical cannot express (`cwd`,
- *     `disabled`, a `tools` allow-list, oauth wiring) is carried over from disk,
- *     and so is every top-level key of the file.
+ *   - a server the user added stays: only a server the last run wrote (see
+ *     keyed-entry-ownership.ts) is removed when canonical drops it;
+ *   - within a server canonical lists, every key canonical cannot express
+ *     (`cwd`, `disabled`, a `tools` allow-list, oauth wiring) is carried over from
+ *     disk, and so is every top-level key of the file.
  */
 
 import type { GeneratedOutputMerger } from '../../targets/catalog/target-descriptor.js';
 import { preservedUnparsableBase } from './json-owned-keys.js';
+import { claimEntries, mergeOwnedEntries, type OwnedEntryLedger } from './keyed-entry-ownership.js';
+
+const DEFAULT_CONTAINER = 'mcpServers';
 
 /**
  * The per-server keys canonical can express — exactly the fields of `McpServer`
@@ -48,8 +49,8 @@ function parseJson(content: string): Json | null {
   }
 }
 
-function serverObjects(root: Json | null): Json {
-  const raw = asObject(root?.mcpServers);
+function serverObjects(root: Json | null, container: string): Json {
+  const raw = asObject(root?.[container]);
   if (!raw) return {};
   const out: Json = {};
   for (const [name, value] of Object.entries(raw)) {
@@ -59,12 +60,21 @@ function serverObjects(root: Json | null): Json {
   return out;
 }
 
+export interface McpServersMergeOptions {
+  /** Entries earlier runs wrote here. Without it no server is ever removed. */
+  readonly ledger?: OwnedEntryLedger;
+  /** The file is agentsmesh's own, so its server set is exactly canonical's. */
+  readonly ownsServerSet?: boolean;
+  /** Top-level key holding the servers; VS Code calls it `servers`. */
+  readonly container?: string;
+}
+
 /**
- * Merge canonical's `mcpServers` into `base`, keeping foreign top-level keys and
+ * Merge canonical's servers into `base`, keeping foreign top-level keys and
  * the per-server keys outside `ownedServerKeys`.
  *
- * @returns Merged JSON; the base verbatim when it is present but unparsable; or
- * `newContent` when there is no base to merge into.
+ * @returns Merged JSON; the base verbatim when it is present but unparsable, or
+ * when `newContent` has no server map; or `newContent` when there is no base.
  *
  * A base we cannot parse is a file we do not understand — MCP config files are
  * comment-legal in several tools — so it is preserved rather than replaced, the
@@ -74,34 +84,42 @@ export function mergeMcpServersJson(
   base: string | null,
   newContent: string,
   ownedServerKeys: readonly string[],
+  { ledger, ownsServerSet = false, container = DEFAULT_CONTAINER }: McpServersMergeOptions = {},
 ): string {
-  if (base !== null) {
-    const preserved = preservedUnparsableBase(base);
-    if (preserved !== null) return preserved;
-  }
-  const baseRoot = base === null ? null : parseJson(base);
-  if (baseRoot === null) return newContent;
+  const incoming = parseJson(newContent);
+  const next = serverObjects(incoming, container);
+  const isManaged = incoming !== null && Object.hasOwn(incoming, container);
+  const isUnparsable = base !== null && preservedUnparsableBase(base) !== null;
+  if (isManaged) claimEntries(ledger, container, next, isUnparsable ? 'left-alone' : 'merged');
+  if (base === null || base.trim() === '') return newContent;
+  if (isUnparsable) return base;
+  const baseRoot = parseJson(base) ?? {};
+  if (!isManaged) return base;
 
-  const baseServers = serverObjects(baseRoot);
-  const nextServers = serverObjects(parseJson(newContent));
-  const merged: Json = {};
-  for (const [name, entry] of Object.entries(nextServers)) {
-    const carried: Json = {};
-    for (const [key, value] of Object.entries(asObject(baseServers[name]) ?? {})) {
-      if (!ownedServerKeys.includes(key)) carried[key] = value;
-    }
-    merged[name] = { ...(entry as Json), ...carried };
-  }
-  return JSON.stringify({ ...baseRoot, mcpServers: merged }, null, 2);
+  const current = asObject(baseRoot[container]) ?? {};
+  const kept = ownsServerSet
+    ? Object.fromEntries(Object.entries(current).filter(([name]) => Object.hasOwn(next, name)))
+    : current;
+  const merged = mergeOwnedEntries(kept, next, ledger?.previous(container), (before, after) => ({
+    ...asObject(after),
+    ...Object.fromEntries(
+      Object.entries(asObject(before) ?? {}).filter(([key]) => !ownedServerKeys.includes(key)),
+    ),
+  }));
+  return JSON.stringify({ ...baseRoot, [container]: merged }, null, 2);
 }
 
 /** Builds a `mergeGeneratedOutputContent` hook for `paths`. */
 export function mcpServersJsonMerger(
   paths: readonly string[],
   ownedServerKeys: readonly string[],
+  options: Omit<McpServersMergeOptions, 'ledger'> = {},
 ): GeneratedOutputMerger {
-  return (existing, pending, newContent, resolvedPath) =>
+  return (existing, pending, newContent, resolvedPath, ledger) =>
     paths.includes(resolvedPath)
-      ? mergeMcpServersJson(pending?.content ?? existing, newContent, ownedServerKeys)
+      ? mergeMcpServersJson(pending?.content ?? existing, newContent, ownedServerKeys, {
+          ...options,
+          ledger,
+        })
       : null;
 }

@@ -48,9 +48,9 @@ features:
       .filter((path) => !path.startsWith('.agentsmeshcache'))
       .sort();
     expect(generatedPaths).toEqual([
-      '.cline/agents.yaml',
-      '.cline/hooks/posttooluse-0.sh',
-      '.cline/mcp.json',
+      '.cline/agents/code-reviewer.yaml',
+      '.cline/agents/researcher.yaml',
+      '.cline/hooks/PostToolUse.cjs',
       '.cline/rules/typescript.md',
       '.cline/skills/api-generator/SKILL.md',
       '.cline/skills/api-generator/references/route-checklist.md',
@@ -85,24 +85,57 @@ features:
     expect(skillTemplate).toContain("import { z } from 'zod';");
     expect(skillTemplate).toContain('export const createRouteSchema = z.object');
 
-    const agentsYaml = read(projectDir, '.cline/agents.yaml');
-    // agents.yaml is a combined YAML list — head field uses "agents:" key
-    expect(agentsYaml).toContain('agents:');
-    expect(agentsYaml).toContain('name: code-reviewer');
-    expect(agentsYaml).toContain('You are a code reviewer.');
-    expect(agentsYaml).toContain('name: researcher');
+    expect(read(projectDir, '.cline/agents/code-reviewer.yaml')).toBe(
+      [
+        '---',
+        'name: code-reviewer',
+        'description: Code review specialist',
+        'x-agentsmesh-model: sonnet',
+        'tools:',
+        '  - read_files',
+        '  - search_codebase',
+        'x-agentsmesh-tools:',
+        '  - Read',
+        '  - Glob',
+        '  - Grep',
+        'maxIterations: 10',
+        'x-agentsmesh-permission-mode: ask',
+        '---',
+        '',
+        'You are a code reviewer.',
+      ].join('\n'),
+    );
+    expect(read(projectDir, '.cline/agents/researcher.yaml')).toBe(
+      [
+        '---',
+        'name: researcher',
+        'description: Research documentation and summarize findings',
+        'x-agentsmesh-model: haiku',
+        'tools:',
+        '  - read_files',
+        '  - fetch_web_content',
+        'x-agentsmesh-tools:',
+        '  - Read',
+        '  - WebSearch',
+        '  - WebFetch',
+        'maxIterations: 5',
+        'x-agentsmesh-disallowed-tools:',
+        '  - Write',
+        '  - Edit',
+        '---',
+        '',
+        'You are a research specialist. Find primary-source documentation, summarize the',
+        'constraints, and cite the exact docs that justify the recommendation.',
+      ].join('\n'),
+    );
 
-    const hook = read(projectDir, '.cline/hooks/posttooluse-0.sh');
-    expect(hook).toContain('#!/usr/bin/env bash');
-    expect(hook).toContain('# agentsmesh-matcher: Write|Edit');
-    expect(hook).toContain('# agentsmesh-command: prettier --write $FILE_PATH');
-    expect(hook).toContain('set -e');
-
-    const mcp = JSON.parse(read(projectDir, '.cline/mcp.json')) as {
-      mcpServers?: Record<string, unknown>;
-    };
-    expect(mcp.mcpServers).toBeDefined();
-    expect(mcp.mcpServers?.context7).toBeDefined();
+    const marker = '// agentsmesh-hook-v2: ';
+    const [firstLine = ''] = read(projectDir, '.cline/hooks/PostToolUse.cjs').split('\n');
+    expect(firstLine.slice(0, marker.length)).toBe(marker);
+    expect(JSON.parse(firstLine.slice(marker.length))).toEqual({
+      event: 'PostToolUse',
+      entries: [{ matcher: 'Write|Edit', command: 'prettier --write $FILE_PATH' }],
+    });
 
     const ignore = read(projectDir, '.clineignore');
     expect(ignore).toContain('node_modules');

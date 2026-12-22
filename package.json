@@ -1,7 +1,7 @@
 {
   "name": "agentsmesh",
   "mcpName": "io.github.samplexbro/agentsmesh",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "description": "AI coding config sync CLI. Keep rules, commands, agents, skills, MCP servers, hooks and permissions in one .agentsmesh source and generate native config for Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex CLI and every other tool, plus a shared lessons memory that learns from your repo.",
   "type": "module",
   "main": "./dist/index.js",
@@ -78,8 +78,8 @@
     "capabilities:merge": "tsx scripts/merge-capability-ledger.ts",
     "capabilities:seed": "tsx scripts/seed-capability-ledger.ts",
     "capabilities:verify": "tsx scripts/capabilities-audit.ts --verify",
-    "matrix:generate": "tsx scripts/render-support-matrix.ts",
-    "matrix:verify": "tsx scripts/render-support-matrix.ts --verify",
+    "matrix:generate": "node --import tsx scripts/render-support-matrix.ts",
+    "matrix:verify": "node --import tsx scripts/render-support-matrix.ts --verify",
     "changeset": "changeset",
     "version": "changeset version && tsx scripts/sync-release-versions.ts",
     "release": "pnpm build && changeset publish",
@@ -142,6 +142,7 @@
     "@types/node": "^25.6.0",
     "@types/picomatch": "^4.0.3",
     "@typescript-eslint/eslint-plugin": "^8.58.1",
+    "@types/tar-stream": "3.1.4",
     "@typescript-eslint/parser": "^8.58.1",
     "@vitest/coverage-v8": "^4.1.4",
     "eslint": "^10.2.0",
@@ -161,9 +162,10 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "chokidar": "^5.0.0",
     "diff": "8.0.4",
+    "jsonc-parser": "3.3.1",
     "picomatch": "^4.0.4",
     "smol-toml": "^1.8.0",
-    "tar": "7.5.22",
+    "tar-stream": "3.2.0",
     "yaml": "^2.8.3",
     "zod": "^4.6.7"
   },
@@ -179,7 +181,8 @@
       "brace-expansion@1.1.12": "1.1.13",
       "brace-expansion@5.0.4": "5.0.5",
       "proxy-addr@2.0.7": "2.0.8",
-      "body-parser@2.2.2": "2.4.0"
+      "body-parser@2.2.2": "2.4.0",
+      "@modelcontextprotocol/sdk>cross-spawn": "^7.1.2"
     }
   }
 }

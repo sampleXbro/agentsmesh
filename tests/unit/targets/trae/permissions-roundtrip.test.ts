@@ -52,4 +52,45 @@ describe('trae permissions round trip', () => {
       new Set(['Read(./src)', 'Edit(./src)', 'Read(./docs)']),
     );
   });
+
+  it.each(['mcp__s__t', 'Bash(git push:*)'])(
+    'import keeps a canonical %s deny or ask that global.json lacks, and still follows allow',
+    async (pattern) => {
+      const seed = (canonical: string): void =>
+        writeFileSync(join(dir, '.agentsmesh/permissions.yaml'), canonical);
+      const read = (): unknown =>
+        parseYaml(readFileSync(join(dir, '.agentsmesh/permissions.yaml'), 'utf-8'));
+      const native = serializeTraePermissions({ allow: ['Bash(ls)'], deny: [] }, null)!;
+      writeFileSync(join(dir, TRAE_GLOBAL_PERMISSIONS_FILE), native);
+
+      seed(`allow: ['${pattern}']\ndeny: []\n`);
+      await importTraeGlobalPermissions(dir, []);
+      expect(read()).toEqual({ allow: ['Bash(ls)'], deny: [] });
+
+      seed(`allow: []\ndeny: ['${pattern}']\n`);
+      await importTraeGlobalPermissions(dir, []);
+      expect(read()).toEqual({ allow: ['Bash(ls)'], deny: [pattern] });
+
+      seed(`allow: []\ndeny: []\nask: ['${pattern}']\n`);
+      await importTraeGlobalPermissions(dir, []);
+      expect(read()).toEqual({ allow: ['Bash(ls)'], deny: [], ask: [pattern] });
+    },
+  );
+
+  it('import follows global.json when it gives the same rule another approval', async () => {
+    writeFileSync(
+      join(dir, '.agentsmesh/permissions.yaml'),
+      "allow: []\ndeny: ['mcp__s__t', 'mcp__s__*']\n",
+    );
+    writeFileSync(
+      join(dir, TRAE_GLOBAL_PERMISSIONS_FILE),
+      serializeTraePermissions({ allow: [], deny: [], ask: ['mcp__s__t'] }, null)!,
+    );
+    await importTraeGlobalPermissions(dir, []);
+    expect(parseYaml(readFileSync(join(dir, '.agentsmesh/permissions.yaml'), 'utf-8'))).toEqual({
+      allow: [],
+      deny: ['mcp__s__*'],
+      ask: ['mcp__s__t'],
+    });
+  });
 });

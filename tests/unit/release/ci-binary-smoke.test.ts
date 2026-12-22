@@ -51,7 +51,7 @@ describe('CI binary smoke tests', () => {
 
   it('smoke-tests each native-runner-supported binary on its target OS', () => {
     // GitHub-hosted runners cover linux-x64 (ubuntu-latest), linux-arm64
-    // (ubuntu-24.04-arm), darwin-x64 (macos-latest), darwin-arm64 (macos-latest), and
+    // (ubuntu-24.04-arm), darwin-x64 (macos-26-intel), darwin-arm64 (macos-latest), and
     // windows-x64 (windows-latest). Every shipped binary must be smoked on
     // exactly one matching runner.
     const workflow = readCiWorkflow();
@@ -62,13 +62,60 @@ describe('CI binary smoke tests', () => {
     const pairs = matrix.map((m) => `${m.os}|${m.binary}`).sort();
     expect(pairs).toEqual(
       [
-        'macos-latest|agentsmesh-darwin-x64',
+        'macos-26-intel|agentsmesh-darwin-x64',
         'macos-latest|agentsmesh-darwin-arm64',
         'ubuntu-24.04-arm|agentsmesh-linux-arm64',
         'ubuntu-latest|agentsmesh-linux-x64',
         'windows-latest|agentsmesh-windows-x64.exe',
       ].sort(),
     );
+  });
+
+  it('checks the host and the binary architecture of both Darwin builds before running them', () => {
+    const job = readCiWorkflow().jobs['smoke-binaries']!;
+    const matrix = job.strategy?.matrix?.include ?? [];
+    const darwin = matrix.filter(({ binary }) => {
+      if (typeof binary !== 'string') throw new Error('Expected a binary name in the smoke matrix');
+      return binary.startsWith('agentsmesh-darwin-');
+    });
+    expect(
+      Object.fromEntries(darwin.map(({ binary, expected_arch }) => [binary, expected_arch])),
+    ).toEqual({ 'agentsmesh-darwin-x64': 'x86_64', 'agentsmesh-darwin-arm64': 'arm64' });
+    expect(job['runs-on']).toBe('${{ matrix.os }}');
+
+    const index = job.steps.findIndex((step) => String(step.run ?? '').includes('uname -m'));
+    const smokeIndex = job.steps.findIndex((step) => String(step.run ?? '').includes('--version'));
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(index).toBeLessThan(smokeIndex);
+    // Rosetta runs an x64 binary on arm64, so the host alone does not prove what was built.
+    expect(job.steps[index]).toEqual({
+      name: 'Verify macOS host and binary architecture',
+      if: "runner.os == 'macOS'",
+      shell: 'bash',
+      env: {
+        BIN: 'dist-bin/${{ matrix.binary }}',
+        EXPECTED_ARCH: '${{ matrix.expected_arch }}',
+      },
+      run: [
+        'set -eux',
+        'test "$(uname -m)" = "$EXPECTED_ARCH"',
+        'test "$(lipo -archs "$BIN")" = "$EXPECTED_ARCH"',
+        '',
+      ].join('\n'),
+    });
+  });
+
+  it.each(['ci.yml', 'publish.yml'])('%s names each binary after the target it builds', (file) => {
+    const source = readFileSync(join(ROOT, '.github', 'workflows', file), 'utf8');
+    const built = [...source.matchAll(/--target=bun-(\S+)\s+--outfile=dist-bin\/(\S+)/g)];
+    expect(Object.fromEntries(built.map(([, target, outfile]) => [target, outfile]))).toEqual({
+      'linux-x64': 'agentsmesh-linux-x64',
+      'linux-arm64': 'agentsmesh-linux-arm64',
+      'darwin-x64': 'agentsmesh-darwin-x64',
+      'darwin-arm64': 'agentsmesh-darwin-arm64',
+      'windows-x64': 'agentsmesh-windows-x64.exe',
+    });
+    expect(built).toHaveLength(5);
   });
 
   it('smoke step exercises --version, init scaffold, generate, and check', () => {

@@ -15,6 +15,10 @@ import {
   type UnmappedPermissions,
 } from './permissions-format.js';
 import { TRAE_TARGET } from './constants.js';
+import { AB_HOOKS } from '../../core/canonical-paths.js';
+import { lintRoundedTimeouts } from '../../core/lint/shared/hook-timeouts.js';
+import { acceptsTraeHook } from './hooks-format.js';
+import { isBestEffortHookEvent } from '../../core/hook-types.js';
 
 const PERMISSIONS_FILE = '.agentsmesh/permissions.yaml';
 
@@ -57,7 +61,7 @@ export function lintPermissions(canonical: CanonicalFiles, options?: unknown): L
         TRAE_TARGET,
         'Trae global.json expresses shell commands (approval.commandRules) and authorized file ' +
           'paths (resourceAuthorization.filesystem.readWrite/readOnly) — it has no blanket tool ' +
-          'toggles, no MCP-tool patterns derived from canonical entries, and no filesystem deny ' +
+          'toggles and no filesystem deny ' +
           `or ask list; these entries are not projected: ${unmapped}.`,
       ),
     );
@@ -77,4 +81,30 @@ export function lintPermissions(canonical: CanonicalFiles, options?: unknown): L
     );
   }
   return diagnostics;
+}
+
+export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
+  const dropped = Object.entries(canonical.hooks ?? {}).filter(
+    ([event, entries]) =>
+      Array.isArray(entries) &&
+      !isBestEffortHookEvent(event, entries) &&
+      entries.some((entry) => !acceptsTraeHook(event, entry)),
+  );
+  const rounded = lintRoundedTimeouts(canonical, TRAE_TARGET, 'TRAE', acceptsTraeHook);
+  if (dropped.length === 0) return rounded;
+  const names = dropped.map(([event]) => event).join(', ');
+  const message = `TRAE cannot project these hook events, matchers or handlers: ${names}.`;
+  return [createWarning(AB_HOOKS, TRAE_TARGET, message), ...rounded];
+}
+
+export function lintIgnore(canonical: CanonicalFiles, options?: unknown): LintDiagnostic[] {
+  return canonical.ignore.length && scopeOf(options) !== 'global'
+    ? [
+        createWarning(
+          '.agentsmesh/ignore',
+          TRAE_TARGET,
+          'TRAE .ignore is a legacy indexing setting; current TRAE releases no longer run Indexing & Docs.',
+        ),
+      ]
+    : [];
 }

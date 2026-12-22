@@ -482,7 +482,7 @@ describe('generateAgents (codex-cli)', () => {
     expect(results[0]?.content).toContain('name = "reviewer"');
     expect(results[0]?.content).toContain('description = "Review specialist"');
     expect(results[0]?.content).toContain('model = "gpt-5-codex"');
-    expect(results[0]?.content).toContain('sandbox_mode = "read-only"');
+    expect(results[0]?.content).not.toContain('sandbox_mode');
     expect(results[0]?.content).toContain('Review risky changes first.');
   });
 });

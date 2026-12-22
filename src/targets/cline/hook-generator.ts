@@ -1,59 +1,106 @@
-/**
- * Generate .cline/hooks/{event}-{index}.sh from canonical hooks.
- * Cline hooks are deterministic shell scripts. Project scope resolves
- * `.cline/hooks/` against the project root; global scope resolves the same
- * relative path against `$HOME` (CLI docs: `~/.cline/hooks`, also
- * configurable via `--hooks-dir`/`CLINE_HOOKS_DIR`) — no path rewrite needed
- * between scopes.
- */
+/** Cline's SDK loads a single dispatcher per recognized event basename. */
 
+import { join } from 'node:path';
 import type { CanonicalFiles } from '../../core/types.js';
+import type { HookEntry } from '../../core/hook-types.js';
 import { hasHookCommand } from '../../core/hook-command.js';
+import { isPristineLockedOutput } from '../../core/generate/pristine-output.js';
+import { readFileSafe } from '../../utils/filesystem/fs.js';
 import { CLINE_HOOKS_DIR } from './constants.js';
+import { buildDispatcher, DISPATCHER_MARKER } from './hook-runner.js';
 import type { RulesOutput } from './generator.js';
 
-function safeEventName(event: string): string {
-  return event.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+const MAPPING: Readonly<Record<string, string>> = {
+  PreToolUse: 'PreToolUse',
+  PostToolUse: 'PostToolUse',
+  UserPromptSubmit: 'UserPromptSubmit',
+  SessionEnd: 'SessionShutdown',
+};
+
+export function nativeClineEvent(event: string): string | undefined {
+  return Object.hasOwn(MAPPING, event) ? MAPPING[event] : undefined;
 }
 
-// CR/LF in event/matcher/command would otherwise break out of the comment
-// header and inject executable lines BEFORE `set -eu` enables strict mode.
-// Canonical hooks parser permits arbitrary YAML strings, so a remote pack
-// pulled via `extends:` could carry multi-line values.
-function safeShellLine(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ');
+export function acceptsClineHook(event: string, entry: HookEntry): boolean {
+  if (
+    !nativeClineEvent(event) ||
+    !entry ||
+    !hasHookCommand(entry) ||
+    entry.type === 'prompt' ||
+    typeof entry.matcher !== 'string'
+  ) {
+    return false;
+  }
+  if (entry.matcher === '' || entry.matcher === '*') return true;
+  if (event !== 'PreToolUse' && event !== 'PostToolUse') return false;
+  try {
+    new RegExp(entry.matcher);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function buildHookScript(event: string, command: string, matcher: string): string {
-  return [
-    '#!/usr/bin/env bash',
-    `# agentsmesh-event: ${safeShellLine(event)}`,
-    `# agentsmesh-matcher: ${safeShellLine(matcher)}`,
-    `# agentsmesh-command: ${safeShellLine(command)}`,
-    'set -eu',
-    command,
-    '',
-  ].join('\n');
+export function readGeneratedClineHook(
+  content: string,
+): { event: string; entries: HookEntry[] } | null {
+  const marker = content.split('\n', 1)[0]?.replace(/\r$/, '');
+  if (!marker?.startsWith(DISPATCHER_MARKER)) return null;
+  try {
+    const { event, entries } = JSON.parse(marker.slice(DISPATCHER_MARKER.length)) as {
+      event: unknown;
+      entries: unknown;
+    };
+    if (typeof event !== 'string' || !Array.isArray(entries) || entries.length === 0) return null;
+    if (!entries.every((entry) => acceptsClineHook(event, entry))) return null;
+    return { event, entries };
+  } catch {
+    return null;
+  }
 }
 
-/**
- * @param canonical - Loaded canonical files
- * @returns Array of hook script outputs, or [] if no hooks
- */
 export function generateHooks(canonical: CanonicalFiles): RulesOutput[] {
-  if (!canonical.hooks || Object.keys(canonical.hooks).length === 0) return [];
   const outputs: RulesOutput[] = [];
-  for (const [event, entries] of Object.entries(canonical.hooks)) {
-    if (!Array.isArray(entries)) continue;
-    let index = 0;
-    for (const entry of entries) {
-      if (!hasHookCommand(entry)) continue;
-      outputs.push({
-        path: `${CLINE_HOOKS_DIR}/${safeEventName(event)}-${index}.sh`,
-        content: buildHookScript(event, entry.command, entry.matcher),
-      });
-      index++;
-    }
+  for (const [event, entries] of Object.entries(canonical.hooks ?? {})) {
+    const nativeEvent = nativeClineEvent(event);
+    if (!nativeEvent || !Array.isArray(entries)) continue;
+    const supported = entries.filter((entry) => acceptsClineHook(event, entry));
+    if (supported.length === 0) continue;
+    outputs.push({
+      path: `${CLINE_HOOKS_DIR}/${nativeEvent}.cjs`,
+      content: buildDispatcher(event, supported),
+    });
   }
   return outputs;
+}
+
+async function isOwnDispatcher(root: string, path: string, content: string): Promise<boolean> {
+  const previous = readGeneratedClineHook(content);
+  if (
+    previous &&
+    content.replace(/\r\n/g, '\n') === buildDispatcher(previous.event, previous.entries)
+  ) {
+    return true;
+  }
+  // An older version writes another runner; the lock proves it is unedited.
+  return isPristineLockedOutput(root, path, content);
+}
+
+/** Do not overwrite or claim an independently authored native Cline script. */
+export async function protectNativeClineHooks(
+  root: string,
+  _canonical: CanonicalFiles,
+  outputs: readonly RulesOutput[],
+): Promise<Array<RulesOutput & { skipReason?: string }>> {
+  return Promise.all(
+    outputs.map(async (output) => {
+      const existing = await readFileSafe(join(root, output.path));
+      if (existing === null || (await isOwnDispatcher(root, output.path, existing))) return output;
+      return {
+        path: output.path,
+        content: existing,
+        skipReason: 'Cline hook path already contains a user-authored or locally edited script.',
+      };
+    }),
+  );
 }

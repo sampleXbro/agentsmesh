@@ -4,7 +4,7 @@
  * Reads:
  *   - `.goosehints`       — root rule
  *   - `.agents/skills/`   — skill bundles
- *   - `.gooseignore`      — ignore patterns
+ *   - `.gooseignore`      — ignore patterns (retired by Goose, import only)
  *   - `.agents/plugins/agentsmesh/hooks/hooks.json` — lifecycle hooks
  *   - `.config/goose/permission.yaml` — tool permissions (global scope only)
  */
@@ -27,6 +27,7 @@ import {
 } from './constants.js';
 import { parseGoosePermissions } from './permissions.js';
 import { descriptor } from './index.js';
+import { importGooseAgents } from './agents.js';
 
 export async function importFromGoose(
   projectRoot: string,
@@ -36,6 +37,7 @@ export async function importFromGoose(
 
   const skillsDir = scope === 'global' ? GOOSE_GLOBAL_SKILLS_DIR : GOOSE_SKILLS_DIR;
   await importEmbeddedSkills(projectRoot, skillsDir, GOOSE_TARGET, results, normalize);
+  await importGooseAgents(projectRoot, scope, results, normalize);
 
   // Hooks live at the same `.agents/plugins/agentsmesh/hooks/hooks.json` in both
   // scopes (rebased under the home dir in global mode), so the path is scope-independent.

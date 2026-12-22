@@ -134,7 +134,7 @@ describe('buildCompatibilityMatrix', () => {
     expect(additionalRulesRow?.support['gemini-cli']).toBe('embedded');
     expect(additionalRulesRow?.support['codex-cli']).toBe('embedded');
     expect(additionalRulesRow?.support.junie).toBe('embedded');
-    expect(additionalRulesRow?.support.antigravity).toBe('embedded');
+    expect(additionalRulesRow?.support.antigravity).toBe('native');
   });
 
   it('shows permissions as partial for cursor', () => {

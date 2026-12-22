@@ -7,25 +7,25 @@
  *   - `.factory/droids/`   — native droid definitions → canonical agents
  *   - `.factory/skills/`   — skill bundles
  *   - `.factory/mcp.json`  — MCP servers
- *   - `.factory/hooks.json` `hooks` key — wrapped command hooks → canonical hooks.yaml
+ *   - `.factory/hooks.json` — command hooks, keyed by event → canonical hooks.yaml
  *   - `.factory/settings.json` — commandAllowlist/commandDenylist → canonical permissions.yaml
  */
 
-import { AB_HOOKS, AB_PERMISSIONS } from '../../core/canonical-paths.js';
+import { AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import { dirname, join } from 'node:path';
 import { stringify as yamlStringify } from 'yaml';
 import type { ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { beginImport } from '../import/descriptor-import-runner.js';
-import { importWrappedCommandHooks } from '../import/wrapped-command-hooks.js';
+import { importFactoryNativeHooks } from './hooks-import.js';
 import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
 import { importFactoryDroidMcp } from './mcp-import.js';
+import { parseSettings } from './settings-file.js';
 import {
   FACTORY_DROID_TARGET,
   FACTORY_DROID_SKILLS_DIR,
   FACTORY_DROID_MCP_FILE,
-  FACTORY_DROID_HOOKS_FILE,
   FACTORY_DROID_SETTINGS_FILE,
   FACTORY_DROID_GLOBAL_SKILLS_DIR,
   FACTORY_DROID_GLOBAL_MCP_FILE,
@@ -37,16 +37,8 @@ async function importFactoryDroidPermissions(
   results: ImportResult[],
 ): Promise<void> {
   const settingsPath = join(projectRoot, FACTORY_DROID_SETTINGS_FILE);
-  const content = await readFileSafe(settingsPath);
-  if (!content) return;
-  let parsed: Record<string, unknown>;
-  try {
-    const p: unknown = JSON.parse(content);
-    if (p === null || typeof p !== 'object' || Array.isArray(p)) return;
-    parsed = p as Record<string, unknown>;
-  } catch {
-    return;
-  }
+  const parsed = parseSettings(await readFileSafe(settingsPath));
+  if (parsed === null) return;
   const allow = Array.isArray(parsed.commandAllowlist)
     ? (parsed.commandAllowlist as unknown[]).filter((s): s is string => typeof s === 'string')
     : [];
@@ -80,15 +72,7 @@ export async function importFromFactoryDroid(
   const mcpFile = scope === 'global' ? FACTORY_DROID_GLOBAL_MCP_FILE : FACTORY_DROID_MCP_FILE;
   await importFactoryDroidMcp(projectRoot, mcpFile, results);
 
-  // Hooks live under the `hooks` key in `.factory/hooks.json` (primary surface
-  // per docs.factory.ai/reference/hooks-reference).
-  await importWrappedCommandHooks({
-    projectRoot,
-    hooksFile: FACTORY_DROID_HOOKS_FILE,
-    canonicalHooksPath: AB_HOOKS,
-    targetName: FACTORY_DROID_TARGET,
-    results,
-  });
+  await importFactoryNativeHooks(projectRoot, results);
 
   // Permissions live in `.factory/settings.json` (commandAllowlist / commandDenylist).
   await importFactoryDroidPermissions(projectRoot, results);

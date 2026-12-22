@@ -8,8 +8,8 @@ import {
   buildChecksums,
   buildExtendChecksums,
   buildPackChecksums,
-  detectLockedFeatureViolations,
 } from '../../../src/config/core/lock.js';
+import { detectLockedFeatureViolations } from '../../../src/config/core/lock-features.js';
 
 const TEST_DIR = join(tmpdir(), 'agentsmesh-lock-test');
 

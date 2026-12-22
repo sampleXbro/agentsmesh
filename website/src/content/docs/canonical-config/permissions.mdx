@@ -61,8 +61,10 @@ To stop managing a list, delete it or comment it out. `generate` then leaves tha
 
 Most tools keep `allow`, `deny` and `ask` in separate settings, so an unmanaged list is simply not written. Some tools keep all three in one structure, where each entry carries its decision:
 
-- **Your entries stay.** Kimi Code and Kiro (`~/.kiro/settings/permissions.yaml`) keep your rules for an unmanaged list. OpenCode, Trae and Gemini CLI never remove entries that AgentsMesh did not write.
-- **The structure is rebuilt.** Augment Code (`toolPermissions`), Kilo Code (`permission`), Rovo Dev (`toolPermissions`), Zed (`agent.tool_permissions`) and Junie (the `executables` allowlist) rebuild that structure from `permissions.yaml` whenever AgentsMesh writes permissions to them. The tool's own entries for an unmanaged list can be lost there. To keep them, add them to `permissions.yaml` first, for example with `agentsmesh import`.
+- **Your entries stay.** Kimi Code and Kiro (`~/.kiro/settings/permissions.yaml`) keep your rules for an unmanaged list. OpenCode, Kilo Code, Rovo Dev, Trae and Gemini CLI never remove entries that AgentsMesh did not write.
+- **The structure is rebuilt.** Augment Code (`toolPermissions`), Zed (`agent.tool_permissions`) and Junie (the `executables` allowlist) rebuild that structure from `permissions.yaml` whenever AgentsMesh writes permissions to them. The tool's own entries for an unmanaged list can be lost there. To keep them, add them to `permissions.yaml` first, for example with `agentsmesh import`.
+
+An entry with the same name as one of yours is managed by AgentsMesh: `generate` writes your canonical decision there, and removes the entry when you delete it from `permissions.yaml`. In Rovo Dev the stricter of the two decisions wins.
 
 Files that only AgentsMesh writes (such as the Codex CLI rules file) hold just the managed lists.
 

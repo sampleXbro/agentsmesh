@@ -1,3 +1,4 @@
+import type { McpServer } from '../../core/mcp-types.js';
 /**
  * Descriptor-driven importer contract.
  *
@@ -103,6 +104,8 @@ export interface ImportFeatureSpec {
    * source file. Defaults to `mcpServers`. VS Code / Copilot use `servers`.
    */
   readonly mcpServersKey?: string;
+  /** Optional native transport decoder for the server map. */
+  readonly decodeMcpServers?: (servers: unknown) => Record<string, McpServer>;
 }
 
 export interface TargetImporterDescriptor {

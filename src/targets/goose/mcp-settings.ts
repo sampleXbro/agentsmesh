@@ -41,6 +41,9 @@ export function emitGooseProjectMcp(
 const mergeGooseMcpJson: GeneratedOutputMerger = mcpServersJsonMerger(
   [GOOSE_PROJECT_MCP_FILE],
   GOOSE_OWNED_MCP_SERVER_KEYS,
+  // The file is in agentsmesh's own plugin folder; one remote entry would stop
+  // Goose from loading any server in it.
+  { ownsServerSet: true },
 );
 
 /**
@@ -60,6 +63,7 @@ export const mergeGooseMcpContent: GeneratedOutputMerger = (
   pending,
   newContent,
   resolvedPath,
+  ledger,
 ) =>
-  mergeGooseMcpJson(existing, pending, newContent, resolvedPath) ??
+  mergeGooseMcpJson(existing, pending, newContent, resolvedPath, ledger) ??
   mergeGoosePermissionsYaml(existing, pending, newContent, resolvedPath);

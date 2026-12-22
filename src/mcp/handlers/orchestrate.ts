@@ -2,7 +2,9 @@ import type { McpContext } from '../context.js';
 import { loadProjectContext, lint as engineLint, diff as engineDiff } from '../../public/index.js';
 import { runCheck } from '../../cli/commands/check.js';
 import { runGenerate } from '../../cli/commands/generate.js';
+import { skippedFields } from '../../cli/generate-data.js';
 import { keptWarning } from '../../cli/renderers/generate.js';
+import { outputWarnings } from '../../cli/renderers/skipped-outputs.js';
 import { unmanagedSettingsMessage } from '../../canonical/load/unmanaged-settings.js';
 import {
   type CheckHandlerResult,
@@ -57,10 +59,12 @@ async function generate(
       warnings: [
         ...skippedSettings.map(unmanagedSettingsMessage),
         ...(data.kept ?? []).map((kept) => keptWarning(data.scope, kept)),
+        ...outputWarnings(data.scope, data),
       ],
       skippedSettings,
       removed: data.removed ?? [],
       kept: data.kept ?? [],
+      skipped: data.skipped ?? [],
     };
 
     if (input.verbose === true) result.files = data.files.map((f) => f.path);
@@ -116,6 +120,7 @@ async function check(ctx: McpContext): Promise<CheckHandlerResult> {
       outputsRemoved: data.outputsRemoved,
       outputsStale: data.outputsStale,
       staleTargets: data.staleTargets,
+      outputsSkipped: data.outputsSkipped,
       outputsChecked: data.outputsChecked,
     };
   } catch (e) {
@@ -133,11 +138,15 @@ async function diff(ctx: McpContext, input: { targets?: string[] }): Promise<Dif
       projectRoot: pctx.projectRoot,
       scope: pctx.scope,
       targetFilter,
+      ownedEntries: pctx.ownedEntries,
     });
+    const notWritten = skippedFields(result.results);
     return {
       willCreate: result.summary.new,
       willModify: result.summary.updated,
       willDelete: result.summary.deleted,
+      warnings: outputWarnings(pctx.scope, notWritten),
+      skipped: notWritten.skipped ?? [],
     };
   } catch (e) {
     wrapEngineError(e);

@@ -1,7 +1,9 @@
-import { AB_IGNORE, AB_MCP, AB_RULES } from '../../canonical-paths.js';
-import { addSkillLikeMapping, listFiles, rel } from '../import-map-shared.js';
+import { AB_COMMANDS, AB_IGNORE, AB_MCP, AB_RULES } from '../../canonical-paths.js';
+import { addSimpleFileMapping, addSkillLikeMapping, listFiles, rel } from '../import-map-shared.js';
 import {
   CRUSH_ROOT_FILE,
+  CRUSH_COMMANDS_DIR,
+  CRUSH_GLOBAL_COMMANDS_DIR,
   CRUSH_SKILLS_DIR,
   CRUSH_CONFIG_FILE,
   CRUSH_IGNORE,
@@ -17,6 +19,10 @@ export async function buildCrushImportPaths(
   projectRoot: string,
   scope: TargetLayoutScope = 'project',
 ): Promise<void> {
+  const commandsDir = scope === 'global' ? CRUSH_GLOBAL_COMMANDS_DIR : CRUSH_COMMANDS_DIR;
+  for (const absPath of await listFiles(projectRoot, commandsDir)) {
+    addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
+  }
   if (scope === 'global') {
     refs.set(CRUSH_GLOBAL_ROOT_FILE, `${AB_RULES}/_root.md`);
     refs.set(CRUSH_GLOBAL_CONFIG_FILE, AB_MCP);

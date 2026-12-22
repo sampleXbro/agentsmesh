@@ -121,15 +121,27 @@ See the **Hooks** row in the [supported tools matrix](../../reference/supported-
 
 For targets that embed the canonical `command` verbatim in a JSON config (executed by the agent at runtime), a portable command (`pnpm test`, `npx eslint $FILE`) works identically on Linux, macOS, and Windows.
 
-**Cline and Copilot are different**: their native hook contracts are shell wrapper files. AgentsMesh emits them as `.cline/hooks/*.sh` and `.github/hooks/scripts/*.sh` with a `#!/usr/bin/env bash` header. These wrappers will not execute on Windows without a POSIX shell (git-bash or WSL). `agentsmesh lint` warns when hooks are configured for either target. If your team includes Windows developers, prefer a JSON-embedded hook target (see the [hooks row in the support matrix](../../reference/supported-tools/#hooks)) or supply a POSIX shell on the Windows machines.
+**Cline** uses Node.js dispatchers with exact event filenames, for example `.cline/hooks/PreToolUse.cjs` in the workspace or home directory. Tool matchers are anchored regular expressions; use the [Cline SDK's actual tool names](https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/tools/definitions.ts), such as `run_commands` or `apply_patch`. Canonical hook commands are still shell commands and must work in the host shell. Cline stops a hook file after 120 seconds, so `lint` warns when the timeouts of one event add up to more. **Copilot** uses Bash wrappers under `.github/hooks/scripts/`, which require a POSIX shell on Windows.
 
-## Generated wrapper contract (Cline / Copilot)
+## Generated wrapper contract
 
-Generated `.sh` wrappers carry three guarantees beyond the canonical command:
+Copilot gets one `.sh` wrapper per hook. These wrappers carry three guarantees beyond the canonical command:
 
 - **`set -eu`** is the first executable line — wrappers abort on any command failure **and** on reference to an unset variable. If your `command` references `$ENV_VAR` and the variable is not exported, the hook now fails fast instead of silently expanding to an empty string. Use `${ENV_VAR:-default}` syntax when an unset value is intentional.
 - **Executable mode `0o755`** is set on every emitted `.sh`/`.bash`/`.zsh` file so `runner exec`-style invocation works without an explicit `chmod +x` step.
 - **CR/LF stripped from the metadata header** — the `# agentsmesh-matcher:` and `# agentsmesh-command:` comment lines collapse newlines from the canonical YAML, so a multi-line block scalar in the canonical hook cannot break out of the comment header into executable shell.
+
+Cline gets one Node.js dispatcher per event (`.cjs`). It checks the matcher itself, runs the matching commands in order, and passes the event to each one on standard input. In `PreToolUse`, exit code 2 cancels the tool call and standard error is the message.
+
+If you edit a generated Cline dispatcher or Kiro hook file, or already have your own file at that path, `generate` does not overwrite it. It reports the file as [skipped](../../cli/generate/#skipped-files), because your canonical hooks are then not installed there.
+
+## Hooks you added in a tool
+
+Some tools keep all hooks in one shared file. There AgentsMesh records the hook groups it wrote in `.agentsmesh-hook-ownership.json`, next to the hooks file, and replaces or removes only those. Your own groups stay. Commit this file together with the hooks file in project scope. If you add a hook with the same command to the tool yourself, AgentsMesh does not add a second copy. When your copy is switched off or runs only sometimes, `generate` also tells you, because the canonical hook then does not always run.
+
+When your own settings leave no place for a canonical hook, `generate` reports the file as [skipped](../../cli/generate/#skipped-files) and `check` fails. This happens when `.factory/settings.json` already defines the event, or when the event in a shared hooks file is not a list.
+
+Tools that count timeouts in whole seconds get your `timeout` rounded up, and `lint` says so.
 
 ## Agent-level hooks
 

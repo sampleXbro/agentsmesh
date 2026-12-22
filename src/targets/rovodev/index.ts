@@ -3,14 +3,16 @@
  *
  * Generation emits:
  *   - `AGENTS.md`                — root rule + embedded additional rules
- *   - `.rovodev/skills/`         — skill bundles (+ projected agents)
+ *   - `.rovodev/skills/`         — skill bundles
+ *   - `.rovodev/subagents/*.md`  — native subagents
  *   - `.rovodev/prompts.yml`     — saved prompts manifest (custom commands)
  *   - `.rovodev/commands/*.md`   — saved prompt content files
  *   - `.rovodev/config.yml`      — hooks + permissions (global only)
  *   - `~/.rovodev/mcp_config.json` — MCP servers (global only; no
  *     project-level MCP file is documented)
  *
- * Import reads `AGENTS.md`, `.rovodev/skills/`, and `.rovodev/prompts.yml`.
+ * Import reads `AGENTS.md`, `.rovodev/skills/`, `.rovodev/subagents/`, and
+ * `.rovodev/prompts.yml`.
  *
  * Global mode reads/writes `~/.rovodev/AGENTS.md`, `~/.rovodev/skills/`,
  * `~/.rovodev/prompts.yml`, `~/.rovodev/mcp_config.json`, and
@@ -19,7 +21,8 @@
 
 import { AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
-import type { TargetDescriptor } from '../catalog/target-descriptor.js';
+import { globalOnly, type TargetDescriptor } from '../catalog/target-descriptor.js';
+import { rovoSettingsExtras } from './settings-cleanup.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import {
   generateRules,
@@ -31,13 +34,15 @@ import {
 import { project, globalLayout } from './layout.js';
 import { importFromRovodev } from './importer.js';
 import { mergeRovodevPromptsYaml } from './prompts-merge.js';
+import { lintAgents } from './agents.js';
 import { lintRules } from './linter.js';
-import { lintIgnore, lintMcp } from './lint.js';
+import { lintIgnore, lintMcp, lintPermissions } from './lint.js';
 import { buildRovodevConfig, mergeRovodevConfig } from './settings.js';
 import { mergeRovodevMcpJson } from './mcp-merge.js';
 import { buildRovodevImportPaths } from '../../core/reference/import-map-builders.js';
 import {
   ROVODEV_TARGET,
+  ROVODEV_AGENTS_DIR,
   ROVODEV_ROOT_FILE,
   ROVODEV_SKILLS_DIR,
   ROVODEV_PROMPTS_FILE,
@@ -57,13 +62,14 @@ export const target: TargetGenerators = {
   generateSkills,
   generateMcp,
   importFrom: importFromRovodev,
+  lint: lintAgents,
 };
 
 const capabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'native',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'partial',
   hooks: 'none',
@@ -75,12 +81,12 @@ const globalCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
   commands: 'native',
-  agents: 'embedded',
+  agents: 'native',
   skills: 'native',
   mcp: 'native',
   hooks: 'native',
   ignore: 'partial',
-  permissions: 'native',
+  permissions: 'partial',
 };
 
 export const descriptor = {
@@ -99,13 +105,14 @@ export const descriptor = {
   lint: {
     ignore: lintIgnore,
     mcp: lintMcp,
+    permissions: lintPermissions,
   },
-  supportsConversion: { agents: true },
   project,
   globalSupport: {
     capabilities: globalCapabilities,
     detectionPaths: [ROVODEV_GLOBAL_DIR, ROVODEV_GLOBAL_ROOT_FILE, ROVODEV_GLOBAL_SKILLS_DIR],
     layout: globalLayout,
+    scopeExtras: globalOnly(rovoSettingsExtras),
   },
   emitScopedSettings(
     canonical: CanonicalFiles,
@@ -115,12 +122,12 @@ export const descriptor = {
     if (scope !== 'global') return [];
     return buildRovodevConfig(canonical, enabledFeatures);
   },
-  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
+  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath, ledger) {
     if (resolvedPath === ROVODEV_GLOBAL_CONFIG_FILE)
-      return mergeRovodevConfig(existing, newContent);
+      return mergeRovodevConfig(pending?.content ?? existing, newContent);
     return (
       mergeRovodevPromptsYaml(existing, pending, newContent, resolvedPath) ??
-      mergeRovodevMcpJson(existing, pending, newContent, resolvedPath)
+      mergeRovodevMcpJson(existing, pending, newContent, resolvedPath, ledger)
     );
   },
   importer: {
@@ -147,5 +154,5 @@ export const descriptor = {
     },
   },
   buildImportPaths: buildRovodevImportPaths,
-  detectionPaths: [ROVODEV_ROOT_FILE, ROVODEV_SKILLS_DIR, ROVODEV_PROMPTS_FILE],
+  detectionPaths: [ROVODEV_ROOT_FILE, ROVODEV_SKILLS_DIR, ROVODEV_PROMPTS_FILE, ROVODEV_AGENTS_DIR],
 } satisfies TargetDescriptor;

@@ -102,7 +102,7 @@ export async function importMcp(projectRoot: string, results: ImportResult[]): P
 
   if (Object.keys(mcpServers).length === 0) return;
 
-  await writeMcpWithMerge(projectRoot, AB_MCP, mcpServers);
+  await writeMcpWithMerge(projectRoot, AB_MCP, mcpServers, { isLossy: true });
   results.push({
     fromTool: CODEX_TARGET,
     fromPath: configPath,

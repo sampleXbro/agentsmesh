@@ -23,7 +23,7 @@ import { readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { serializeImportedRuleWithFallback } from '../import/import-metadata.js';
 import { parseFrontmatter } from '../../utils/text/markdown.js';
 import { kiloNonRootRuleMapper, kiloCommandMapper } from './import-mappers.js';
-import { importGlobalKiloMcp } from './global-mcp-import.js';
+import { importKiloMcp } from './global-mcp-import.js';
 import { importLegacyModes } from './legacy-modes-import.js';
 import {
   KILO_CODE_TARGET,
@@ -154,11 +154,7 @@ export async function importFromKiloCode(
     );
   }
 
-  // Global-only: MCP servers are a key inside the shared kilo.jsonc rather
-  // than a standalone mcpJson file (see global-mcp-import.ts).
-  if (scope === 'global') {
-    await importGlobalKiloMcp(projectRoot, results);
-  }
+  await importKiloMcp(projectRoot, results, scope);
 
   return results;
 }

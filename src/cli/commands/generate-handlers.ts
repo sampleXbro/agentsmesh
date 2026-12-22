@@ -12,11 +12,13 @@ import {
   deleteRemovedOutputs,
   planRemovedOutputs,
 } from '../../core/generate/removed-outputs.js';
-import { removalFields } from '../generate-data.js';
+import { removalFields, skippedFields } from '../generate-data.js';
 import { assertOutputBoundary, ensureSafeOutputPath } from './generate-path.js';
 import { writeLockFile } from './generate-lock.js';
 import { isFilteredRun } from './generate-empty-run.js';
-import { buildOutputChecksums } from '../../config/core/lock-outputs.js';
+import { buildOutputChecksums, cleanedOutputPaths } from '../../config/core/lock-outputs.js';
+import { buildOwnedEntries } from '../../config/core/lock-owned-entries.js';
+import { buildSkippedOutputs } from '../../config/core/lock-skipped-outputs.js';
 import { readLock } from '../../config/core/lock.js';
 import type { GenerateData } from '../command-result.js';
 import type { ResolvedExtend } from '../../config/resolve/resolver.js';
@@ -38,8 +40,15 @@ export function buildCheckResult(
     target: r.target,
     status: r.status as 'created' | 'updated' | 'unchanged',
   }));
-  const exitCode = drifted.length === 0 ? 0 : 1;
-  const data: GenerateData = { scope, mode: 'check', files, summary: buildSummary(actionable) };
+  const notWritten = skippedFields(results);
+  const exitCode = drifted.length === 0 && notWritten.skipped === undefined ? 0 : 1;
+  const data: GenerateData = {
+    scope,
+    mode: 'check',
+    files,
+    summary: buildSummary(actionable),
+    ...notWritten,
+  };
   return { exitCode, data, lockWritten: false };
 }
 
@@ -135,6 +144,11 @@ export async function handleGenerateOrDryRun(
         buildOutputChecksums(results),
         filtered,
         inactiveTargets,
+        {
+          skipped: buildSkippedOutputs(results),
+          cleaned: cleanedOutputPaths(results),
+          owned: buildOwnedEntries(results),
+        },
       );
     } else if (!filtered) {
       removals = await planRemovedOutputs(removedOutputs);
@@ -162,6 +176,7 @@ export async function handleGenerateOrDryRun(
     files,
     summary: buildSummary(actionable),
     ...removalFields(removals.stale, removals.kept),
+    ...skippedFields(results),
   };
   return { exitCode: 0, data, lockWritten };
 }

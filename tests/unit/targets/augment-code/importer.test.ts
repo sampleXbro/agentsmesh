@@ -1,11 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { importFromAugmentCode } from '../../../../src/targets/augment-code/importer.js';
 
 function createTmpDir(): string {
-  const dir = join(tmpdir(), `augment-code-importer-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const dir = join(
+    tmpdir(),
+    `augment-code-importer-test-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -152,5 +155,18 @@ describe('importFromAugmentCode', () => {
 
     const ignoreResult = results.find((r) => r.feature === 'ignore');
     expect(ignoreResult).toBeUndefined();
+  });
+
+  it.each([
+    ['manual', 'manual'],
+    ['agent_requested', 'model_decision'],
+  ])('imports a rule of type %s with the trigger %s', async (type, trigger) => {
+    mkdirSync(join(tmpDir, '.augment', 'rules'), { recursive: true });
+    writeFileSync(join(tmpDir, '.augment', 'rules', 'x.md'), `---\ntype: ${type}\n---\n\nBody.`);
+
+    await importFromAugmentCode(tmpDir);
+
+    const rule = readFileSync(join(tmpDir, '.agentsmesh', 'rules', 'x.md'), 'utf8');
+    expect(rule).toContain(`\ntrigger: ${trigger}\n`);
   });
 });

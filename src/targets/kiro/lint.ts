@@ -2,7 +2,8 @@
  * Kiro-specific lint hooks.
  */
 
-import { AB_PERMISSIONS } from '../../core/canonical-paths.js';
+import { AB_HOOKS, AB_PERMISSIONS } from '../../core/canonical-paths.js';
+import { hasHookText } from '../../core/hook-command.js';
 import type { CanonicalFiles, LintDiagnostic } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import {
@@ -10,15 +11,23 @@ import {
   createWarning,
   unsupportedHookEventNames,
 } from '../../core/lint/shared/helpers.js';
+import { KIRO_HOOK_EVENTS } from './hook-format.js';
 import { unmappedPermissionEntries } from './permissions-lists.js';
 import { KIRO_TARGET, KIRO_AGENTS_DIR } from './constants.js';
 
+/** https://kiro.dev/docs/hooks/types/ lists SubagentStop for CLI V3 only. */
+const SUBAGENT_STOP =
+  'Kiro runs SubagentStop hooks only in CLI V3, when a subagent finishes. Older agentsmesh versions wrote them as Kiro Stop hooks. To run a hook when the main agent finishes, move it to Stop.';
+
 export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
   if (!canonical.hooks || Object.keys(canonical.hooks).length === 0) return [];
-  const supported = ['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'SubagentStop'] as const;
-  return unsupportedHookEventNames(canonical.hooks, supported).map((event) =>
+  const supported = KIRO_HOOK_EVENTS;
+  const unsupported = unsupportedHookEventNames(canonical.hooks, supported).map((event) =>
     createUnsupportedHookWarning(event, KIRO_TARGET, supported, { unsupportedBy: 'Kiro hooks' }),
   );
+  return canonical.hooks.SubagentStop?.some(hasHookText)
+    ? [...unsupported, createWarning(AB_HOOKS, KIRO_TARGET, SUBAGENT_STOP)]
+    : unsupported;
 }
 
 /** The project-scope caveat, which depends on whether any agent profile exists. */

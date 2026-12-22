@@ -69,6 +69,7 @@ function lockResult(report: Awaited<ReturnType<typeof checkLockSync>>): CheckCom
       outputsRemoved: [...report.outputsRemoved],
       outputsStale: [...report.outputsStale],
       staleTargets: [...report.staleTargets],
+      outputsSkipped: report.outputsSkipped.map((entry) => ({ ...entry })),
       outputsUntracked: [...report.outputsUntracked],
       outputsChecked: report.outputsChecked,
     },

@@ -92,6 +92,8 @@ export function generateAgents(
       tools: agent.tools.length > 0 ? agent.tools : undefined,
       disallowedTools: agent.disallowedTools.length > 0 ? agent.disallowedTools : undefined,
       model: agent.model || undefined,
+      maxTurns: agent.maxTurns > 0 ? agent.maxTurns : undefined,
+      mcpServers: agent.mcpServers.length > 0 ? agent.mcpServers : undefined,
       skills: agent.skills.length > 0 ? agent.skills : undefined,
     };
     Object.keys(frontmatter).forEach((key) => {

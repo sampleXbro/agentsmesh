@@ -1,87 +1,143 @@
-/**
- * Manual global-scope MCP import for Kilo Code.
- *
- * At global scope, MCP servers live under the `mcp` key inside the shared
- * `~/.config/kilo/kilo.jsonc` (kilo.ai/docs/automate/mcp/using-in-kilo-code)
- * — a different schema (`type: 'local'|'remote'`, array `command`,
- * `environment` key) than the project-scope `mcpServers` file the descriptor
- * importer's generic `mcpJson` mode expects. Read and transform it here,
- * mirroring the equivalent OpenCode import (same underlying config format).
- */
-
+/** Read current Kilo MCP config in both scopes and older project MCP files. */
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ImportResult } from '../../core/types.js';
 import type { McpServer } from '../../core/mcp-types.js';
+import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
+import { isRecord } from '../../utils/types/guards.js';
 import { writeMcpWithMerge } from '../import/mcp-merge.js';
-import { KILO_CODE_TARGET, KILO_GLOBAL_CONFIG_FILE } from './constants.js';
+import { importClaudeMcpEntries } from '../claude-code/mcp-format.js';
+import { logger } from '../../utils/output/logger.js';
+import { hasV2McpBlock } from '../opencode/config-format.js';
+import { kiloConfigLayers, kiloConfigPaths } from './config-paths.js';
+import { fromKiloMcpServer } from './mcp-format.js';
+import { KILO_CODE_LEGACY_MCP_FILE, KILO_CODE_MCP_FILE, KILO_CODE_TARGET } from './constants.js';
 
-function toStringRecord(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const out: Record<string, string> = {};
-  for (const [key, v] of Object.entries(value)) {
-    if (typeof v === 'string') out[key] = v;
-  }
-  return out;
+type ServerConfig = Record<string, unknown>;
+
+interface ImportedServer {
+  server: McpServer;
+  path: string;
 }
 
-function parseKiloGlobalMcp(content: string): Record<string, McpServer> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return {};
+function mergeNativeServer(lower: ServerConfig, upper: ServerConfig): ServerConfig {
+  const merged = { ...lower, ...upper };
+  const remote = merged.type === 'remote';
+  const identity = remote ? 'url' : 'command';
+  if (lower.type !== merged.type || !isDeepStrictEqual(lower[identity], merged[identity])) {
+    // A new URL or command (including its arguments) is a new recipient.
+    // Inherit only the transport discriminator and explicit enable/disable state.
+    return { type: merged.type, enabled: lower.enabled, disabled: lower.disabled, ...upper };
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  const raw = (parsed as Record<string, unknown>).mcp;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
 
-  const out: Record<string, McpServer> = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-    const entry = value as Record<string, unknown>;
-    const description = typeof entry.description === 'string' ? entry.description : undefined;
-
-    if (typeof entry.url === 'string') {
-      out[name] = {
-        type: 'url',
-        url: entry.url,
-        headers: toStringRecord(entry.headers),
-        env: toStringRecord(entry.environment),
-        ...(description ? { description } : {}),
-      };
-      continue;
-    }
-    if (Array.isArray(entry.command) && entry.command.length > 0) {
-      const [command, ...args] = entry.command as unknown[];
-      if (typeof command !== 'string') continue;
-      out[name] = {
-        type: 'stdio',
-        command,
-        args: args.filter((a): a is string => typeof a === 'string'),
-        env: toStringRecord(entry.environment),
-        ...(description ? { description } : {}),
-      };
-    }
+  const field = remote ? 'headers' : 'environment';
+  if (isRecord(lower[field]) && isRecord(upper[field])) {
+    merged[field] = { ...lower[field], ...upper[field] };
   }
-  return out;
+  return merged;
 }
 
-export async function importGlobalKiloMcp(
+interface Block {
+  path: string;
+  servers: Record<string, unknown>;
+}
+
+/** The `key` map of `file`, or null when the file or the key is missing. */
+async function readBlock(root: string, file: string, key: string): Promise<Block | null> {
+  const path = join(root, file);
+  const text = await readFileSafe(path);
+  const block = text === null ? null : parseJsoncObject(text)?.[key];
+  const servers = hasV2McpBlock(block) ? block.servers : block;
+  return isRecord(servers) ? { path, servers } : null;
+}
+
+/** Say what happened to the retired store: it was imported, or it still starts servers. */
+function warnAboutRetiredStore(imported: boolean, leftBehind: readonly string[]): void {
+  if (imported) {
+    logger.warn(
+      `Kilo Code: MCP servers were imported from ${KILO_CODE_MCP_FILE}, which is a retired file. They now go to the Kilo config file. Delete ${KILO_CODE_MCP_FILE} after the next generate.`,
+    );
+  } else if (leftBehind.length > 0) {
+    logger.warn(
+      `Kilo Code: ${KILO_CODE_MCP_FILE} is a retired file and was not imported, because the Kilo config file defines MCP servers. Kilo still starts these servers from it: ${leftBehind.join(', ')}. Delete ${KILO_CODE_MCP_FILE}, or move them to ${AB_MCP}.`,
+    );
+  }
+}
+
+/** Layer native settings over old MCP stores; never re-enable a disabled server. */
+export async function importKiloMcp(
   projectRoot: string,
   results: ImportResult[],
+  scope: TargetLayoutScope,
 ): Promise<void> {
-  const srcPath = join(projectRoot, KILO_GLOBAL_CONFIG_FILE);
-  const content = await readFileSafe(srcPath);
-  if (content === null) return;
-  const imported = parseKiloGlobalMcp(content);
-  if (Object.keys(imported).length === 0) return;
-  await writeMcpWithMerge(projectRoot, AB_MCP, imported);
-  results.push({
-    feature: 'mcp',
-    fromTool: KILO_CODE_TARGET,
-    fromPath: srcPath,
-    toPath: AB_MCP,
-  });
+  const layers: Block[] = [];
+  const kiloFiles = kiloConfigPaths(scope);
+  let isRetiredStale = false;
+  for (const file of kiloConfigLayers(scope)) {
+    const layer = await readBlock(projectRoot, file, 'mcp');
+    if (!layer) continue;
+    layers.push(layer);
+    // Generation writes these and not the retired store, which may hold removed servers.
+    if (kiloFiles.includes(file)) isRetiredStale = true;
+  }
+
+  const collected = new Map<string, ImportedServer>();
+  const leftBehind = new Set<string>();
+  const oldStores = scope === 'project' ? [KILO_CODE_LEGACY_MCP_FILE, KILO_CODE_MCP_FILE] : [];
+  for (const file of oldStores) {
+    const store = await readBlock(projectRoot, file, 'mcpServers');
+    if (!store) continue;
+    const isStale = file === KILO_CODE_MCP_FILE && isRetiredStale;
+    for (const [name, value] of Object.entries(store.servers)) {
+      const isOff = isRecord(value) && (value.disabled === true || value.enabled === false);
+      const server = isOff ? undefined : importClaudeMcpEntries({ [name]: value })[name];
+      if (isOff || (isStale && server)) collected.delete(name);
+      if (!server) continue;
+      if (isStale) leftBehind.add(name);
+      else collected.set(name, { server, path: store.path });
+    }
+  }
+
+  // Native files deep-merge. Keep fields emitted by a lower layer until a
+  // higher layer overrides them; disabled-only overlays are common.
+  const native = new Map<string, { value: ServerConfig; path: string }>();
+  for (const { path, servers } of layers) {
+    for (const [name, value] of Object.entries(servers)) {
+      if (value === null) {
+        native.delete(name);
+        collected.delete(name);
+        leftBehind.delete(name);
+        continue;
+      }
+      if (!isRecord(value)) continue;
+      const lower = native.get(name);
+      native.set(name, { path, value: lower ? mergeNativeServer(lower.value, value) : value });
+    }
+  }
+  for (const [name, { value, path }] of native) {
+    collected.delete(name);
+    leftBehind.delete(name);
+    const server = fromKiloMcpServer(value);
+    if (server) collected.set(name, { server, path });
+  }
+  const retiredPath = join(projectRoot, KILO_CODE_MCP_FILE);
+  const usedRetired = [...collected.values()].some(({ path }) => path === retiredPath);
+  warnAboutRetiredStore(usedRetired, [...leftBehind]);
+  if (collected.size === 0) return;
+  await writeMcpWithMerge(
+    projectRoot,
+    AB_MCP,
+    Object.fromEntries([...collected].map(([name, entry]) => [name, entry.server])),
+    { isLossy: true },
+  );
+  for (const fromPath of new Set([...collected.values()].map(({ path }) => path))) {
+    results.push({ feature: 'mcp', fromTool: KILO_CODE_TARGET, fromPath, toPath: AB_MCP });
+  }
+}
+
+export function importGlobalKiloMcp(projectRoot: string, results: ImportResult[]): Promise<void> {
+  return importKiloMcp(projectRoot, results, 'global');
 }

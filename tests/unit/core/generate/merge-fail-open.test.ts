@@ -13,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { mergeOwnedJsonKeys } from '../../../../src/core/generate/json-owned-keys.js';
 import { mergeCodexConfigToml } from '../../../../src/targets/codex-cli/config-merge.js';
+import { createOwnedEntryLedger } from '../../../../src/core/generate/keyed-entry-ownership.js';
 import { getBuiltinTargetDefinition } from '../../../../src/targets/catalog/builtin-targets.js';
 
 const GEN_MCP = JSON.stringify({ mcpServers: { ctx: { command: 'npx' } } }, null, 2);
@@ -91,8 +92,16 @@ describe('.mcp.json is written by two targets — both must merge identically', 
     const claude = getBuiltinTargetDefinition('claude-code');
     const deep = getBuiltinTargetDefinition('deepagents-cli');
 
-    const a = claude?.mergeGeneratedOutputContent?.(base, undefined, GEN_MCP, '.mcp.json');
-    const b = deep?.mergeGeneratedOutputContent?.(base, undefined, GEN_MCP, '.mcp.json');
+    const merge = (target: typeof claude): string | null | undefined =>
+      target?.mergeGeneratedOutputContent?.(
+        base,
+        undefined,
+        GEN_MCP,
+        '.mcp.json',
+        createOwnedEntryLedger({ mcpServers: ['old'] }),
+      );
+    const a = merge(claude);
+    const b = merge(deep);
 
     expect(a).not.toBeNull();
     expect(b).not.toBeNull();

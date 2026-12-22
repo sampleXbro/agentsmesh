@@ -147,6 +147,7 @@ export type {
   ExtraRuleOutputContext,
   ExtraRuleOutputResolver,
   GeneratedOutputMerger,
+  OwnedEntryLedger,
   TargetCapabilities,
   TargetGenerators,
 } from './targets.js';

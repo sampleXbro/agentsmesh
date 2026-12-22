@@ -21,7 +21,7 @@ export const projectCapabilities: TargetCapabilities = {
 
 export const globalCapabilities: TargetCapabilities = {
   rules: 'native',
-  additionalRules: 'embedded',
+  additionalRules: 'native',
   commands: 'none',
   agents: 'native',
   skills: 'native',

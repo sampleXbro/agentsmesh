@@ -87,6 +87,12 @@ const AGENTSMESH_OWNED_CONFIG_OUTPUTS: readonly string[] = [
   // cleanup can only ever reach this file.
   'continue global .continue/mcpServers/agentsmesh.json',
   'continue project .continue/mcpServers/agentsmesh.json',
+  'deepagents-cli global .deepagents/.agentsmesh-hook-ownership.json',
+  'deepagents-cli project .deepagents/.agentsmesh-hook-ownership.json',
+  'factory-droid global .factory/.agentsmesh-hook-ownership.json',
+  'factory-droid project .factory/.agentsmesh-hook-ownership.json',
+  'trae project .trae/.agentsmesh-hook-ownership.json',
+  'trae global .trae/.agentsmesh-hook-ownership.json',
   // (1) Copilot merges every `*.json` under `.github/hooks/`; agentsmesh writes
   // only its own name (docs.github.com/en/copilot/reference/hooks-configuration).
   'copilot project .github/hooks/agentsmesh.json',
@@ -212,6 +218,14 @@ describe('managedOutputs ownership invariant', () => {
     // `serializeGoosePermissions` merges canonical into the `user` category,
     // preserving goose's own `smart_approve` runtime cache.
     'goose global .config/goose/permission.yaml',
+    // src/targets/deepagents-cli/native-hooks.ts tracks only groups it adds.
+    'deepagents-cli project .deepagents/hooks.json',
+    'deepagents-cli global .deepagents/hooks.json',
+    // src/targets/factory-droid/hooks.ts records only groups it adds in a sidecar.
+    'factory-droid global .factory/hooks.json',
+    'factory-droid project .factory/hooks.json',
+    'trae global .trae/hooks.json',
+    'trae project .trae/hooks.json',
   ];
 
   it('claims every coOwnedFiles path with a merge hook or a cited scopeExtras merge', () => {
@@ -238,7 +252,7 @@ describe('managedOutputs ownership invariant', () => {
     expect(overlaps).toEqual([]);
   });
 
-  it('declares exactly the 84 co-owned paths the audit identified', () => {
+  it('declares exactly the audited co-owned paths', () => {
     const rows: string[] = [];
     for (const row of scopedLayouts(allDescriptors)) {
       for (const file of row.layout.managedOutputs?.coOwnedFiles ?? []) {
@@ -248,6 +262,8 @@ describe('managedOutputs ownership invariant', () => {
     }
     expect(rows.sort()).toEqual(
       [
+        'aider global .aider.conf.yml',
+        'aider project .aider.conf.yml',
         // Every `mcpServers`-keyed file below is written by the tool's own MCP
         // UI or `<tool> mcp add`; agentsmesh owns the server set and the
         // canonical per-server fields, never `disabled`/`autoApprove`/`cwd`.
@@ -270,6 +286,7 @@ describe('managedOutputs ownership invariant', () => {
         // Ownership unresolved in-repo (ledger says confirmed, the same-day
         // drift review says the path is wrong), so the safe reading applies:
         // merge the `agents` key, never delete the file.
+        'cline global .cline/data/settings/cline_mcp_settings.json',
         'cline project .cline/agents.yaml',
         'cline project .cline/mcp.json',
         'codebuff global .agents/mcp.json',
@@ -290,6 +307,7 @@ describe('managedOutputs ownership invariant', () => {
         'continue project .continue/settings.json',
         // Written by `copilot mcp add`; agentsmesh owns only the server set.
         'copilot global .copilot/mcp-config.json',
+        'copilot project .github/mcp.json',
         'copilot project .vscode/mcp.json',
         'crush global .config/crush/crush.json',
         'crush project crush.json',
@@ -307,6 +325,7 @@ describe('managedOutputs ownership invariant', () => {
         // agentsmesh owns only entries on the five events it maps.
         'deepagents-cli global .deepagents/hooks.json',
         'deepagents-cli project .mcp.json',
+        'deepagents-cli project .deepagents/hooks.json',
         'factory-droid global .factory/hooks.json',
         'factory-droid global .factory/mcp.json',
         'factory-droid global .factory/settings.json',
@@ -332,15 +351,35 @@ describe('managedOutputs ownership invariant', () => {
         'junie global .junie/config.json',
         'junie global .junie/mcp/mcp.json',
         'junie project .junie/mcp/mcp.json',
+        // Every file name Kilo loads: agentsmesh writes into the one that exists.
+        'kilo-code global .config/kilo/config.json',
+        'kilo-code global .config/kilo/kilo.json',
         'kilo-code global .config/kilo/kilo.jsonc',
+        'kilo-code global .config/kilo/opencode.json',
+        'kilo-code global .config/kilo/opencode.jsonc',
+        'kilo-code project .kilo/kilo.json',
+        'kilo-code project .kilo/kilo.jsonc',
         'kilo-code project .kilo/mcp.json',
+        'kilo-code project .kilo/opencode.json',
+        'kilo-code project .kilo/opencode.jsonc',
+        'kilo-code project .kilocode/kilo.json',
+        'kilo-code project .kilocode/kilo.jsonc',
+        'kilo-code project .kilocode/opencode.json',
+        'kilo-code project .kilocode/opencode.jsonc',
+        'kilo-code project kilo.json',
         'kilo-code project kilo.jsonc',
         'kimi-code global .kimi-code/mcp.json',
         'kimi-code project .kimi-code/mcp.json',
         'kiro global .kiro/settings/mcp.json',
         'kiro project .kiro/settings/mcp.json',
         'opencode global .config/opencode/opencode.json',
+        'opencode global .config/opencode/opencode.jsonc',
+        'opencode project .opencode/opencode.json',
+        'opencode project .opencode/opencode.jsonc',
         'opencode project opencode.json',
+        'opencode project opencode.jsonc',
+        'pi-agent global .pi/agent/mcp.json',
+        'pi-agent project .pi/mcp.json',
         'openhands global .openhands/hooks.json',
         'openhands project .openhands/hooks.json',
         'qwen-code global .qwen/settings.json',
@@ -361,6 +400,7 @@ describe('managedOutputs ownership invariant', () => {
         'rovodev global .rovodev/prompts.yml',
         'rovodev project .rovodev/prompts.yml',
         'trae global .trae-cn/hooks.json',
+        'trae global .trae/hooks.json',
         'trae global .trae/mcp.json',
         'trae project .trae/hooks.json',
         'trae project .trae/mcp.json',

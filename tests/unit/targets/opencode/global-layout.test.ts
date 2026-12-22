@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -12,6 +13,10 @@ import type { CanonicalFiles } from '../../../../src/core/types.js';
 import {
   OPENCODE_ROOT_RULE,
   OPENCODE_CONFIG_FILE,
+  OPENCODE_RULES_DIR,
+  OPENCODE_COMMANDS_DIR,
+  OPENCODE_AGENTS_DIR,
+  OPENCODE_SKILLS_DIR,
   OPENCODE_GLOBAL_AGENTS_MD,
   OPENCODE_GLOBAL_RULES_DIR,
   OPENCODE_GLOBAL_COMMANDS_DIR,
@@ -61,7 +66,10 @@ describe('opencode global layout — paths', () => {
   it('declares all global managed-output files', () => {
     expect(layout.managedOutputs.files).toEqual([OPENCODE_GLOBAL_AGENTS_MD]);
     // OpenCode's own config file: co-owned, never stale-deleted.
-    expect(layout.managedOutputs.coOwnedFiles).toEqual([OPENCODE_GLOBAL_CONFIG_FILE]);
+    expect(layout.managedOutputs.coOwnedFiles).toEqual([
+      OPENCODE_GLOBAL_CONFIG_FILE,
+      '.config/opencode/opencode.jsonc',
+    ]);
   });
 });
 
@@ -78,25 +86,25 @@ describe('opencode global layout — rewriteGeneratedPath', () => {
   });
 
   it('keeps .config/opencode/rules/ paths unchanged', () => {
-    expect(rewrite(`${OPENCODE_GLOBAL_RULES_DIR}/typescript.md`)).toBe(
+    expect(rewrite(`${OPENCODE_RULES_DIR}/typescript.md`)).toBe(
       `${OPENCODE_GLOBAL_RULES_DIR}/typescript.md`,
     );
   });
 
   it('keeps .config/opencode/commands/ paths unchanged', () => {
-    expect(rewrite(`${OPENCODE_GLOBAL_COMMANDS_DIR}/deploy.md`)).toBe(
+    expect(rewrite(`${OPENCODE_COMMANDS_DIR}/deploy.md`)).toBe(
       `${OPENCODE_GLOBAL_COMMANDS_DIR}/deploy.md`,
     );
   });
 
   it('keeps .config/opencode/agents/ paths unchanged', () => {
-    expect(rewrite(`${OPENCODE_GLOBAL_AGENTS_DIR}/reviewer.md`)).toBe(
+    expect(rewrite(`${OPENCODE_AGENTS_DIR}/reviewer.md`)).toBe(
       `${OPENCODE_GLOBAL_AGENTS_DIR}/reviewer.md`,
     );
   });
 
   it('keeps .config/opencode/skills/ paths unchanged', () => {
-    expect(rewrite(`${OPENCODE_GLOBAL_SKILLS_DIR}/api-gen/SKILL.md`)).toBe(
+    expect(rewrite(`${OPENCODE_SKILLS_DIR}/api-gen/SKILL.md`)).toBe(
       `${OPENCODE_GLOBAL_SKILLS_DIR}/api-gen/SKILL.md`,
     );
   });
@@ -160,12 +168,18 @@ describe('opencode global layout — capabilities', () => {
       OPENCODE_GLOBAL_AGENTS_DIR,
       OPENCODE_GLOBAL_SKILLS_DIR,
       OPENCODE_GLOBAL_CONFIG_FILE,
+      '.config/opencode/opencode.jsonc',
+      OPENCODE_RULES_DIR,
+      OPENCODE_COMMANDS_DIR,
+      OPENCODE_AGENTS_DIR,
+      OPENCODE_SKILLS_DIR,
     ]);
   });
 });
 
 describe('opencode global frontmatter preservation', () => {
-  const TEST_DIR = join(tmpdir(), 'am-opencode-global-fm');
+  const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-opencode-global-fm-'));
+  afterAll(() => rmSync(TEST_DIR, { recursive: true, force: true }));
 
   function makeGlobalConfig(): ValidatedConfig {
     return {
@@ -210,13 +224,16 @@ describe('opencode global frontmatter preservation', () => {
       scope: 'global',
     });
 
-    const skill = results.find(
-      (r) => r.target === 'opencode' && r.path === '.opencode/skills/debugging/SKILL.md',
-    );
-    expect(skill).toBeDefined();
-    expect(skill!.content).toContain('name: debugging');
-    expect(skill!.content).toContain('description: Debug workflow');
-    expect(skill!.content).toContain('# Debugging');
+    const content =
+      '---\nname: debugging\ndescription: Debug workflow\n---\n\n# Debugging\n\nReproduce first.';
+    expect(
+      results
+        .map(({ target, path, content: text }) => ({ target, path, content: text }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    ).toEqual([
+      { target: 'opencode', path: '.agents/skills/debugging/SKILL.md', content },
+      { target: 'opencode', path: '.config/opencode/skills/debugging/SKILL.md', content },
+    ]);
   });
 
   it('preserves rule frontmatter in global mode', async () => {
@@ -238,7 +255,9 @@ describe('opencode global frontmatter preservation', () => {
       scope: 'global',
     });
 
-    const rule = results.find((r) => r.target === 'opencode' && r.path === '.opencode/rules/ts.md');
+    const rule = results.find(
+      (r) => r.target === 'opencode' && r.path === '.config/opencode/rules/ts.md',
+    );
     expect(rule).toBeDefined();
     expect(rule!.content).toContain('description: TypeScript standards');
     expect(rule!.content).toContain('src/**/*.ts');
@@ -366,7 +385,7 @@ describe('opencode global frontmatter preservation', () => {
     });
 
     const agent = results.find(
-      (r) => r.target === 'opencode' && r.path === '.opencode/agents/locked.md',
+      (r) => r.target === 'opencode' && r.path === '.config/opencode/agents/locked.md',
     );
     expect(agent).toBeDefined();
     expect(agent!.content).toContain('permission:');

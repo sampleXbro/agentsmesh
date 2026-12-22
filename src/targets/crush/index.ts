@@ -5,19 +5,18 @@
  * https://github.com/charmbracelet/crush
  *
  * Generate and import both cover `CRUSH.md` (root rule + embedded non-root
- * rules), `.crush/skills/`, `crush.json` (MCP, hooks, permissions) and
- * `.crushignore`. Global scope moves all four under `~/.config/crush/`, where
- * the ignore file is named `ignore` — extensionless, with no leading dot.
+ * rules), `.crush/commands/`, `.crush/skills/`, `crush.json` (MCP, hooks,
+ * permissions) and `.crushignore`. Global scope moves all of them under
+ * `~/.config/crush/`, where the ignore file is named `ignore` — extensionless,
+ * with no leading dot.
  *
- * Commands and agents are projected as skills via supportsConversion —
- * Crush has no native slash-command or Markdown-file agent format.
+ * Commands are native Markdown files under `.crush/commands/`. Agents are
+ * projected as skills via supportsConversion: Crush has no agent file format.
  */
 
 import { AB_IGNORE, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
-import type { TargetDescriptor, TargetLayout } from '../catalog/target-descriptor.js';
-import { commandSkillDirName } from '../codex-cli/command-skill.js';
-import { projectedAgentSkillDirName } from '../projection/projected-agent-skill.js';
+import type { TargetDescriptor } from '../catalog/target-descriptor.js';
 import {
   generateRules,
   generateSkills,
@@ -28,7 +27,7 @@ import {
   generateCommands,
   generateAgents,
 } from './generator.js';
-import { mirrorSkillsToAgents } from '../catalog/skill-mirror.js';
+import { globalLayout, project } from './layout.js';
 import { importFromCrush } from './importer.js';
 import { lintRules } from './linter.js';
 import { lintCommands } from './lint.js';
@@ -38,6 +37,8 @@ import {
   CRUSH_TARGET,
   CRUSH_ROOT_FILE,
   CRUSH_SKILLS_DIR,
+  CRUSH_COMMANDS_DIR,
+  CRUSH_GLOBAL_COMMANDS_DIR,
   CRUSH_CONFIG_FILE,
   CRUSH_IGNORE,
   CRUSH_GLOBAL_ROOT_FILE,
@@ -60,66 +61,10 @@ export const target: TargetGenerators = {
   importFrom: importFromCrush,
 };
 
-const project: TargetLayout = {
-  rootInstructionPath: CRUSH_ROOT_FILE,
-  skillDir: CRUSH_SKILLS_DIR,
-  managedOutputs: {
-    dirs: [CRUSH_SKILLS_DIR],
-    files: [CRUSH_ROOT_FILE, CRUSH_IGNORE],
-    // Crush's own config file: providers, models and LSP settings the user
-    // owns sit beside the keys agentsmesh writes.
-    coOwnedFiles: [CRUSH_CONFIG_FILE],
-  },
-  paths: {
-    rulePath(_slug) {
-      return CRUSH_ROOT_FILE;
-    },
-    commandPath(name) {
-      return `${CRUSH_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
-    },
-    agentPath(name) {
-      return `${CRUSH_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
-    },
-  },
-};
-
-const globalLayout: TargetLayout = {
-  rootInstructionPath: CRUSH_GLOBAL_ROOT_FILE,
-  skillDir: CRUSH_GLOBAL_SKILLS_DIR,
-  managedOutputs: {
-    dirs: [CRUSH_GLOBAL_SKILLS_DIR],
-    files: [CRUSH_GLOBAL_ROOT_FILE, CRUSH_GLOBAL_IGNORE],
-    coOwnedFiles: [CRUSH_GLOBAL_CONFIG_FILE],
-  },
-  rewriteGeneratedPath(path) {
-    if (path === CRUSH_ROOT_FILE) return CRUSH_GLOBAL_ROOT_FILE;
-    if (path === CRUSH_CONFIG_FILE) return CRUSH_GLOBAL_CONFIG_FILE;
-    if (path === CRUSH_IGNORE) return CRUSH_GLOBAL_IGNORE;
-    if (path.startsWith(`${CRUSH_SKILLS_DIR}/`)) {
-      return path.replace(`${CRUSH_SKILLS_DIR}/`, `${CRUSH_GLOBAL_SKILLS_DIR}/`);
-    }
-    return path;
-  },
-  mirrorGlobalPath(path, activeTargets) {
-    return mirrorSkillsToAgents(path, CRUSH_GLOBAL_SKILLS_DIR, activeTargets);
-  },
-  paths: {
-    rulePath(_slug) {
-      return CRUSH_GLOBAL_ROOT_FILE;
-    },
-    commandPath(name) {
-      return `${CRUSH_GLOBAL_SKILLS_DIR}/${commandSkillDirName(name)}/SKILL.md`;
-    },
-    agentPath(name) {
-      return `${CRUSH_GLOBAL_SKILLS_DIR}/${projectedAgentSkillDirName(name)}/SKILL.md`;
-    },
-  },
-};
-
 const capabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
-  commands: 'embedded',
+  commands: 'native',
   agents: 'none',
   skills: 'native',
   mcp: 'native',
@@ -131,7 +76,7 @@ const capabilities: TargetCapabilities = {
 const globalCapabilities: TargetCapabilities = {
   rules: 'native',
   additionalRules: 'embedded',
-  commands: 'embedded',
+  commands: 'native',
   agents: 'none',
   skills: 'native',
   mcp: 'native',
@@ -154,7 +99,7 @@ export const descriptor = {
     'No Crush config found (CRUSH.md, .crush/skills/, crush.json, or .crushignore).',
   lintRules,
   lint: { commands: lintCommands },
-  supportsConversion: { commands: true, agents: true },
+  supportsConversion: { agents: true },
   project,
   globalSupport: {
     capabilities: globalCapabilities,
@@ -162,6 +107,7 @@ export const descriptor = {
       CRUSH_GLOBAL_ROOT_FILE,
       CRUSH_GLOBAL_CONFIG_FILE,
       CRUSH_GLOBAL_SKILLS_DIR,
+      CRUSH_GLOBAL_COMMANDS_DIR,
       CRUSH_GLOBAL_IGNORE,
     ],
     layout: globalLayout,
@@ -196,7 +142,13 @@ export const descriptor = {
     },
   },
   buildImportPaths: buildCrushImportPaths,
-  detectionPaths: [CRUSH_ROOT_FILE, CRUSH_CONFIG_FILE, CRUSH_SKILLS_DIR, CRUSH_IGNORE],
+  detectionPaths: [
+    CRUSH_ROOT_FILE,
+    CRUSH_CONFIG_FILE,
+    CRUSH_SKILLS_DIR,
+    CRUSH_COMMANDS_DIR,
+    CRUSH_IGNORE,
+  ],
   sharedArtifacts: {
     '.crush/skills/': 'owner',
   },

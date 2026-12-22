@@ -11,6 +11,7 @@ import {
   generateIgnore,
   generatePermissions,
 } from './generator.js';
+import { finishKiroHooks } from './hook-dedupe.js';
 import { projectLayout, globalLayout } from './layout.js';
 import { emitKiroAgentPermissions, generateKiroGlobalPermissions } from './permissions-generate.js';
 import { importFromKiro } from './importer.js';
@@ -57,7 +58,7 @@ const globalCapabilities: TargetCapabilities = {
   agents: 'native',
   skills: 'native',
   mcp: 'native',
-  hooks: 'partial',
+  hooks: 'native',
   ignore: 'native',
   permissions: 'native',
 };
@@ -87,6 +88,8 @@ export const descriptor = {
   emptyImportMessage:
     'No Kiro config found (AGENTS.md, .kiro/steering, .kiro/skills, .kiro/agents, .kiro/hooks, .kiro/settings/mcp.json, or .kiroignore).',
   supportsConversion: { commands: true },
+  postProcessHookOutputs: finishKiroHooks,
+  copiesHookScripts: false,
   lintRules,
   lint: {
     hooks: lintHooks,
@@ -104,6 +107,7 @@ export const descriptor = {
       KIRO_GLOBAL_MCP_FILE,
       KIRO_GLOBAL_IGNORE,
       KIRO_GLOBAL_PERMISSIONS_FILE,
+      KIRO_HOOKS_DIR,
     ],
     layout: globalLayout,
     scopeExtras: generateKiroGlobalPermissions,

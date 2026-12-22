@@ -1,9 +1,8 @@
 /**
- * Generate Cline config files from canonical sources.
- * Cline (standalone CLI) uses .cline/rules (rules), .clineignore (project-only
- * ignore), .cline/mcp.json (project-only MCP), .cline/skills (skills),
- * .cline/agents.yaml (agents), and .clinerules/workflows (commands — an
- * IDE-era path not covered by the CLI reference, kept unchanged).
+ * Generate Cline config files from canonical sources: .cline/rules, .cline/skills,
+ * .cline/hooks, .cline/agents, .clineignore (project only), the global MCP settings
+ * file (global only), and .clinerules/workflows (commands — an IDE-era path not
+ * covered by the CLI reference, kept unchanged).
  */
 
 import { NO_OUTPUTS } from '../catalog/no-outputs.js';
@@ -15,11 +14,12 @@ import type { GenerateFeatureContext } from '../catalog/target.interface.js';
 import {
   CLINE_RULES_DIR,
   CLINE_AGENTS_MD,
+  CLINE_GLOBAL_MCP_SETTINGS,
   CLINE_IGNORE,
-  CLINE_MCP_SETTINGS,
   CLINE_SKILLS_DIR,
   CLINE_WORKFLOWS_DIR,
 } from './constants.js';
+import { mapCanonicalServerToCline } from './mcp-mapper.js';
 
 export { generateAgents } from './agent-generator.js';
 export { generateHooks } from './hook-generator.js';
@@ -106,24 +106,20 @@ export function generateIgnore(
   return [{ path: CLINE_IGNORE, content }];
 }
 
-/**
- * Generate .cline/mcp.json from canonical MCP config.
- * Cline uses mcpServers format compatible with canonical.
- * Project-only: the CLI reference documents `.cline/mcp.json` only under the
- * project-level `.cline/` tree — no global MCP path is documented.
- *
- * @param canonical - Loaded canonical files
- * @param ctx - Feature context (scope-gated: project only)
- * @returns Array with single output, or [] if no MCP or global scope
- */
+/** Cline reads MCP servers only from its global settings file. */
 export function generateMcp(
   canonical: CanonicalFiles,
   ctx?: GenerateFeatureContext,
 ): RulesOutput[] {
-  if (ctx?.scope === 'global') return [];
+  if (ctx?.scope !== 'global') return [];
   if (!canonical.mcp || Object.keys(canonical.mcp.mcpServers).length === 0) return [];
-  const content = JSON.stringify({ mcpServers: canonical.mcp.mcpServers }, null, 2);
-  return [{ path: CLINE_MCP_SETTINGS, content }];
+  const mcpServers = Object.fromEntries(
+    Object.entries(canonical.mcp.mcpServers).map(([name, server]) => [
+      name,
+      mapCanonicalServerToCline(server),
+    ]),
+  );
+  return [{ path: CLINE_GLOBAL_MCP_SETTINGS, content: JSON.stringify({ mcpServers }, null, 2) }];
 }
 
 export const generatePermissions = NO_OUTPUTS;

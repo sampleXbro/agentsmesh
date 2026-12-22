@@ -165,6 +165,8 @@ describe('generateAgents (junie)', () => {
     expect(parsed.frontmatter.description).toBe('Performs code reviews');
     expect(parsed.frontmatter.tools).toEqual(['Read', 'Grep']);
     expect(parsed.frontmatter.model).toBe('gpt-5');
+    expect(parsed.frontmatter.maxTurns).toBe(8);
+    expect(parsed.frontmatter.mcpServers).toEqual(['context7']);
     expect(parsed.body).toContain('Review changes and call out risks.');
   });
 });

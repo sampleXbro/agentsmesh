@@ -50,6 +50,9 @@ export interface RemovedOutputsArgs {
 
 type Predicate = (rel: string) => boolean;
 
+/** Record of the hook groups agentsmesh wrote, next to the hooks file it is about. */
+const HOOK_OWNERSHIP_FILE = '.agentsmesh-hook-ownership.json';
+
 const CONFIG_FILES: ReadonlySet<string> = new Set(['agentsmesh.yaml', 'agentsmesh.local.yaml']);
 
 function normalize(path: string): string {
@@ -61,6 +64,10 @@ function isUsable(rel: string): boolean {
   if (rel === '.' || rel.startsWith('../') || rel === '..') return false;
   if (rel.startsWith('/') || rel.endsWith('/') || /^[a-zA-Z]:/.test(rel)) return false;
   return !CONFIG_FILES.has(rel) && !rel.split('/').includes('.agentsmesh');
+}
+
+function isHookOwnership(rel: string): boolean {
+  return posix.basename(rel) === HOOK_OWNERSHIP_FILE;
 }
 
 async function insideRoot(root: string, rel: string): Promise<boolean> {
@@ -84,7 +91,8 @@ async function currentChecksum(abs: string): Promise<string | null> {
   }
 }
 
-function managedByConfigured(targets: readonly string[], scope: TargetLayoutScope): Predicate {
+/** True for a path that one of `targets` manages. */
+export function managedByTargets(targets: readonly string[], scope: TargetLayoutScope): Predicate {
   const files = new Set<string>();
   const dirs: string[] = [];
   for (const target of targets) {
@@ -108,7 +116,7 @@ function sharedByAnyTarget(scope: TargetLayoutScope): Predicate {
 
 export async function planRemovedOutputs(args: RemovedOutputsArgs): Promise<RemovedOutputsPlan> {
   const expected = new Set(args.expectedPaths.map(normalize));
-  const sweptElsewhere = managedByConfigured(args.configuredTargets, args.scope);
+  const sweptElsewhere = managedByTargets(args.configuredTargets, args.scope);
   const isShared = sharedByAnyTarget(args.scope);
   const seen = new Set<string>();
   const stale: string[] = [];
@@ -125,7 +133,13 @@ export async function planRemovedOutputs(args: RemovedOutputsArgs): Promise<Remo
     else if (current !== locked) kept.push({ path: rel, reason: 'edited' });
     else stale.push(rel);
   }
-  return { stale: stale.sort(), kept: kept.sort((a, b) => (a.path < b.path ? -1 : 1)) };
+  const keptDirs = new Set(kept.map(({ path }) => posix.dirname(path)));
+  return {
+    // Our hooks stay in a kept file, so the record that tells which ones they are
+    // stays too; otherwise a target that comes back could never replace them.
+    stale: stale.filter((rel) => !isHookOwnership(rel) || !keptDirs.has(posix.dirname(rel))).sort(),
+    kept: kept.sort((a, b) => (a.path < b.path ? -1 : 1)),
+  };
 }
 
 /** Walks up from `relDir`; `rmdir` only succeeds on an empty directory, and the root is never reached. */

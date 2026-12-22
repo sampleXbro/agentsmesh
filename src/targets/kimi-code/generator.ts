@@ -80,7 +80,7 @@ export function generateSkills(canonical: CanonicalFiles): KimiCodeOutput[] {
 export function generateCommands(canonical: CanonicalFiles): KimiCodeOutput[] {
   return canonical.commands.map((command) => ({
     path: `${KIMI_CODE_SKILLS_DIR}/${commandSkillDirName(command.name)}/SKILL.md`,
-    content: serializeCommandSkill(command),
+    content: serializeCommandSkill(command, { disableModelInvocation: true }),
   }));
 }
 

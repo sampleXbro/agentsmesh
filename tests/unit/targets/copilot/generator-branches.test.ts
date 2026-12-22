@@ -6,7 +6,6 @@
  *   - generateRules ruleSlug `_root` rename branch (when non-root rule named _root).
  *   - generateAgents: tools list omitted vs. present, model omitted, mcpServers omitted.
  *   - generateSkills: skill body whitespace-only.
- *   - renderCopilotGlobalInstructions: header from description vs. plain body, root
  *     body whitespace-only skipped, target filter dropping non-copilot rules.
  *   - generateHooks: timeout undefined branch and unsupported event branch.
  */
@@ -17,7 +16,6 @@ import {
   generateAgents,
   generateSkills,
   generateHooks,
-  renderCopilotGlobalInstructions,
 } from '../../../../src/targets/copilot/generator.js';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
 import {
@@ -161,104 +159,6 @@ describe('generateRules (copilot) — branch coverage', () => {
     const out = generateRules(canonical);
     expect(out.find((r) => r.path === COPILOT_INSTRUCTIONS)).toBeUndefined();
     expect(out.find((r) => r.path.endsWith('/x.instructions.md'))).toBeDefined();
-  });
-});
-
-describe('renderCopilotGlobalInstructions — branch coverage', () => {
-  it('returns empty string when there are no rules', () => {
-    expect(renderCopilotGlobalInstructions(makeCanonical())).toBe('');
-  });
-
-  it('skips root rule when its body is whitespace-only', () => {
-    const canonical = makeCanonical({
-      rules: [
-        {
-          source: '/p/.agentsmesh/rules/_root.md',
-          root: true,
-          targets: [],
-          description: 'should be skipped',
-          globs: [],
-          body: '   \n  \t\n',
-        },
-        {
-          source: '/p/.agentsmesh/rules/x.md',
-          root: false,
-          targets: [],
-          description: 'X',
-          globs: [],
-          body: 'X body',
-        },
-      ],
-    });
-    const out = renderCopilotGlobalInstructions(canonical);
-    expect(out).not.toContain('should be skipped');
-    expect(out).toContain('X body');
-  });
-
-  it('skips non-root rules whose body is whitespace-only', () => {
-    const canonical = makeCanonical({
-      rules: [
-        {
-          source: '/p/.agentsmesh/rules/blank.md',
-          root: false,
-          targets: [],
-          description: 'Blank',
-          globs: [],
-          body: '   \n',
-        },
-      ],
-    });
-    expect(renderCopilotGlobalInstructions(canonical)).toBe('');
-  });
-
-  it('drops non-root rules whose targets exclude copilot', () => {
-    const canonical = makeCanonical({
-      rules: [
-        {
-          source: '/p/.agentsmesh/rules/x.md',
-          root: false,
-          targets: ['cursor', 'windsurf'],
-          description: 'X',
-          globs: [],
-          body: 'X body',
-        },
-      ],
-    });
-    expect(renderCopilotGlobalInstructions(canonical)).toBe('');
-  });
-
-  it('emits plain body without a header when description is empty', () => {
-    const canonical = makeCanonical({
-      rules: [
-        {
-          source: '/p/.agentsmesh/rules/plain.md',
-          root: false,
-          targets: [],
-          description: '',
-          globs: [],
-          body: 'Plain body.',
-        },
-      ],
-    });
-    const out = renderCopilotGlobalInstructions(canonical);
-    expect(out).toBe('Plain body.');
-    expect(out.startsWith('## ')).toBe(false);
-  });
-
-  it('emits `## description` header when description is set', () => {
-    const canonical = makeCanonical({
-      rules: [
-        {
-          source: '/p/.agentsmesh/rules/h.md',
-          root: false,
-          targets: [],
-          description: 'Header',
-          globs: [],
-          body: 'Body.',
-        },
-      ],
-    });
-    expect(renderCopilotGlobalInstructions(canonical)).toBe('## Header\n\nBody.');
   });
 });
 

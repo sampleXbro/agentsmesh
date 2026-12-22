@@ -114,11 +114,11 @@ describe('builtin targets', () => {
         '.github/instructions/typescript.instructions.md',
         'global',
       ),
-    ).toBe('.copilot/copilot-instructions.md');
+    ).toBe('.copilot/instructions/typescript.instructions.md');
 
     expect(rewriteGeneratedOutputPath('gemini-cli', '.geminiignore', 'global')).toBeNull();
-    expect(
-      rewriteGeneratedOutputPath('antigravity', '.agents/rules/typescript.md', 'global'),
-    ).toBeNull();
+    expect(rewriteGeneratedOutputPath('antigravity', '.agents/rules/typescript.md', 'global')).toBe(
+      '.gemini/config/rules/typescript.md',
+    );
   });
 });

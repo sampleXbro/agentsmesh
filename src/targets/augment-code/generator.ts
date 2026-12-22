@@ -42,10 +42,13 @@ export type AugmentCodeOutput = FeatureGeneratorOutput;
  */
 function ruleFrontmatter(rule: CanonicalRule): Record<string, unknown> {
   const fm: Record<string, unknown> = {};
-  if (rule.globs.length > 0 || rule.trigger === 'manual' || rule.trigger === 'model_decision') {
-    // Manual and model_decision become agent_requested; glob-triggered also
-    fm.type = 'agent_requested';
+  if (rule.trigger === 'manual') {
+    fm.type = 'manual';
     if (rule.description) fm.description = rule.description;
+    if (rule.globs.length > 0) fm.globs = rule.globs;
+  } else if (rule.globs.length > 0 || rule.trigger === 'model_decision') {
+    fm.type = 'agent_requested';
+    fm.description = rule.description || basename(rule.source, '.md');
     if (rule.globs.length > 0) fm.globs = rule.globs;
   } else {
     fm.type = 'always_apply';

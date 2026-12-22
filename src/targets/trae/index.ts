@@ -7,13 +7,12 @@ import {
   generateMcp,
   generateIgnore,
   generateCommands,
-  generateHooks,
 } from './generator.js';
 import { mirrorSkillsToAgents } from '../catalog/skill-mirror.js';
 import { importFromTrae } from './importer.js';
 import { mergeTraeOutput } from './merge.js';
 import { lintRules } from './linter.js';
-import { lintPermissions } from './lint.js';
+import { lintHooks, lintIgnore, lintPermissions } from './lint.js';
 import { traeScopeExtras } from './scope-extras.js';
 import { buildTraeImportPaths } from '../../core/reference/import-map-builders.js';
 import { traeImporterSpec } from './importer-spec.js';
@@ -29,7 +28,9 @@ import {
   TRAE_MCP_FILE,
   TRAE_IGNORE,
   TRAE_HOOKS_FILE,
+  TRAE_HOOK_OWNERSHIP,
   TRAE_GLOBAL_HOOKS_FILE,
+  TRAE_LEGACY_GLOBAL_HOOKS_FILE,
   TRAE_GLOBAL_RULES_DIR,
   TRAE_GLOBAL_ROOT_RULE,
   TRAE_GLOBAL_SKILLS_DIR,
@@ -47,7 +48,6 @@ export const target: TargetGenerators = {
   generateSkills,
   generateMcp,
   generateIgnore,
-  generateHooks,
   importFrom: importFromTrae,
 };
 
@@ -56,7 +56,7 @@ const project: TargetLayout = {
   skillDir: TRAE_SKILLS_DIR,
   managedOutputs: {
     dirs: [TRAE_RULES_DIR, TRAE_AGENTS_DIR, TRAE_COMMANDS_DIR, TRAE_SKILLS_DIR],
-    files: [TRAE_IGNORE],
+    files: [TRAE_IGNORE, TRAE_HOOK_OWNERSHIP],
     // Trae's MCP panel writes mcp.json and hooks.json is the documented project
     // hook config; agentsmesh owns only its keys inside each (see merge.ts).
     coOwnedFiles: [TRAE_MCP_FILE, TRAE_HOOKS_FILE],
@@ -85,8 +85,8 @@ const globalLayout: TargetLayout = {
       TRAE_GLOBAL_SKILLS_DIR,
       TRAE_GLOBAL_AGENTS_SKILLS_DIR,
     ],
-    files: [TRAE_GLOBAL_ROOT_RULE],
-    coOwnedFiles: [TRAE_GLOBAL_MCP_FILE, TRAE_GLOBAL_HOOKS_FILE],
+    files: [TRAE_GLOBAL_ROOT_RULE, TRAE_HOOK_OWNERSHIP],
+    coOwnedFiles: [TRAE_GLOBAL_MCP_FILE, TRAE_GLOBAL_HOOKS_FILE, TRAE_LEGACY_GLOBAL_HOOKS_FILE],
   },
   rewriteGeneratedPath(path) {
     // Transform .trae/rules/project_rules.md → .trae/user_rules/rules.md
@@ -110,10 +110,6 @@ const globalLayout: TargetLayout = {
     }
     if (path.startsWith(`${TRAE_COMMANDS_DIR}/`)) {
       return path.replace(`${TRAE_COMMANDS_DIR}/`, `${TRAE_GLOBAL_COMMANDS_DIR}/`);
-    }
-    // Transform .trae/hooks.json → .trae-cn/hooks.json (global config dir)
-    if (path === TRAE_HOOKS_FILE) {
-      return TRAE_GLOBAL_HOOKS_FILE;
     }
     if (path === TRAE_IGNORE) {
       return null;
@@ -150,12 +146,7 @@ const globalCapabilities: TargetCapabilities = {
   // scopeExtras and imported back. Project scope stays 'none': Trae has no
   // project-tier permission file at all.
   //
-  // 'partial', not 'native': Trae writes this file itself (folder grants, "Add
-  // to allowlist"), so agentsmesh only adds to it and a removed canonical entry
-  // does not disappear from it; blanket tool toggles, denied/asked paths and MCP
-  // tool names have no key at all; and the per-rule shape inside `commandRules`
-  // is not documented anywhere public (docs.trae.ai/ide/permission-and-approval
-  // and docs.trae.cn/work_permission-and-approval both print `commandRules: {}`).
+  // The documented flat format still cannot express every canonical tool policy.
   permissions: 'partial',
 };
 
@@ -177,14 +168,15 @@ export const descriptor = {
     skills: 'native',
     mcp: 'native',
     hooks: 'native',
-    ignore: 'native',
+    ignore: 'partial',
     permissions: 'none',
   },
   emptyImportMessage:
     'No Trae config found (.trae/rules/project_rules.md, .trae/rules/*.md, .trae/skills/, .trae/mcp.json, or .trae/.ignore).',
   lintRules,
-  lint: { permissions: lintPermissions },
+  lint: { permissions: lintPermissions, hooks: lintHooks, ignore: lintIgnore },
   project,
+  projectScopeExtras: traeScopeExtras,
   globalSupport: {
     capabilities: globalCapabilities,
     detectionPaths: [
@@ -193,11 +185,13 @@ export const descriptor = {
       TRAE_GLOBAL_SKILLS_DIR,
       TRAE_GLOBAL_MCP_FILE,
       TRAE_GLOBAL_PERMISSIONS_FILE,
+      TRAE_GLOBAL_HOOKS_FILE,
+      TRAE_LEGACY_GLOBAL_HOOKS_FILE,
     ],
     layout: globalLayout,
     scopeExtras: traeScopeExtras,
   },
   importer: traeImporterSpec,
   buildImportPaths: buildTraeImportPaths,
-  detectionPaths: [TRAE_RULES_DIR, TRAE_MCP_FILE, TRAE_PROJECT_RULES],
+  detectionPaths: [TRAE_RULES_DIR, TRAE_MCP_FILE, TRAE_PROJECT_RULES, TRAE_HOOKS_FILE],
 } satisfies TargetDescriptor;

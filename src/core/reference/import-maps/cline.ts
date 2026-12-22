@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { parse as yamlParse } from 'yaml';
 import { pathApi } from '../../path-helpers.js';
@@ -7,6 +7,10 @@ import {
   CLINE_AGENTS_DIR,
   CLINE_AGENTS_FILE,
   CLINE_GLOBAL_RULES_DIR,
+  CLINE_GLOBAL_RULES_DIR_LEGACY,
+  CLINE_GLOBAL_SKILLS_DIR_LEGACY,
+  CLINE_GLOBAL_AGENTS_MD,
+  CLINE_GLOBAL_MCP_SETTINGS,
   CLINE_GLOBAL_WORKFLOWS_DIR,
   CLINE_GLOBAL_SKILLS_DIR,
   CLINE_RULES_DIR,
@@ -18,7 +22,7 @@ import { AB_AGENTS, AB_COMMANDS, AB_RULES } from './constants.js';
 
 /**
  * Add import path mappings for `.cline/agents.yaml` (the combined YAML file
- * that all agents are generated into). Reads the YAML, extracts agent names,
+ * earlier versions generated all agents into). Reads the YAML, extracts agent names,
  * and maps the combined file path to each canonical agent's `.agentsmesh/agents/<name>.md`.
  * When multiple agents exist the last entry wins in the Map — this is a
  * best-effort for cross-file link rewriting; the actual agent files are
@@ -53,15 +57,27 @@ export async function buildClineImportPaths(
   projectRoot: string,
   scope: TargetLayoutScope = 'project',
 ): Promise<void> {
+  await addClineAgentsYamlMappings(refs, projectRoot);
+  for (const absPath of await listFiles(projectRoot, CLINE_AGENTS_DIR)) {
+    const extension = extname(absPath);
+    if (!['.yaml', '.yml', '.md'].includes(extension)) continue;
+    addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, extension);
+  }
   if (scope === 'global') {
-    for (const absPath of await listFiles(projectRoot, CLINE_GLOBAL_RULES_DIR)) {
-      addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_RULES, '.md');
+    refs.set(CLINE_GLOBAL_AGENTS_MD, `${AB_RULES}/_root.md`);
+    refs.set(CLINE_GLOBAL_MCP_SETTINGS, '.agentsmesh/mcp.json');
+    for (const dir of [CLINE_GLOBAL_RULES_DIR, CLINE_GLOBAL_RULES_DIR_LEGACY]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_RULES, '.md');
+      }
     }
     for (const absPath of await listFiles(projectRoot, CLINE_GLOBAL_WORKFLOWS_DIR)) {
       addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
     }
-    for (const absPath of await listFiles(projectRoot, CLINE_GLOBAL_SKILLS_DIR)) {
-      addSkillLikeMapping(refs, rel(projectRoot, absPath), CLINE_GLOBAL_SKILLS_DIR);
+    for (const dir of [CLINE_GLOBAL_SKILLS_DIR, CLINE_GLOBAL_SKILLS_DIR_LEGACY, '.agents/skills']) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSkillLikeMapping(refs, rel(projectRoot, absPath), dir);
+      }
     }
     return;
   }
@@ -76,12 +92,6 @@ export async function buildClineImportPaths(
   }
   for (const absPath of await listFiles(projectRoot, CLINE_WORKFLOWS_DIR)) {
     addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
-  }
-  // Primary agents format: combined `.cline/agents.yaml` (current)
-  await addClineAgentsYamlMappings(refs, projectRoot);
-  // Fallback: legacy per-agent `.cline/agents/<name>.md` directory format
-  for (const absPath of await listFiles(projectRoot, CLINE_AGENTS_DIR)) {
-    addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, '.md');
   }
   for (const absPath of await listFiles(projectRoot, CLINE_SKILLS_DIR)) {
     addSkillLikeMapping(refs, rel(projectRoot, absPath), CLINE_SKILLS_DIR);

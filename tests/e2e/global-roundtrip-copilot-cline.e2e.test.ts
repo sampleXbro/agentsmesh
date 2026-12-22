@@ -203,45 +203,25 @@ describe('global mode round-trip: Cline', () => {
     const gen = await runCli('generate --global --targets cline', projectDir);
     expect(gen.exitCode).toBe(0);
 
-    // 1. Rules (CLI docs: ~/.cline/data/settings/rules/)
-    fileExists(join(homeDir, '.cline', 'data', 'settings', 'rules', 'python.md'));
-    fileContains(
-      join(homeDir, '.cline', 'data', 'settings', 'rules', 'python.md'),
-      'Use type hints',
+    // 1. Rules (CLI docs: ~/.cline/rules/)
+    fileExists(join(homeDir, '.cline', 'rules', 'python.md'));
+    fileContains(join(homeDir, '.cline', 'rules', 'python.md'), 'Use type hints');
+    expect(markdownFrontmatter(join(homeDir, '.cline', 'rules', 'python.md')).description).toBe(
+      'Python',
     );
-    expect(
-      markdownFrontmatter(join(homeDir, '.cline', 'data', 'settings', 'rules', 'python.md'))
-        .description,
-    ).toBe('Python');
 
     // 2. Workflows/commands (docs: ~/Documents/Cline/Workflows/ — unaffected by this fix)
     fileExists(join(homeDir, 'Documents', 'Cline', 'Workflows', 'review.md'));
     fileContains(join(homeDir, 'Documents', 'Cline', 'Workflows', 'review.md'), 'Review code');
     markdownHasNoFrontmatter(join(homeDir, 'Documents', 'Cline', 'Workflows', 'review.md'));
 
-    // 3. Skills (CLI docs: ~/.cline/data/settings/skills/<skill>/SKILL.md)
-    fileExists(join(homeDir, '.cline', 'data', 'settings', 'skills', 'cline-skill', 'SKILL.md'));
-    fileContains(
-      join(homeDir, '.cline', 'data', 'settings', 'skills', 'cline-skill', 'SKILL.md'),
-      'Cline helper',
-    );
+    // 3. Skills (CLI docs: ~/.cline/skills/<skill>/SKILL.md)
+    fileExists(join(homeDir, '.cline', 'skills', 'cline-skill', 'SKILL.md'));
+    fileContains(join(homeDir, '.cline', 'skills', 'cline-skill', 'SKILL.md'), 'Cline helper');
     expect(
-      markdownFrontmatter(
-        join(homeDir, '.cline', 'data', 'settings', 'skills', 'cline-skill', 'SKILL.md'),
-      ).name,
+      markdownFrontmatter(join(homeDir, '.cline', 'skills', 'cline-skill', 'SKILL.md')).name,
     ).toBe('cline-skill');
-    fileExists(
-      join(
-        homeDir,
-        '.cline',
-        'data',
-        'settings',
-        'skills',
-        'cline-skill',
-        'references',
-        'workflow.md',
-      ),
-    );
+    fileExists(join(homeDir, '.cline', 'skills', 'cline-skill', 'references', 'workflow.md'));
 
     // 4. Skills mirror (docs: ~/.agents/skills/)
     fileExists(join(homeDir, '.agents', 'skills', 'cline-skill', 'SKILL.md'));
@@ -255,25 +235,20 @@ describe('global mode round-trip: Cline', () => {
     fileNotExists(join(homeDir, '.clineignore'));
 
     // 7. Hooks (CLI docs: ~/.cline/hooks — same relative path as project scope)
-    fileExists(join(homeDir, '.cline', 'hooks', 'pretooluse-0.sh'));
-    fileContains(join(homeDir, '.cline', 'hooks', 'pretooluse-0.sh'), 'echo hook');
-    fileContains(join(homeDir, '.cline', 'hooks', 'pretooluse-0.sh'), '#!/usr/bin/env bash');
+    fileExists(join(homeDir, '.cline', 'hooks', 'PreToolUse.cjs'));
+    fileContains(join(homeDir, '.cline', 'hooks', 'PreToolUse.cjs'), 'echo hook');
+    fileContains(join(homeDir, '.cline', 'hooks', 'PreToolUse.cjs'), '// agentsmesh-hook-v2:');
     dirFilesExactly(join(homeDir, 'Documents', 'Cline'), ['Workflows/review.md']);
     dirFilesExactly(join(homeDir, '.cline'), [
-      'data/settings/rules/python.md',
-      'data/settings/skills/cline-skill/SKILL.md',
-      'data/settings/skills/cline-skill/references/workflow.md',
-      'hooks/pretooluse-0.sh',
+      'data/settings/cline_mcp_settings.json',
+      'hooks/PreToolUse.cjs',
+      'rules/python.md',
+      'skills/cline-skill/SKILL.md',
+      'skills/cline-skill/references/workflow.md',
     ]);
 
-    // The root rule is never written at global scope (AGENTS.md is suppressed there,
-    // and there is no alternative root-rule destination) — write it directly into the
-    // real global rules dir so the import round-trip below can recover it, mirroring
-    // what a real Cline user's ~/.cline/data/settings/rules/_root.md would contain.
-    writeFileSync(
-      join(homeDir, '.cline', 'data', 'settings', 'rules', '_root.md'),
-      readText(join(canonicalDir, 'rules', '_root.md')),
-    );
+    fileContains(join(homeDir, '.agents', 'AGENTS.md'), 'Cline rules');
+    fileExists(join(homeDir, '.cline', 'data', 'settings', 'cline_mcp_settings.json'));
 
     rmSync(canonicalDir, { recursive: true, force: true });
     mkdirSync(canonicalDir, { recursive: true });
@@ -287,9 +262,8 @@ describe('global mode round-trip: Cline', () => {
     fileContains(join(canonicalDir, 'rules', 'python.md'), 'Use type hints');
     fileExists(join(canonicalDir, 'skills', 'cline-skill', 'SKILL.md'));
     fileExists(join(canonicalDir, 'skills', 'cline-skill', 'references', 'workflow.md'));
-    // MCP and ignore are project-only surfaces — cline's own import doesn't populate
-    // them at global scope, and the agentsmesh MCP server is seeded on project imports only.
-    fileNotExists(join(canonicalDir, 'mcp.json'));
+    fileContains(join(canonicalDir, 'mcp.json'), '"test"');
+    fileContains(join(canonicalDir, 'commands', 'review.md'), 'Review code');
     fileNotExists(join(canonicalDir, 'ignore'));
     // Hooks are emitted globally under ~/.cline/hooks/; Cline import does not read them back yet.
   });

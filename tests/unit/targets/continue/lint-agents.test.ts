@@ -116,15 +116,10 @@ describe('runLint (continue) — agent warnings reach the agents feature', () =>
     expect(diagnostics.filter((d) => d.file === '.agentsmesh/agents/reviewer.md')).toHaveLength(1);
   });
 
-  /**
-   * Known gap: `generators.lint` is feature-independent, so the warning also
-   * fires for a config that never generates agents. Closing it needs a core
-   * `lint.agents` dispatch gated on the agents feature.
-   */
-  it('also warns without the agents feature (no core lint.agents slot yet)', async () => {
+  it('does not warn without the agents feature', async () => {
     const { diagnostics } = await runLint(makeConfig(['rules']), canonical, root);
 
-    expect(diagnostics.filter((d) => d.file === '.agentsmesh/agents/reviewer.md')).toHaveLength(1);
+    expect(diagnostics.filter((d) => d.file === '.agentsmesh/agents/reviewer.md')).toEqual([]);
   });
 
   it('warns at global scope too, where the format is identical', async () => {

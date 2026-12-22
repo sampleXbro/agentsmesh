@@ -13,7 +13,7 @@ import { generateGooseGlobalMcp } from '../../../../src/targets/goose/global-mcp
 import {
   GOOSE_ROOT_FILE,
   GOOSE_SKILLS_DIR,
-  GOOSE_IGNORE,
+  GOOSE_AGENTS_DIR,
   GOOSE_GLOBAL_CONFIG,
   GOOSE_HOOKS_FILE,
   GOOSE_PROJECT_MCP_FILE,
@@ -194,7 +194,7 @@ describe('generateCommands (goose)', () => {
 });
 
 describe('generateAgents (goose)', () => {
-  it('projects agents as skill bundles with agent frontmatter', () => {
+  it('emits native agent fields without pretending per-agent permissions are enforced', () => {
     const canonical = makeCanonical({
       agents: [
         {
@@ -218,13 +218,12 @@ describe('generateAgents (goose)', () => {
     const results = generateAgents(canonical);
 
     expect(results).toHaveLength(1);
-    expect(results[0].path).toBe(`${GOOSE_SKILLS_DIR}/am-agent-reviewer/SKILL.md`);
-    expect(results[0].content).toContain('x-agentsmesh-kind: agent');
-    expect(results[0].content).toContain('x-agentsmesh-name: reviewer');
-    expect(results[0].content).toContain('name: am-agent-reviewer');
+    expect(results[0].path).toBe(`${GOOSE_AGENTS_DIR}/reviewer.md`);
+    expect(results[0].content).toContain('name: reviewer');
     expect(results[0].content).toContain('description: Reviews code for quality');
-    expect(results[0].content).toContain('x-agentsmesh-tools:');
-    expect(results[0].content).toContain('x-agentsmesh-model: sonnet');
+    expect(results[0].content).not.toContain('tools:');
+    expect(results[0].content).not.toContain('permission');
+    expect(results[0].content).toContain('model: sonnet');
     expect(results[0].content).toContain('You review code.');
   });
 
@@ -234,16 +233,9 @@ describe('generateAgents (goose)', () => {
 });
 
 describe('generateIgnore (goose)', () => {
-  it('generates .gooseignore from canonical ignore', () => {
-    const canonical = makeCanonical({
-      ignore: ['.env', 'node_modules/', 'dist/'],
-    });
-
-    const results = generateIgnore(canonical);
-
-    expect(results).toHaveLength(1);
-    expect(results[0].path).toBe(GOOSE_IGNORE);
-    expect(results[0].content).toBe('.env\nnode_modules/\ndist/');
+  it('does not emit retired .gooseignore settings', () => {
+    const canonical = makeCanonical({ ignore: ['.env', 'node_modules/'] });
+    expect(generateIgnore(canonical)).toEqual([]);
   });
 
   it('returns empty when no ignore patterns exist', () => {

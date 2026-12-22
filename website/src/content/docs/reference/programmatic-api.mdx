@@ -35,7 +35,7 @@ const results = await generate(project);
 
 ### `loadProjectContext(projectRoot, options?)`
 
-Loads the same execution context the CLI uses and returns `{ config, canonical, projectRoot, scope, configDir, canonicalDir }`.
+Loads the same execution context the CLI uses and returns `{ config, canonical, projectRoot, scope, configDir, canonicalDir, ownedEntries }`. `ownedEntries` comes from the lock: the entries AgentsMesh wrote into files the user owns too. `generate` needs it to remove a deleted MCP server; without it nothing is removed from such a file.
 
 ```ts
 import {
@@ -110,6 +110,7 @@ const ctx: GenerateContext = {
   projectRoot: process.cwd(),
   scope: 'project',         // or 'global'
   // targetFilter: ['cursor'], // optional whitelist
+  // ownedEntries,             // from loadProjectContext()
 };
 
 const results: GenerateResult[] = await generate(ctx);
@@ -120,9 +121,11 @@ for (const r of results) {
 
 Each `GenerateResult` carries `target`, `path` (relative to `projectRoot`), `content`, `currentContent`, and `status` (`'created' | 'updated' | 'unchanged' | 'skipped'`).
 
+A `'skipped'` result was not written and must not be written by your code either: `skipReason` says why. `notices` holds messages about a result that is written. See [Skipped files](../../cli/generate/#skipped-files).
+
 ### `resolveOutputCollisions(results)`
 
-When two targets emit the same output path with the same content (e.g. Codex CLI and Antigravity both produce `AGENTS.md`), this collapses them into one result. The CLI calls it automatically; expose it for tools that compose multiple `generate()` runs.
+When two targets emit the same output path with the same content (e.g. Codex CLI and Antigravity both produce `AGENTS.md`), this collapses them into one result. Skipped results stay separate and never take part in the merge. The CLI calls it automatically; expose it for tools that compose multiple `generate()` runs.
 
 ## Import
 
@@ -242,6 +245,8 @@ if (!report.inSync) {
 `LockSyncReport.lockedViolations` is the subset of changes that violate `collaboration.lock_features` — useful for distinguishing "drift the team allows" from "drift that should fail CI".
 
 `LockSyncReport.staleTargets` lists enabled targets that a `generate --targets` run left out after the canonical sources changed. Their files were not regenerated, so `inSync` is `false` (and `outputDrift` is `true`) until they are generated again.
+
+`LockSyncReport.outputsSkipped` lists files the last `generate` could not update safely, as `{ path, target, reason }`. They count as `outputDrift`. Like the other output arrays, it is empty when you do not pass `rootBase`.
 
 `LockSyncReport.lockConflict` is `true` when `.lock` still has git conflict markers. Such a lock cannot be read, so `hasLock` is `false` too. Check `lockConflict` first: the fix is `agentsmesh merge`, not `generate`.
 

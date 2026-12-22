@@ -203,7 +203,7 @@ describe('generateSkills (crush)', () => {
 });
 
 describe('generateCommands (crush)', () => {
-  it('projects commands as skills in .crush/skills/', () => {
+  it('emits plain Markdown in the native command directory', () => {
     const canonical = makeCanonical({
       commands: [
         {
@@ -219,15 +219,8 @@ describe('generateCommands (crush)', () => {
     const results = generateCommands(canonical);
 
     expect(results).toHaveLength(1);
-    expect(results[0].path).toBe(`${CRUSH_SKILLS_DIR}/am-command-review/SKILL.md`);
-    expect(results[0].content).toContain('review');
-    const cmd = results.find((r) => r.path.endsWith('SKILL.md'));
-    expect(cmd!.content).toContain('x-agentsmesh-kind: command');
-    expect(cmd!.content).toContain('x-agentsmesh-name: review');
-    expect(cmd!.content).toContain('name: am-command-review');
-    expect(cmd!.content).toContain('description: Review code changes');
-    expect(cmd!.content).toContain('x-agentsmesh-allowed-tools:');
-    expect(cmd!.content).toContain('- Read');
+    expect(results[0].path).toBe('.crush/commands/review.md');
+    expect(results[0].content).toBe('Run code review.');
   });
 
   it('returns empty when no commands exist', () => {

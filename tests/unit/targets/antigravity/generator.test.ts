@@ -31,7 +31,7 @@ function makeCanonical(overrides: Partial<CanonicalFiles> = {}): CanonicalFiles 
 }
 
 describe('generateRules (antigravity)', () => {
-  it('generates root rule as .agents/rules/general.md with plain body only', () => {
+  it('generates root rule as .agents/rules/general.md with a valid always_on trigger', () => {
     const canonical = makeCanonical({
       rules: [
         {
@@ -49,10 +49,10 @@ describe('generateRules (antigravity)', () => {
     expect(results[0]?.path).toBe(ANTIGRAVITY_RULES_ROOT);
     expect(results[0]?.content).toContain('Use TDD.');
     expect(results[0]?.content).not.toContain('root: true');
-    expect(results[0]?.content).not.toContain('---');
+    expect(results[0]?.content).toContain('trigger: always_on');
   });
 
-  it('generates non-root rules as .agents/rules/{slug}.md with plain body', () => {
+  it('generates non-root rules as .agents/rules/{slug}.md with a valid glob trigger', () => {
     const canonical = makeCanonical({
       rules: [
         {
@@ -77,7 +77,8 @@ describe('generateRules (antigravity)', () => {
     const tsRule = results.find((r) => r.path === `${ANTIGRAVITY_RULES_DIR}/typescript.md`);
     expect(tsRule).toBeDefined();
     expect(tsRule!.content).toContain('Use strict TypeScript.');
-    expect(tsRule!.content).not.toContain('globs:');
+    expect(tsRule!.content).toContain('trigger: glob');
+    expect(tsRule!.content).toContain('globs: src/**/*.ts');
   });
 
   it('skips non-root rules targeting other agents only', () => {
@@ -105,7 +106,7 @@ describe('generateRules (antigravity)', () => {
     expect(results.some((r) => r.path.includes('cursor-only'))).toBe(false);
   });
 
-  it('returns empty array when no root rule exists', () => {
+  it('emits additional rules even without a root', () => {
     const canonical = makeCanonical({
       rules: [
         {
@@ -118,7 +119,12 @@ describe('generateRules (antigravity)', () => {
         },
       ],
     });
-    expect(generateRules(canonical)).toHaveLength(0);
+    expect(generateRules(canonical)).toMatchObject([
+      {
+        path: `${ANTIGRAVITY_RULES_DIR}/typescript.md`,
+        content: expect.stringContaining('trigger: always_on'),
+      },
+    ]);
   });
 });
 
@@ -247,7 +253,7 @@ describe('generateHooks (antigravity)', () => {
     expect(generateHooks(makeCanonical({ hooks: {} }))).toHaveLength(0);
   });
 
-  it('emits .agents/hooks.json in Claude Code format', () => {
+  it('emits .agents/hooks.json using a named group and native matcher names', () => {
     const results = generateHooks(
       makeCanonical({
         hooks: { PreToolUse: [{ matcher: '*', command: 'echo hook', type: 'command' }] },
@@ -256,6 +262,33 @@ describe('generateHooks (antigravity)', () => {
     expect(results).toHaveLength(1);
     expect(results[0].path).toBe(ANTIGRAVITY_HOOKS_FILE);
     const parsed = JSON.parse(results[0].content) as Record<string, unknown>;
-    expect(parsed.PreToolUse).toBeDefined();
+    expect(parsed).toEqual({
+      'agentsmesh-generated': {
+        PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'echo hook' }] }],
+      },
+    });
+  });
+
+  it('rounds a fractional timeout up and leaves out one that is not positive', () => {
+    const [output] = generateHooks(
+      makeCanonical({
+        hooks: {
+          PreToolUse: [{ matcher: '', command: 'echo a', timeout: 1.5 }],
+          Stop: [
+            { matcher: '*', command: 'echo b', timeout: 7 },
+            { matcher: '*', command: 'echo c', timeout: 0 },
+          ],
+        },
+      }),
+    );
+    expect(JSON.parse(output!.content)).toEqual({
+      'agentsmesh-generated': {
+        PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'echo a', timeout: 2 }] }],
+        Stop: [
+          { type: 'command', command: 'echo b', timeout: 7 },
+          { type: 'command', command: 'echo c' },
+        ],
+      },
+    });
   });
 });

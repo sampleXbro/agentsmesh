@@ -3,8 +3,7 @@
  *
  * Generation emits:
  *   - `CONVENTIONS.md`    — root rule + embedded additional rules
- *   - `.aider.conf.yml`   — the `read:` wiring for CONVENTIONS.md (project scope
- *     only) plus the hook command keys (both scopes)
+ *   - `.aider.conf.yml`   — convention-file references and hook commands in both scopes
  *   - `.aider/skills/`    — skill bundles
  *   - `.aiderignore`      — ignore patterns
  *
@@ -66,12 +65,11 @@ export const target: TargetGenerators = {
 const project: TargetLayout = {
   rootInstructionPath: AIDER_CONVENTIONS,
   skillDir: AIDER_SKILLS_DIR,
-  // `.aider.conf.yml` is deliberately absent: it is the user's own aider config
-  // (model, keys, editor settings) that agentsmesh only merges keys into, and
-  // stale cleanup deletes every listed file a run does not emit.
+  // User auth, editor settings and unrelated read entries remain co-owned.
   managedOutputs: {
     dirs: [AIDER_SKILLS_DIR],
     files: [AIDER_CONVENTIONS, AIDER_IGNORE],
+    coOwnedFiles: [AIDER_CONF_FILE],
   },
   paths: {
     rulePath(_slug) {
@@ -92,13 +90,13 @@ const globalLayout: TargetLayout = {
   managedOutputs: {
     dirs: [AIDER_GLOBAL_SKILLS_DIR],
     files: [AIDER_GLOBAL_CONVENTIONS, AIDER_GLOBAL_IGNORE],
+    coOwnedFiles: [AIDER_CONF_FILE],
   },
   rewriteGeneratedPath(path) {
     if (path === AIDER_CONVENTIONS) return AIDER_GLOBAL_CONVENTIONS;
     if (path === AIDER_IGNORE) return AIDER_GLOBAL_IGNORE;
     // `.aider.conf.yml` passes through: aider loads it from the home directory
-    // too, so the hook keys land in `~/.aider.conf.yml`. The `read:` wiring is
-    // suppressed at the source (see `generateRules`), not by path.
+    // too. Home conventions are referenced via ~/CONVENTIONS.md.
     if (path.startsWith(`${AIDER_SKILLS_DIR}/`)) {
       return path.replace(`${AIDER_SKILLS_DIR}/`, `${AIDER_GLOBAL_SKILLS_DIR}/`);
     }

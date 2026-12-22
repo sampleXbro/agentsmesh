@@ -65,7 +65,7 @@ Releases are **changesets-driven** — every user-facing change ships a changese
 ## Pull requests
 
 - Keep PRs small and focused on one change.
-- All CI gates must pass: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, `pnpm test:contract`, `pnpm matrix:verify`, `pnpm test:coverage`, and `pnpm audit --prod`.
+- All CI gates must pass: `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:tests`, `pnpm test`, `pnpm test:e2e`, `pnpm catalog:verify`, `pnpm matrix:verify`, `pnpm test:coverage`, and `pnpm audit --prod`. CI also installs the packed tarball and runs the compiled binaries.
 - Include a changeset for any published-surface change (see [Changesets](#changesets)).
 
 ## Reporting bugs

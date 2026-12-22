@@ -92,6 +92,7 @@ export const descriptor = {
   emptyImportMessage:
     'No AugmentCode config found (.augment/rules, .augment/commands, .augment/skills, .augment/settings.json, or .augmentignore).',
   lintRules,
+  preservesManualActivation: true,
   lint: {
     hooks: lintHooks,
   },

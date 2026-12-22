@@ -1,3 +1,4 @@
+import type { TargetLayoutScope } from '../../../targets/catalog/target-descriptor.js';
 import { basename } from 'node:path';
 import { addSimpleFileMapping, addSkillLikeMapping, listFiles, rel } from '../import-map-shared.js';
 import { AB_AGENTS, AB_COMMANDS, AB_RULES } from './constants.js';
@@ -13,7 +14,21 @@ function addCopilotInstructionMapping(refs: Map<string, string>, fromPath: strin
 export async function buildCopilotImportPaths(
   refs: Map<string, string>,
   projectRoot: string,
+  scope: TargetLayoutScope = 'project',
 ): Promise<void> {
+  if (scope === 'global') {
+    refs.set('.copilot/copilot-instructions.md', `${AB_RULES}/_root.md`);
+    for (const absPath of await listFiles(projectRoot, '.copilot/instructions')) {
+      addCopilotInstructionMapping(refs, rel(projectRoot, absPath));
+    }
+    for (const absPath of await listFiles(projectRoot, '.copilot/agents')) {
+      refs.set(rel(projectRoot, absPath), `${AB_AGENTS}/${basename(absPath, '.agent.md')}.md`);
+    }
+    for (const absPath of await listFiles(projectRoot, '.copilot/skills')) {
+      addSkillLikeMapping(refs, rel(projectRoot, absPath), '.copilot/skills');
+    }
+    return;
+  }
   refs.set('.github/copilot-instructions.md', `${AB_RULES}/_root.md`);
   for (const absPath of await listFiles(projectRoot, '.github/copilot')) {
     refs.set(rel(projectRoot, absPath), `${AB_RULES}/${basename(absPath, '.instructions.md')}.md`);

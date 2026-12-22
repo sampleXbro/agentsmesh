@@ -7,6 +7,7 @@ import { loadProjectContext } from '../../public/engine.js';
 import { generate as runEngine } from '../../core/generate/engine.js';
 import { computeDiff } from '../../core/differ.js';
 import type { DiffData } from '../command-result.js';
+import { skippedFields } from '../generate-data.js';
 
 export interface DiffCommandResult {
   exitCode: number;
@@ -29,6 +30,7 @@ export async function runDiff(
     config,
     canonical,
     projectRoot: rootBase,
+    ownedEntries,
   } = await loadProjectContext(root, {
     scope,
   });
@@ -39,12 +41,14 @@ export async function runDiff(
     projectRoot: rootBase,
     scope,
     targetFilter,
+    ownedEntries,
   });
 
   if (results.length === 0) {
     return {
       exitCode: 0,
       data: {
+        scope,
         files: [],
         patches: [],
         summary: { created: 0, updated: 0, unchanged: 0, deleted: 0 },
@@ -64,6 +68,7 @@ export async function runDiff(
   return {
     exitCode: 0,
     data: {
+      scope,
       files,
       patches: diffs.map((d) => ({ path: d.path, patch: d.patch })),
       summary: {
@@ -72,6 +77,7 @@ export async function runDiff(
         unchanged: summary.unchanged,
         deleted: summary.deleted,
       },
+      ...skippedFields(results),
     },
   };
 }

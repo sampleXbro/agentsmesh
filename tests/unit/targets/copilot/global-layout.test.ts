@@ -1,15 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getTargetLayout } from '../../../../src/targets/catalog/builtin-targets.js';
 import { generate } from '../../../../src/core/generate/engine.js';
+import { AGENTSMESH_ROOT_INSTRUCTION_PARAGRAPH } from '../../../../src/targets/projection/root-instruction-paragraph.js';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
 import type { ValidatedConfig } from '../../../../src/config/core/schema.js';
 
 describe('copilot global layout — paths', () => {
   const layout = getTargetLayout('copilot', 'global')!;
 
-  it('resolves rule path to .copilot/copilot-instructions.md (aggregate)', () => {
+  it('resolves rule path to .copilot/instructions/ as a scoped file', () => {
     expect(
       layout.paths.rulePath('typescript', {
         source: 'typescript.md',
@@ -19,7 +21,7 @@ describe('copilot global layout — paths', () => {
         globs: [],
         body: '',
       }),
-    ).toBe('.copilot/copilot-instructions.md');
+    ).toBe('.copilot/instructions/typescript.instructions.md');
   });
 
   it('resolves command path to null (no global commands surface)', () => {
@@ -63,14 +65,22 @@ describe('copilot global layout — rewriteGeneratedPath', () => {
     expect(rewrite('.github/skills/ts-pro/SKILL.md')).toBe('.copilot/skills/ts-pro/SKILL.md');
   });
 
-  it('aggregates .github/instructions/ into root instructions in global mode', () => {
+  it('rebases project instructions to native global scoped files', () => {
     expect(rewrite('.github/instructions/review.instructions.md')).toBe(
-      '.copilot/copilot-instructions.md',
+      '.copilot/instructions/review.instructions.md',
     );
   });
 
   it('suppresses .github/hooks/ in global mode (returns null)', () => {
     expect(rewrite('.github/hooks/scripts/pre-commit.sh')).toBeNull();
+  });
+
+  it('suppresses .vscode/mcp.json, because global servers go to ~/.copilot/mcp-config.json', () => {
+    expect(rewrite('.vscode/mcp.json')).toBeNull();
+  });
+
+  it('keeps a path that is global already', () => {
+    expect(rewrite('.copilot/AGENTS.md')).toBe('.copilot/AGENTS.md');
   });
 });
 
@@ -106,7 +116,8 @@ describe('copilot global layout — mirrorGlobalPath', () => {
 });
 
 describe('copilot global layout — engine emits dual mirror end-to-end', () => {
-  const TEST_DIR = join(tmpdir(), 'am-copilot-global-dual-mirror');
+  const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-copilot-global-dual-mirror-'));
+  afterAll(() => rmSync(TEST_DIR, { recursive: true, force: true }));
 
   function makeConfig(targets: readonly string[]): ValidatedConfig {
     return {
@@ -214,11 +225,12 @@ describe('copilot global layout — engine emits dual mirror end-to-end', () => 
     expect(skill!.content).toContain('# Debugging');
   });
 
-  it('embeds rule content in root instructions in global mode', async () => {
+  it('emits global scoped rules as separate files with native applyTo', async () => {
     const results = await generate({
       config: makeConfig(['copilot']),
       canonical: {
         ...makeCanonical(),
+        skills: [],
         rules: [
           {
             source: '/proj/.agentsmesh/rules/_root.md',
@@ -242,13 +254,26 @@ describe('copilot global layout — engine emits dual mirror end-to-end', () => 
       scope: 'global',
     });
 
-    // Copilot aggregates non-root rules into root instructions in global mode
-    const rootFile = results.find(
-      (r) => r.target === 'copilot' && r.path === '.copilot/copilot-instructions.md',
-    );
-    expect(rootFile).toBeDefined();
-    expect(rootFile!.content).toContain('TypeScript standards');
-    expect(rootFile!.content).toContain('Use strict mode.');
+    // Current Copilot CLI loads modular instructions separately in global mode.
+    const rootContent = `${AGENTSMESH_ROOT_INSTRUCTION_PARAGRAPH}\n\n# Root\nUse TypeScript.`;
+    expect(
+      results
+        .map(({ target, path, content }) => ({ target, path, content }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    ).toEqual([
+      { target: 'copilot', path: '.copilot/AGENTS.md', content: rootContent },
+      {
+        target: 'copilot',
+        path: '.copilot/copilot-instructions.md',
+        content: rootContent,
+      },
+      {
+        target: 'copilot',
+        path: '.copilot/instructions/ts.instructions.md',
+        content:
+          '---\ndescription: TypeScript standards\napplyTo: src/**/*.ts\n---\n\nUse strict mode.',
+      },
+    ]);
   });
 
   it('skips the .agents/skills/ mirror when codex-cli is also being generated (codex owns that prefix)', async () => {

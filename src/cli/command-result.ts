@@ -1,11 +1,12 @@
 import type { ScaffoldLessonsResult } from '../lessons/init.js';
 import type { SkippedSettings } from '../canonical/load/unmanaged-settings.js';
+import type { OutputNotice, SkippedOutput } from './generate-data.js';
 
 export type CommandResult =
   | { success: true; data: unknown }
   | { success: false; error: string; code?: string; data?: unknown };
 
-export type { GenerateData } from './generate-data.js';
+export type { GenerateData, OutputNotice, SkippedOutput } from './generate-data.js';
 
 export interface InitData {
   scope: 'project' | 'global';
@@ -54,9 +55,14 @@ export interface ImportData {
 }
 
 export interface DiffData {
+  scope: 'project' | 'global';
   files: Array<{ path: string; target: string; status: 'created' | 'updated' | 'deleted' }>;
   patches: Array<{ path: string; patch: string }>;
   summary: { created: number; updated: number; unchanged: number; deleted: number };
+  /** Outputs the next generate would refuse to write; absent when none. */
+  skipped?: SkippedOutput[];
+  /** Messages about outputs the next generate would write; absent when none. */
+  notices?: OutputNotice[];
 }
 
 export interface LintData {
@@ -86,6 +92,8 @@ export interface CheckData {
   outputsStale: string[];
   /** Targets a `generate --targets` run left out after canonical sources changed. */
   staleTargets: string[];
+  /** Outputs the last generate refused to write; counted in `outputDrift`. */
+  outputsSkipped: SkippedOutput[];
   /** Managed-dir files agentsmesh did not write; informational, never drift. */
   outputsUntracked: string[];
   /**
@@ -255,11 +263,16 @@ export interface TargetData {
 }
 
 export interface ConvertData {
+  scope: 'project' | 'global';
   from: string;
   to: string;
   mode: 'convert' | 'dry-run';
   files: Array<{ path: string; target: string; status: 'created' | 'updated' | 'unchanged' }>;
   summary: { created: number; updated: number; unchanged: number };
+  /** Outputs convert refused to write; absent when none. */
+  skipped?: SkippedOutput[];
+  /** Messages about written outputs; absent when none. */
+  notices?: OutputNotice[];
 }
 
 export type FailurePhase = 'plan' | 'fetch' | 'apply' | 'manifest-update';

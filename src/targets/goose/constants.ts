@@ -4,11 +4,11 @@
  * Goose is an open-source AI coding agent by Block (goose-docs.ai).
  *
  *   - **Project config**: `.goosehints` at project root + `.agents/skills/`
- *   - **Global config**: `~/.config/goose/` (.goosehints, .gooseignore)
+ *   - **Global config**: `~/.config/goose/` (.goosehints, config.yaml, permission.yaml)
  *
  * Goose natively reads `.goosehints` (and `AGENTS.md`) for project-level
- * instructions, `.gooseignore` for file exclusion, and `.agents/skills/`
- * for skill bundles. MCP servers land in the plugin `.mcp.json` at project scope
+ * instructions and `.agents/skills/` for skill bundles. `.gooseignore` is
+ * retired and only imported. MCP servers land in the plugin `.mcp.json` at project scope
  * and in the `config.yaml` `extensions` block globally.
  * Lifecycle hooks follow the Open Plugin Specification: a `hooks/hooks.json`
  * inside a plugin dir under `.agents/plugins/<name>/` (auto-discovered in both
@@ -21,10 +21,13 @@ export const GOOSE_TARGET = 'goose';
 // Project-level paths
 export const GOOSE_ROOT_FILE = '.goosehints';
 export const GOOSE_SKILLS_DIR = '.agents/skills';
+export const GOOSE_AGENTS_DIR = '.goose/agents';
+export const GOOSE_SHARED_AGENTS_DIR = '.agents/agents';
 export const GOOSE_IGNORE = '.gooseignore';
 
 // Global-level paths (~/.config/goose/)
 export const GOOSE_GLOBAL_DIR = '.config/goose';
+export const GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR = `${GOOSE_GLOBAL_DIR}/agents`;
 export const GOOSE_GLOBAL_ROOT_FILE = `${GOOSE_GLOBAL_DIR}/.goosehints`;
 export const GOOSE_GLOBAL_IGNORE = `${GOOSE_GLOBAL_DIR}/.gooseignore`;
 // Goose's primary config: provider, model, GOOSE_MODE, CLI theme and the

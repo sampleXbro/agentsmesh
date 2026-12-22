@@ -12,29 +12,30 @@ function perms(overrides: Partial<Permissions> = {}): Permissions {
 }
 
 describe('projectTraePermissions', () => {
-  it('maps Bash prefix patterns to the prefix command rules', () => {
-    const { commandRules } = projectTraePermissions(
-      perms({ allow: ['Bash(npm run test:*)'], deny: ['Bash(curl:*)'], ask: ['Bash(git push:*)'] }),
+  it('serializes exact commands and prefix commands as flat native keys', () => {
+    const { commandRules, mcpRules } = projectTraePermissions(
+      perms({
+        allow: ['Bash(git status)', 'Bash(npm run test:*)', 'mcp__docs__read'],
+        deny: ['Bash(curl:*)'],
+        ask: ['mcp__github__*'],
+      }),
     );
-
-    expect(commandRules.prefix).toEqual({
-      'npm run test': { approval: 'allow' },
-      curl: { approval: 'deny' },
-      'git push': { approval: 'ask' },
+    expect(commandRules).toEqual({
+      'git status': { approval: 'allow' },
+      'npm run test *': { approval: 'allow' },
+      'curl *': { approval: 'deny' },
     });
-    expect(commandRules.exact).toEqual({});
+    expect(mcpRules).toEqual({
+      docs__read: { approval: 'allow' },
+      'github__*': { approval: 'ask' },
+    });
   });
 
-  it('maps a Bash pattern without a wildcard to the exact command rules', () => {
-    const { commandRules } = projectTraePermissions(perms({ allow: ['Bash(git status)'] }));
-    expect(commandRules.exact).toEqual({ 'git status': { approval: 'allow' } });
-  });
-
-  it('lets deny win over allow for the same command', () => {
+  it('never promotes an exact shell command into a broader wildcard or regex', () => {
     const { commandRules } = projectTraePermissions(
-      perms({ allow: ['Bash(rm:*)'], ask: ['Bash(rm:*)'], deny: ['Bash(rm:*)'] }),
+      perms({ allow: ['Bash(rm *)', 'Bash(r/abc/)'], ask: ['Bash(git:*)'], deny: ['Bash(git:*)'] }),
     );
-    expect(commandRules.prefix).toEqual({ rm: { approval: 'deny' } });
+    expect(commandRules).toEqual({ 'git *': { approval: 'deny' } });
   });
 
   it('maps allowed Read/Edit/Write paths onto filesystem authorization', () => {
@@ -54,7 +55,8 @@ describe('projectTraePermissions', () => {
   it('returns an empty projection for null permissions', () => {
     expect(projectTraePermissions(null)).toEqual({
       filesystem: { readWrite: [], readOnly: [] },
-      commandRules: { exact: {}, prefix: {} },
+      commandRules: {},
+      mcpRules: {},
     });
   });
 });

@@ -1,55 +1,59 @@
-/**
- * Merge helper for `kilo.jsonc` / `.config/kilo/kilo.jsonc`.
- *
- * When a project already has a kilo.jsonc (e.g. with custom keys), agentsmesh
- * overlays only the keys it manages (`permission`, plus `instructions` and
- * `mcp` at global scope — see global-settings.ts) rather than overwriting the
- * whole file. Multiple generator passes write to the SAME path at global
- * scope (permissions via generatePermissionsFeature, instructions/mcp via
- * emitScopedSettings), so `base` always prefers `pending?.content` over
- * `existing` — each subsequent write builds on the previous one in this run.
- */
-
+/** Update only the Kilo-owned settings paths, without erasing JSONC comments. */
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
-import { preservedUnparsableBase } from '../../core/generate/json-owned-keys.js';
+import { draftJsonc } from '../../utils/text/jsonc-draft.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
+import { isRecord } from '../../utils/types/guards.js';
 import {
   CANONICAL_MCP_SERVER_KEYS,
   mcpServersJsonMerger,
 } from '../../core/generate/mcp-servers-merge.js';
-import { KILO_CODE_MCP_FILE, KILO_CONFIG_FILE, KILO_GLOBAL_CONFIG_FILE } from './constants.js';
+import { claimEntries } from '../../core/generate/keyed-entry-ownership.js';
+import {
+  assertMcpMap,
+  overlayInstructions,
+  overlayMcp,
+  overlayPermission,
+} from '../opencode/config-overlay.js';
+import { kiloConfigPaths } from './config-paths.js';
+import { KILO_CODE_MCP_FILE } from './constants.js';
+
+const SERVER_FIELDS = ['type', 'command', 'environment', 'url', 'headers'];
 
 export const mergeKiloConfig: GeneratedOutputMerger = (
   existing,
   pending,
   newContent,
   resolvedPath,
+  ledger,
 ) => {
-  if (resolvedPath !== KILO_CONFIG_FILE && resolvedPath !== KILO_GLOBAL_CONFIG_FILE) return null;
+  if (![...kiloConfigPaths('project'), ...kiloConfigPaths('global')].includes(resolvedPath)) {
+    return null;
+  }
   const base = pending?.content ?? existing;
+  const before = base === null ? {} : parseJsoncObject(base);
+  const { mcp, permission, instructions } = parseJsoncObject(newContent) ?? {};
+  if (isRecord(mcp)) assertMcpMap(resolvedPath, before?.mcp, mcp);
+  if (isRecord(mcp)) claimEntries(ledger, 'mcp', mcp, before ? 'merged' : 'left-alone');
+  if (isRecord(permission)) {
+    claimEntries(ledger, 'permission', permission, before ? 'merged' : 'left-alone');
+  }
   if (base === null) return newContent;
-  // `jsonc` is the file's own format: comments are legal and expected.
-  const preserved = preservedUnparsableBase(base);
-  if (preserved !== null) return preserved;
-  const parsed = JSON.parse(base) as Record<string, unknown>;
-  const incoming: unknown = JSON.parse(newContent);
-  if (incoming === null || typeof incoming !== 'object' || Array.isArray(incoming)) return base;
-  const overlay = incoming as Record<string, unknown>;
-  if (overlay.permission !== undefined) parsed.permission = overlay.permission;
-  if (overlay.instructions !== undefined) parsed.instructions = overlay.instructions;
-  if (overlay.mcp !== undefined) parsed.mcp = overlay.mcp;
-  return JSON.stringify(parsed, null, 2);
+  if (!before) return base;
+
+  const draft = draftJsonc(base);
+  if (isRecord(permission)) {
+    overlayPermission(draft, before.permission, permission, ledger?.previous('permission'));
+  }
+  if (Array.isArray(instructions)) {
+    overlayInstructions(draft, before.instructions, instructions.map(String));
+  }
+  if (isRecord(mcp)) {
+    overlayMcp(draft, before.mcp, mcp, SERVER_FIELDS, ledger?.previous('mcp'));
+  }
+  return draft.text();
 };
 
-/**
- * `.kilo/mcp.json` is Kilo's own project MCP store. Kilo is a Roo Code fork, so
- * the extension writes `alwaysAllow`, `disabled` and `timeout` back into the
- * file whenever the user toggles a server; the importer also reads the legacy
- * `.kilocode/mcp.json` it never generates, which only makes sense if the tool
- * writes MCP files in its own directories.
- *
- * Global scope needs no claim: MCP folds into the already co-owned, already
- * merged `kilo.jsonc` there (layout.ts).
- */
+/** Old Kilo store is not generated; retain its co-owned cleanup protection. */
 export const mergeKiloMcpJson: GeneratedOutputMerger = mcpServersJsonMerger(
   [KILO_CODE_MCP_FILE],
   CANONICAL_MCP_SERVER_KEYS,

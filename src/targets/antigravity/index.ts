@@ -14,10 +14,12 @@ import {
   ANTIGRAVITY_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_MCP_CONFIG,
-  ANTIGRAVITY_GLOBAL_ROOT,
+  ANTIGRAVITY_GLOBAL_CONFIG_ROOT,
+  ANTIGRAVITY_GLOBAL_RULES_DIR,
   ANTIGRAVITY_GLOBAL_SETTINGS_FILE,
   ANTIGRAVITY_GLOBAL_SKILLS_DIR,
   ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
+  ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY,
   ANTIGRAVITY_IGNORE_FILE,
   ANTIGRAVITY_RULES_ROOT,
   ANTIGRAVITY_RULES_DIR,
@@ -30,6 +32,8 @@ import { agentMapper, nonRootRuleMapper, workflowMapper } from './import-mappers
 import { projectLayout, globalLayout } from './layout.js';
 import { emitAntigravityMcp, mergeAntigravityMcpContent } from './mcp-settings.js';
 import { mergeAntigravityHooks } from './hooks-merge.js';
+import { antigravityHookExtras, finishAntigravityHooks } from './hooks-finish.js';
+import { lintHooks } from './hooks-format.js';
 import { generateAntigravityGlobalPermissions } from './global-permissions.js';
 import { lintRules } from './linter.js';
 import { lintAgents, lintMcp, lintPermissions } from './lint.js';
@@ -64,39 +68,45 @@ export const descriptor = {
   emptyImportMessage:
     'No Antigravity config found (.agents/rules/, .agents/agents/, .agents/skills/, or .agents/workflows/).',
   lintRules,
+  postProcessHookOutputs: finishAntigravityHooks,
+  copiesHookScripts: false,
+  preservesManualActivation: true,
   lint: {
+    hooks: lintHooks,
     mcp: lintMcp,
     permissions: lintPermissions,
   },
   emitScopedSettings: emitAntigravityMcp,
-  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath) =>
-    mergeAntigravityMcpContent(existing, pending, newContent, resolvedPath) ??
+  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath, ledger) =>
+    mergeAntigravityMcpContent(existing, pending, newContent, resolvedPath, ledger) ??
     mergeAntigravityHooks(existing, pending, newContent, resolvedPath),
   project: projectLayout,
   globalSupport: {
     capabilities: globalCapabilities,
     detectionPaths: [
-      ANTIGRAVITY_GLOBAL_ROOT,
+      // `.gemini/GEMINI.md` is Gemini CLI's file, so it says nothing about Antigravity.
+      ANTIGRAVITY_GLOBAL_CONFIG_ROOT,
+      ANTIGRAVITY_GLOBAL_RULES_DIR,
       ANTIGRAVITY_GLOBAL_SKILLS_DIR,
       ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
+      ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY,
       ANTIGRAVITY_GLOBAL_AGENTS_DIR,
       ANTIGRAVITY_GLOBAL_MCP_CONFIG,
       ANTIGRAVITY_GLOBAL_SETTINGS_FILE,
     ],
     layout: globalLayout,
-    scopeExtras: (canonical, projectRoot, scope, enabledFeatures) =>
-      scope === 'global'
-        ? generateAntigravityGlobalPermissions(canonical, projectRoot, enabledFeatures)
-        : Promise.resolve([]),
+    scopeExtras: async (canonical, projectRoot, scope, features) => [
+      ...(await antigravityHookExtras(canonical, projectRoot, scope, features)),
+      ...(scope === 'global'
+        ? await generateAntigravityGlobalPermissions(canonical, projectRoot, features)
+        : []),
+    ],
   },
   importer: {
     rules: {
-      // Project-only directory scan; root rule + global-aggregated rules
-      // (which collapse into the single .gemini/GEMINI.md) are
-      // handled imperatively in importer.ts.
       feature: 'rules',
       mode: 'directory',
-      source: { project: [ANTIGRAVITY_RULES_DIR] },
+      source: { project: [ANTIGRAVITY_RULES_DIR], global: [ANTIGRAVITY_GLOBAL_RULES_DIR] },
       canonicalDir: AB_RULES,
       extensions: ['.md'],
       map: nonRootRuleMapper,
@@ -108,6 +118,7 @@ export const descriptor = {
         project: [ANTIGRAVITY_WORKFLOWS_DIR],
         global: [ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR],
       },
+      fallbacks: { global: [ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY] },
       canonicalDir: AB_COMMANDS,
       extensions: ['.md'],
       map: workflowMapper,

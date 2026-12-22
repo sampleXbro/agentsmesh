@@ -97,7 +97,7 @@ describe('generateHooks (cline) — branch coverage', () => {
     });
     const results = generateHooks(canonical);
     expect(results).toHaveLength(1);
-    expect(results[0]!.path).toBe(`${CLINE_HOOKS_DIR}/posttooluse-0.sh`);
+    expect(results[0]!.path).toBe(`${CLINE_HOOKS_DIR}/PostToolUse.cjs`);
   });
 
   it('skips entries that fail hasHookCommand (missing command field)', () => {

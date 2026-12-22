@@ -32,14 +32,11 @@ const TARGETS_WITHOUT_AGENT_OUTPUT = new Set<TargetName>([
 const TARGETS_WITH_PROJECTED_AGENTS = new Set<TargetName>([
   'aider',
   'amp',
-  'cline',
   'crush',
   'pi-agent',
   'replit-agent',
-  'rovodev',
   'windsurf',
   'warp',
-  'goose',
   'antigravity',
   'continue',
 ]);
@@ -52,7 +49,6 @@ const TARGETS_WITH_PROJECTED_COMMANDS = new Set<TargetName>([
   'amazon-q',
   'amp',
   'codex-cli',
-  'crush',
   'deepagents-cli',
   'goose',
   'jules',
@@ -284,11 +280,11 @@ describe('target contract matrix', () => {
       expect(read(dir, '.clinerules/workflows/review.md')).toContain(
         'Review current changes for quality.',
       );
-      expect(read(dir, '.cline/hooks/posttooluse-0.sh')).toContain('#!/usr/bin/env bash');
-      expect(read(dir, '.cline/hooks/posttooluse-0.sh')).toContain(
-        '# agentsmesh-command: prettier --write $FILE_PATH',
+      expect(read(dir, '.cline/hooks/PostToolUse.cjs')).toContain('// agentsmesh-hook-v2:');
+      expect(read(dir, '.cline/hooks/PostToolUse.cjs')).toContain(
+        '"command":"prettier --write $FILE_PATH"',
       );
-      expect(read(dir, '.cline/mcp.json')).toContain('"mcpServers"');
+      expect(existsSync(join(dir, '.cline/mcp.json'))).toBe(false);
     }
   });
 

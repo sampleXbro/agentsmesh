@@ -5,7 +5,8 @@
 import { parseTargetsFlag } from '../flags.js';
 import { loadScopedConfig } from '../../config/core/scope.js';
 import { loadCanonicalWithExtends } from '../../canonical/extends/extends.js';
-import { buildChecksums, detectLockedFeatureViolations, readLock } from '../../config/core/lock.js';
+import { buildChecksums, readLock } from '../../config/core/lock.js';
+import { detectLockedFeatureViolations } from '../../config/core/lock-features.js';
 import { generate as runEngine } from '../../core/generate/engine.js';
 import { bootstrapPlugins } from '../../plugins/bootstrap-plugins.js';
 import { logger } from '../../utils/output/logger.js';
@@ -59,13 +60,13 @@ export async function runGenerate(
 
   const { config, context } = await loadScopedConfig(root, scope);
   await bootstrapPlugins(config, root);
+  const previousLock = await readLock(context.canonicalDir);
   const lockFeatures = config.collaboration?.lock_features ?? [];
   if (config.collaboration?.strategy === 'lock' && !force && lockFeatures.length > 0) {
-    const existingLock = await readLock(context.canonicalDir);
-    if (existingLock !== null) {
+    if (previousLock !== null && previousLock.conflicted !== true) {
       const currentChecksums = await buildChecksums(context.canonicalDir);
       const violations = detectLockedFeatureViolations(
-        existingLock.checksums,
+        previousLock.checksums,
         currentChecksums,
         lockFeatures,
       );
@@ -110,6 +111,7 @@ export async function runGenerate(
     projectRoot: context.rootBase,
     scope,
     targetFilter,
+    ownedEntries: previousLock?.ownedEntries,
   });
 
   const result =
@@ -149,6 +151,9 @@ export async function runGenerate(
             options,
             loaded: { config, canonical },
           });
+  if (previousLock?.conflicted === true && result.lockWritten) {
+    logger.info('Merged both sides of the conflicted .agentsmesh/.lock.');
+  }
   return {
     ...result,
     data: skippedSettings.length > 0 ? { ...result.data, skippedSettings } : result.data,

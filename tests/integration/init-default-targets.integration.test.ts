@@ -72,6 +72,7 @@ describe('init --yes: default target selection (integration)', () => {
       '.cursor/mcp.json',
       '.cursor/rules/general.mdc',
       '.github/copilot-instructions.md',
+      '.github/mcp.json',
       '.mcp.json',
       '.vscode/mcp.json',
       'AGENTS.md',

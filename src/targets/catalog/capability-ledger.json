@@ -13,9 +13,12 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -31,9 +34,12 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -41,12 +47,15 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".aider/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -61,12 +70,15 @@
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".aider/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -81,12 +93,15 @@
       "feature": "commands",
       "scope": "global",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".aider/skills/am-command-review/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -101,12 +116,15 @@
       "feature": "commands",
       "scope": "project",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".aider/skills/am-command-review/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -298,9 +316,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://aider.chat/docs/config/aider_conf.html"
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -318,9 +337,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://aider.chat/docs/config/aider_conf.html"
+        "https://aider.chat/docs/config/aider_conf.html",
+        "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/main.py"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -375,13 +395,11 @@
       "feature": "additionalRules",
       "scope": "global",
       "maxAchievable": "embedded",
-      "path": ".aws/amazonq/cli-agents/code-reviewer.json",
-      "ext": ".json",
-      "format": "json",
+      "path": ".aws/amazonq/rules/typescript.md",
+      "ext": ".md",
+      "format": "text",
       "fingerprint": {
-        "topLevelKeys": [
-          "resources"
-        ],
+        "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
@@ -400,7 +418,7 @@
       "maxAchievable": "native",
       "path": ".amazonq/rules/typescript.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [],
@@ -686,13 +704,11 @@
       "feature": "rules",
       "scope": "global",
       "maxAchievable": "embedded",
-      "path": ".aws/amazonq/cli-agents/code-reviewer.json",
-      "ext": ".json",
-      "format": "json",
+      "path": ".aws/amazonq/rules/_root.md",
+      "ext": ".md",
+      "format": "text",
       "fingerprint": {
-        "topLevelKeys": [
-          "resources"
-        ],
+        "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
@@ -708,9 +724,9 @@
       "feature": "rules",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".amazonq/rules/typescript.md",
+      "path": ".amazonq/rules/_root.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [],
@@ -776,9 +792,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://ampcode.com/docs/markdown/customize/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -794,9 +812,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://ampcode.com/docs/markdown/customize/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -812,9 +832,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://ampcode.com/docs/markdown/customize/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -855,9 +877,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://ampcode.com/docs/markdown/customize/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1099,13 +1123,14 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".config/amp/skills",
-      "ext": "",
+      "path": ".config/amp/skills/api-generator/SKILL.md",
+      "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [
-          "name"
+          "name",
+          "description"
         ],
         "keyChecks": []
       },
@@ -1142,18 +1167,22 @@
       "target": "antigravity",
       "feature": "additionalRules",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".gemini/GEMINI.md",
+      "maxAchievable": "native",
+      "path": ".gemini/config/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://antigravity.google/docs/rules/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1166,12 +1195,16 @@
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://antigravity.google/docs/rules/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1225,7 +1258,7 @@
       "feature": "commands",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/antigravity/global_workflows/review.md",
+      "path": ".gemini/config/global_workflows/review.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -1234,9 +1267,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/google-gemini/gemini-cli/issues/16058"
+        "https://antigravity.google/docs/migration/workflows-to-skills/"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1269,14 +1302,21 @@
       "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "agentsmesh-generated"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/agentsmesh-generated/PostToolUse/*/hooks/*/command",
+            "kind": "string"
+          }
+        ]
       },
       "source": [
-        "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md"
+        "https://antigravity.google/docs/hooks/"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1290,15 +1330,20 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "PostToolUse"
+          "agentsmesh-generated"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/agentsmesh-generated/PostToolUse/*/hooks/*/command",
+            "kind": "string"
+          }
+        ]
       },
       "source": [
-        "https://medium.com/google-cloud/a-developers-guide-to-agent-hooks-in-antigravity-cli-4c1440febd11"
+        "https://antigravity.google/docs/hooks/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1433,18 +1478,20 @@
       "feature": "rules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/GEMINI.md",
+      "path": ".gemini/config/rules/general.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
       "source": [
-        "https://github.com/google-gemini/gemini-cli/issues/16058"
+        "https://antigravity.google/docs/rules/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-22",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -1458,12 +1505,16 @@
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://antigravity.google/docs/rules/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1471,12 +1522,15 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/config/skills/",
-      "ext": "",
+      "path": ".gemini/config/skills/api-generator/SKILL.md",
+      "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -1499,9 +1553,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://antigravity.google/docs/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1517,9 +1573,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/rules.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1535,9 +1593,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/rules.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1553,9 +1613,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/subagents.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1571,9 +1633,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/subagents.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1589,9 +1653,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/custom-commands.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1609,9 +1675,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/custom-commands.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1791,12 +1859,14 @@
       "feature": "rules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".augment/rules/typescript.md",
+      "path": ".augment/rules/_root.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "type"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -1811,12 +1881,14 @@
       "feature": "rules",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".augment/rules/typescript.md",
+      "path": ".augment/rules/_root.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "type"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -1839,9 +1911,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/skills.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1857,9 +1931,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.augmentcode.com/cli/skills.md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1875,9 +1951,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/memory"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1893,9 +1971,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/memory"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1911,9 +1991,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/sub-agents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1929,9 +2011,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/sub-agents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1947,9 +2031,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -1968,9 +2054,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2010,9 +2098,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/hooks"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2020,16 +2110,14 @@
       "feature": "ignore",
       "scope": "global",
       "fingerprint": {
-        "topLevelKeys": [
-          "permissions"
-        ],
+        "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "maxAchievable": "embedded",
-      "path": ".claude/settings.json",
-      "ext": ".json",
-      "format": "json",
+      "path": ".claudeignore",
+      "ext": "",
+      "format": "text",
       "source": [
         "https://code.claude.com/docs/en/permissions",
         "https://code.claude.com/docs/en/settings-reference"
@@ -2043,16 +2131,14 @@
       "feature": "ignore",
       "scope": "project",
       "fingerprint": {
-        "topLevelKeys": [
-          "permissions"
-        ],
+        "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "maxAchievable": "embedded",
-      "path": ".claude/settings.json",
-      "ext": ".json",
-      "format": "json",
+      "path": ".claudeignore",
+      "ext": "",
+      "format": "text",
       "source": [
         "https://code.claude.com/docs/en/permissions",
         "https://code.claude.com/docs/en/settings-reference"
@@ -2098,9 +2184,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/mcp"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2141,9 +2229,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/settings"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2159,9 +2249,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/memory"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2177,9 +2269,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/memory"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2195,9 +2289,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2213,9 +2309,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://code.claude.com/docs/en/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2223,7 +2321,7 @@
       "feature": "additionalRules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/data/settings/rules/typescript.md",
+      "path": ".cline/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -2232,9 +2330,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts",
+        "https://docs.cline.bot/customization/cline-rules"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2251,50 +2350,57 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.cline.bot/customization/cline-rules"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "cline",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "yaml",
+      "maxAchievable": "native",
+      "path": ".cline/agents/code-reviewer.yaml",
+      "ext": ".yaml",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
         "https://docs.cline.bot/cli/cli-reference"
       ],
-      "verifiedAt": "2026-07-12",
-      "verdict": "rejected",
-      "rejectionReason": "CLI docs' ~/.cline/data/settings/ tree lists only providers.json, rules/, and skills/ - no agents.yaml or agents/ directory is documented at global scope; agents.yaml is project-only (.cline/agents.yaml)."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "cline",
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/agents.yaml",
+      "path": ".cline/agents/code-reviewer.yaml",
       "ext": ".yaml",
-      "format": "yaml",
+      "format": "md-frontmatter",
       "fingerprint": {
-        "topLevelKeys": [
-          "agents"
+        "topLevelKeys": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
         ],
-        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/tools/team/configured-agent-config.ts"
       ],
-      "verifiedAt": "2026-07-12",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2311,9 +2417,12 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/vscode/src/core/storage/disk.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2329,9 +2438,12 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/vscode/src/core/storage/disk.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2339,8 +2451,8 @@
       "feature": "hooks",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/hooks/posttooluse-0.sh",
-      "ext": ".sh",
+      "path": ".cline/hooks/PostToolUse.cjs",
+      "ext": ".cjs",
       "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
@@ -2348,9 +2460,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-hooks.ts"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2359,8 +2472,8 @@
       "feature": "hooks",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/hooks/posttooluse-0.sh",
-      "ext": ".sh",
+      "path": ".cline/hooks/PostToolUse.cjs",
+      "ext": ".cjs",
       "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
@@ -2368,9 +2481,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-config.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hooks/hook-file-hooks.ts"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2418,28 +2532,8 @@
       "target": "cline",
       "feature": "mcp",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "json",
-      "fingerprint": {
-        "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
-      },
-      "source": [
-        "https://docs.cline.bot/cli/cli-reference"
-      ],
-      "verifiedAt": "2026-07-12",
-      "verdict": "rejected",
-      "rejectionReason": "CLI docs' ~/.cline/data/settings/ tree lists only providers.json, rules/, and skills/ - no global MCP config path is documented; .cline/mcp.json is project-only."
-    },
-    {
-      "target": "cline",
-      "feature": "mcp",
-      "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/mcp.json",
+      "path": ".cline/data/settings/cline_mcp_settings.json",
       "ext": ".json",
       "format": "json",
       "fingerprint": {
@@ -2447,14 +2541,46 @@
           "mcpServers"
         ],
         "requiredFrontmatter": [],
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
+      },
+      "source": [
+        "https://docs.cline.bot/mcp/mcp-overview",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/mcp/config-loader.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts"
+      ],
+      "verifiedAt": "2026-12-22",
+      "verdict": "confirmed",
+      "rejectionReason": null
+    },
+    {
+      "target": "cline",
+      "feature": "mcp",
+      "scope": "project",
+      "maxAchievable": "none",
+      "path": "",
+      "ext": "",
+      "format": "text",
+      "fingerprint": {
+        "topLevelKeys": [],
+        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/mcp/config-loader.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts"
       ],
-      "verifiedAt": "2026-07-16",
-      "verdict": "confirmed",
-      "rejectionReason": null
+      "verifiedAt": "2026-12-22",
+      "verdict": "rejected",
+      "rejectionReason": "WRONG-PATH: Cline reads MCP servers only from ~/.cline/data/settings/cline_mcp_settings.json (or CLINE_MCP_SETTINGS_PATH); its loader has no project file."
     },
     {
       "target": "cline",
@@ -2500,19 +2626,19 @@
       "target": "cline",
       "feature": "rules",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": ".cline/data/settings/rules/typescript.md",
+      "maxAchievable": "native",
+      "path": ".agents/AGENTS.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://docs.cline.bot/customization/cline-rules"
       ],
-      "verifiedAt": "2026-07-12",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2521,18 +2647,18 @@
       "feature": "rules",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".cline/rules/typescript.md",
+      "path": "AGENTS.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://docs.cline.bot/customization/cline-rules"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2541,7 +2667,7 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".cline/data/settings/skills/api-generator/SKILL.md",
+      "path": ".cline/skills/api-generator/SKILL.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -2554,7 +2680,7 @@
       "source": [
         "https://docs.cline.bot/cli/cli-reference"
       ],
-      "verifiedAt": "2026-07-12",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2975,9 +3101,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/guides/agents-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -2993,9 +3121,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/guides/agents-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3011,9 +3141,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3029,9 +3161,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3047,9 +3181,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3071,9 +3207,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3302,9 +3440,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3320,9 +3460,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://developers.openai.com/codex/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3338,9 +3480,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/config/markdown/loadMarkdownRules.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3356,9 +3500,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/config/markdown/loadMarkdownRules.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3414,9 +3560,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/promptFiles/getPromptFiles.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3438,9 +3586,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/promptFiles/getPromptFiles.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3569,9 +3719,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.continue.dev/customize/deep-dives/mcp"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3630,9 +3782,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/config/markdown/loadMarkdownRules.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3648,9 +3802,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/core/config/markdown/loadMarkdownRules.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3666,9 +3822,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/extensions/cli/src/util/loadMarkdownSkills.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3684,27 +3842,38 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/extensions/cli/src/util/loadMarkdownSkills.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "copilot",
       "feature": "additionalRules",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".copilot/copilot-instructions.md",
+      "maxAchievable": "native",
+      "path": ".copilot/instructions/typescript.instructions.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "applyTo"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/applyTo",
+            "kind": "string"
+          }
+        ]
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3720,9 +3889,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3738,9 +3909,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -3756,9 +3929,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -4002,9 +4177,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -4020,9 +4197,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -4038,9 +4217,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -4056,9 +4237,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -4102,12 +4285,15 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".config/crush/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -4122,12 +4308,15 @@
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".crush/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -4141,23 +4330,19 @@
       "target": "crush",
       "feature": "commands",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".config/crush/skills/am-command-review/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".config/crush/commands/review.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [
-          "name",
-          "x-agentsmesh-kind",
-          "x-agentsmesh-name"
-        ],
+        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://raw.githubusercontent.com/charmbracelet/crush/main/schema.json"
+        "https://github.com/charmbracelet/crush/blob/main/internal/commands/commands.go#L114-L180"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -4165,23 +4350,19 @@
       "target": "crush",
       "feature": "commands",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".crush/skills/am-command-review/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".crush/commands/review.md",
       "ext": ".md",
-      "format": "md-frontmatter",
+      "format": "text",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [
-          "name",
-          "x-agentsmesh-kind",
-          "x-agentsmesh-name"
-        ],
+        "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://raw.githubusercontent.com/charmbracelet/crush/main/schema.json"
+        "https://github.com/charmbracelet/crush/blob/main/internal/commands/commands.go#L114-L180"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -4955,12 +5136,18 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.langchain.com/oss/javascript/deepagents/code/hooks"
+        "https://docs.langchain.com/oss/deepagents/code/hooks",
+        "https://github.com/langchain-ai/deepagents/blob/6521ce86f44d140e1037f1f5eabad7efa6342ebf/libs/code/HOOKS.md"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -4968,21 +5155,29 @@
       "target": "deepagents-cli",
       "feature": "hooks",
       "scope": "project",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".deepagents/hooks.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "hooks"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.langchain.com/oss/javascript/deepagents/code/hooks"
+        "https://docs.langchain.com/oss/deepagents/code/hooks",
+        "https://github.com/langchain-ai/deepagents/blob/6521ce86f44d140e1037f1f5eabad7efa6342ebf/libs/code/HOOKS.md"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "DeepAgents hooks are code-level createDeepAgent options; the CLI reads no project hook file."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "deepagents-cli",
@@ -5208,9 +5403,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5226,9 +5423,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5244,9 +5443,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5262,9 +5463,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/subagents"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5280,9 +5483,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/custom-slash-commands"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5301,9 +5506,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/custom-slash-commands"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5316,15 +5523,20 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "hooks"
+          "PostToolUse"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.factory.ai/reference/hooks-reference"
+        "https://docs.factory.com/harness/hooks"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -5338,15 +5550,20 @@
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "hooks"
+          "PostToolUse"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.factory.ai/reference/hooks-reference"
+        "https://docs.factory.com/harness/hooks"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -5495,9 +5712,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5513,9 +5732,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5531,9 +5752,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5549,9 +5772,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.factory.com/harness/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5567,9 +5792,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/gemini-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5585,9 +5812,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/gemini-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5603,9 +5832,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/core/subagents/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5621,9 +5852,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/core/subagents/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5639,9 +5872,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/custom-commands/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5660,9 +5895,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/custom-commands/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5860,9 +6097,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/gemini-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5878,9 +6117,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/gemini-md/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5896,9 +6137,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/using-agent-skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5914,9 +6157,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://geminicli.com/docs/cli/using-agent-skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -5959,36 +6204,46 @@
       "target": "goose",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".agents/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".goose/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/agents/platform_extensions/summon.rs"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "goose",
       "feature": "agents",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".agents/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".goose/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name"
+        ],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://goose-docs.ai/docs/guides/context-engineering/custom-agents/",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/agents/platform_extensions/summon.rs"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6082,16 +6337,16 @@
         "keyChecks": []
       },
       "maxAchievable": "none",
-      "path": ".config/goose/.gooseignore",
+      "path": "",
       "ext": "",
       "format": "text",
       "source": [
-        "https://github.com/block/goose/pull/10359",
-        "https://github.com/block/goose/issues/10343"
+        "https://github.com/aaif-goose/goose/pull/10359",
+        "https://github.com/aaif-goose/goose/releases/tag/v1.44.0"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "rejected",
-      "rejectionReason": "FABRICATED: .gooseignore was retired upstream (PR #10359, 2026-07-15); goose reads no goose-specific ignore file today."
+      "rejectionReason": "Goose retired .gooseignore and no longer enforces a Goose-specific ignore file."
     },
     {
       "target": "goose",
@@ -6103,16 +6358,16 @@
         "keyChecks": []
       },
       "maxAchievable": "none",
-      "path": ".gooseignore",
+      "path": "",
       "ext": "",
       "format": "text",
       "source": [
-        "https://github.com/block/goose/pull/10359",
-        "https://github.com/block/goose/issues/10343"
+        "https://github.com/aaif-goose/goose/pull/10359",
+        "https://github.com/aaif-goose/goose/releases/tag/v1.44.0"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "rejected",
-      "rejectionReason": "FABRICATED: .gooseignore was retired upstream (PR #10359, 2026-07-15); goose reads no goose-specific ignore file today."
+      "rejectionReason": "Goose retired .gooseignore and no longer enforces a Goose-specific ignore file."
     },
     {
       "target": "goose",
@@ -6245,7 +6500,7 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".agents/skills/<name>/SKILL.md",
+      "path": ".agents/skills/api-generator/SKILL.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -6659,9 +6914,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/guidelines-and-memory.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6677,9 +6934,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/guidelines-and-memory.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6695,9 +6954,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/junie-cli-subagents.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6713,9 +6974,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/junie-cli-subagents.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6731,9 +6994,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/custom-slash-commands.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6751,9 +7016,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/custom-slash-commands.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6937,9 +7204,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/guidelines-and-memory.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6973,9 +7242,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/agent-skills.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -6991,9 +7262,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://junie.jetbrains.com/docs/agent-skills.html"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7228,10 +7501,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://kilo.ai/docs/getting-started/settings",
+        "https://kilo.ai/docs/automate/mcp/using-in-cli",
         "https://kilo.ai/docs/automate/mcp/using-in-kilo-code"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -7240,19 +7513,22 @@
       "feature": "mcp",
       "scope": "project",
       "maxAchievable": "native",
-      "path": ".kilo/mcp.json",
-      "ext": ".json",
+      "path": "kilo.jsonc",
+      "ext": ".jsonc",
       "format": "json",
       "fingerprint": {
         "topLevelKeys": [
-          "mcpServers"
+          "mcp"
         ],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kilo.ai/docs/automate/mcp/using-in-cli",
+        "https://kilo.ai/docs/automate/mcp/using-in-kilo-code"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7335,9 +7611,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kilo.ai/docs/customize/agents-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7377,9 +7655,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kilo.ai/docs/customize/skills"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7813,9 +8093,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/steering/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7831,9 +8113,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/steering/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7849,9 +8133,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/cli/chat/configuration/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7867,9 +8153,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/cli/chat/configuration/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7885,9 +8173,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -7909,28 +8199,48 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "kiro",
       "feature": "hooks",
       "scope": "global",
-      "maxAchievable": "partial",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".kiro/hooks/post-tool-use-1.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "version",
+          "hooks"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/*/trigger",
+            "kind": "string"
+          },
+          {
+            "pointer": "/hooks/*/action",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "prompt"
+            ]
+          }
+        ]
       },
-      "source": [],
-      "verifiedAt": "2026-07-11",
-      "verdict": "rejected",
-      "rejectionReason": "Kiro agent hooks are workspace-only (.kiro/hooks/*.kiro/hooks/*.json (v1 schema)); no global ~/.kiro/hooks/"
+      "source": [
+        "https://kiro.dev/docs/hooks/#hook-file-schema"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "kiro",
@@ -8115,9 +8425,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/steering/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -8133,9 +8445,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -8151,9 +8465,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://kiro.dev/docs/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -8161,7 +8477,7 @@
       "feature": "additionalRules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/rules/typescript.md",
+      "path": ".config/opencode/rules/typescript.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8172,9 +8488,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://opencode.ai/docs/rules/"
+        "https://opencode.ai/docs/instructions/",
+        "https://opencode.ai/docs/config/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8210,7 +8527,7 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/agents/code-reviewer.md",
+      "path": ".config/opencode/agents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8228,10 +8545,9 @@
         ]
       },
       "source": [
-        "https://opencode.ai/docs/agents/",
-        "https://opencode.ai/docs/permissions/"
+        "https://opencode.ai/docs/agents/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8270,7 +8586,7 @@
       "feature": "commands",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/commands/review.md",
+      "path": ".config/opencode/commands/review.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8283,7 +8599,7 @@
       "source": [
         "https://opencode.ai/docs/commands/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8413,9 +8729,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://opencode.ai/docs/mcp-servers/"
+        "https://opencode.ai/docs/mcp-servers/",
+        "https://opencode.ai/docs/migrate-v1/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8435,9 +8752,10 @@
         "keyChecks": []
       },
       "source": [
-        "https://opencode.ai/docs/mcp-servers/"
+        "https://opencode.ai/docs/mcp-servers/",
+        "https://opencode.ai/docs/migrate-v1/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -8530,7 +8848,7 @@
       "feature": "skills",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".opencode/skills/api-generator/SKILL.md",
+      "path": ".config/opencode/skills/api-generator/SKILL.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
@@ -8547,7 +8865,7 @@
       "source": [
         "https://opencode.ai/docs/skills/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -9008,9 +9326,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/core/resource-loader.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9026,9 +9346,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/core/resource-loader.ts"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9036,12 +9358,15 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "partial",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".pi/agent/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -9056,12 +9381,15 @@
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "partial",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".pi/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -9197,41 +9525,63 @@
       "target": "pi-agent",
       "feature": "mcp",
       "scope": "global",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".pi/agent/mcp.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "mcpServers"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
       },
       "source": [
-        "https://github.com/earendil-works/pi"
+        "https://docs.pi.dev/latest/mcp"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "Same as project scope: no MCP surface exists anywhere in pi."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "pi-agent",
       "feature": "mcp",
       "scope": "project",
-      "maxAchievable": "none",
-      "path": "",
-      "ext": "",
+      "maxAchievable": "native",
+      "path": ".pi/mcp.json",
+      "ext": ".json",
       "format": "json",
       "fingerprint": {
-        "topLevelKeys": [],
+        "topLevelKeys": [
+          "mcpServers"
+        ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/mcpServers/*",
+            "kind": "object",
+            "anyOf": [
+              "command",
+              "url"
+            ]
+          }
+        ]
       },
       "source": [
-        "https://github.com/earendil-works/pi"
+        "https://docs.pi.dev/latest/mcp"
       ],
-      "verifiedAt": "2026-07-17",
-      "verdict": "rejected",
-      "rejectionReason": "Pi has no MCP configuration surface; the extension system (loader.ts / settings-manager.ts) is unrelated to MCP servers."
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
+      "rejectionReason": null
     },
     {
       "target": "pi-agent",
@@ -9417,9 +9767,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/sub-agents/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9435,9 +9787,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/sub-agents/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9521,9 +9875,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9603,9 +9959,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9645,9 +10003,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9663,9 +10023,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/memory/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9681,9 +10043,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/memory/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9699,9 +10063,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9717,9 +10083,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -9755,9 +10123,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.replit.com/features/project-setup/replit-dot-md"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10472,9 +10842,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-memory-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10490,45 +10862,69 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-memory-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "rovodev",
       "feature": "agents",
       "scope": "global",
-      "maxAchievable": "embedded",
-      "path": ".rovodev/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".rovodev/subagents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "name",
+          "description",
+          "tools"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/tools",
+            "kind": "array"
+          }
+        ]
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
       "target": "rovodev",
       "feature": "agents",
       "scope": "project",
-      "maxAchievable": "embedded",
-      "path": ".rovodev/skills/am-agent-code-reviewer/SKILL.md",
+      "maxAchievable": "native",
+      "path": ".rovodev/subagents/code-reviewer.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
-        "keyChecks": []
+        "requiredFrontmatter": [
+          "name",
+          "description",
+          "tools"
+        ],
+        "keyChecks": [
+          {
+            "pointer": "/tools",
+            "kind": "array"
+          }
+        ]
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-subagents-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10717,7 +11113,7 @@
       "target": "rovodev",
       "feature": "permissions",
       "scope": "global",
-      "maxAchievable": "native",
+      "maxAchievable": "partial",
       "path": ".rovodev/config.yml",
       "ext": ".yml",
       "format": "yaml",
@@ -10728,15 +11124,15 @@
         "requiredFrontmatter": [],
         "keyChecks": [
           {
-            "pointer": "/toolPermissions/tools",
-            "kind": "object"
+            "pointer": "/toolPermissions/bash/commands",
+            "kind": "array"
           }
         ]
       },
       "source": [
-        "https://support.atlassian.com/rovo/docs/manage-rovo-dev-cli-settings/"
+        "https://support.atlassian.com/rovo/docs/use-tools-in-rovo-dev-cli/"
       ],
-      "verifiedAt": "2026-07-16",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -10773,9 +11169,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-memory-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10791,9 +11189,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/use-memory-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10809,9 +11209,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10827,9 +11229,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -10887,10 +11291,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/MorningStar0709/trae-agent-enhancements",
-        "https://docs.trae.ai/ide/agent"
+        "https://docs.trae.ai/ide/subagents"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-22",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -10960,7 +11363,7 @@
       "feature": "hooks",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".trae-cn/hooks.json",
+      "path": ".trae/hooks.json",
       "ext": ".json",
       "format": "json",
       "fingerprint": {
@@ -10969,12 +11372,17 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.trae.cn/ide_hook-configuration-reference"
+        "https://docs.trae.ai/ide/hook-configuration-reference"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -10992,12 +11400,17 @@
           "hooks"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/hooks/PostToolUse",
+            "kind": "array"
+          }
+        ]
       },
       "source": [
-        "https://docs.trae.cn/ide_hook-configuration-reference"
+        "https://docs.trae.ai/ide/hook-configuration-reference"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11025,7 +11438,7 @@
       "target": "trae",
       "feature": "ignore",
       "scope": "project",
-      "maxAchievable": "native",
+      "maxAchievable": "partial",
       "path": ".trae/.ignore",
       "ext": "",
       "format": "text",
@@ -11035,9 +11448,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://docs.trae.ai/ide/rules"
+        "https://docs.trae.ai/ide/ignore-files"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11099,12 +11512,18 @@
           "customProfiles"
         ],
         "requiredFrontmatter": [],
-        "keyChecks": []
+        "keyChecks": [
+          {
+            "pointer": "/customProfiles/defaultCustomProfile/approval/commandRules",
+            "kind": "object"
+          }
+        ]
       },
       "source": [
+        "https://docs.trae.ai/ide/custom-global-permission-configuration-reference",
         "https://docs.trae.ai/ide/permission-and-approval"
       ],
-      "verifiedAt": "2026-08-30",
+      "verifiedAt": "2026-12-17",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -11235,9 +11654,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/rules/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11245,12 +11666,15 @@
       "feature": "agents",
       "scope": "global",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".warp/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -11265,12 +11689,15 @@
       "feature": "agents",
       "scope": "project",
       "maxAchievable": "none",
-      "path": "",
-      "ext": "",
-      "format": "text",
+      "path": ".warp/skills/am-agent-code-reviewer/SKILL.md",
+      "ext": ".md",
+      "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "name",
+          "description"
+        ],
         "keyChecks": []
       },
       "source": [
@@ -11293,9 +11720,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11311,9 +11740,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11518,9 +11949,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/rules/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11536,9 +11969,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11554,9 +11989,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.warp.dev/agents/capabilities/skills/"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11630,9 +12067,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.devin.ai/desktop/devin-local/customizations"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11648,9 +12087,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.devin.ai/desktop/cascade"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11669,9 +12110,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.devin.ai/desktop/cascade"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11876,9 +12319,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.devin.ai/desktop/devin-local/customizations"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {
@@ -11912,9 +12357,11 @@
         "requiredFrontmatter": [],
         "keyChecks": []
       },
-      "source": [],
-      "verifiedAt": null,
-      "verdict": "unverified",
+      "source": [
+        "https://docs.devin.ai/desktop/devin-local/customizations"
+      ],
+      "verifiedAt": "2026-12-17",
+      "verdict": "confirmed",
       "rejectionReason": null
     },
     {

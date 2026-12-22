@@ -119,11 +119,11 @@ export function generateAgents(canonical: CanonicalFiles): OpenCodeOutput[] {
   });
 }
 
+/** No `description`: https://opencode.ai/config.json allows no extra keys on a server. */
 function toOpenCodeMcpServer(server: McpServer): Record<string, unknown> {
   if ('url' in server) {
     const entry: Record<string, unknown> = { type: 'remote', url: server.url };
     if (Object.keys(server.headers).length > 0) entry.headers = server.headers;
-    if (server.description) entry.description = server.description;
     return entry;
   }
   const entry: Record<string, unknown> = {
@@ -131,7 +131,6 @@ function toOpenCodeMcpServer(server: McpServer): Record<string, unknown> {
     command: [server.command, ...server.args],
   };
   if (Object.keys(server.env).length > 0) entry.environment = server.env;
-  if (server.description) entry.description = server.description;
   return entry;
 }
 

@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parse as parseToml } from 'smol-toml';
 import { generate } from '../../../../src/core/generate/engine.js';
+import type { OwnedEntriesByPath } from '../../../../src/core/generate/keyed-entry-ownership.js';
 import {
   registerTargetDescriptor,
   resetRegistry,
@@ -63,12 +64,14 @@ async function generateOne(
   target: string,
   path: string,
   scope: TargetLayoutScope = 'project',
+  ownedEntries?: OwnedEntriesByPath,
 ): Promise<string> {
   const results = await generate({
     config: config(target),
     canonical: canonical(),
     projectRoot: TEST_DIR,
     scope,
+    ownedEntries,
   });
   const matches = results.filter((r) => r.path === path);
   expect(matches).toHaveLength(1);
@@ -159,20 +162,22 @@ describe('generate — shared user config files survive the generateFeature path
     });
   });
 
-  it('copilot keeps the .vscode/mcp.json inputs array and revokes removed servers', async () => {
+  it('copilot keeps inputs and user servers of .vscode/mcp.json and revokes its own', async () => {
     seed(
       '.vscode/mcp.json',
       JSON.stringify({
         inputs: [{ id: 'gh-token', type: 'promptString', password: true }],
-        servers: { stale: { command: 'gone-from-canonical' } },
+        servers: { stale: { command: 'gone-from-canonical' }, mine: { command: 'm' } },
       }),
     );
 
-    const content = await generateOne('copilot', '.vscode/mcp.json');
+    const content = await generateOne('copilot', '.vscode/mcp.json', 'project', {
+      '.vscode/mcp.json': { servers: ['stale'] },
+    });
 
     expect(JSON.parse(content)).toEqual({
       inputs: [{ id: 'gh-token', type: 'promptString', password: true }],
-      servers: { fetch: SERVER },
+      servers: { mine: { command: 'm' }, fetch: SERVER },
     });
   });
 

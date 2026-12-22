@@ -58,7 +58,7 @@ describe('serializeTraePermissions never destroys IDE-written state', () => {
     const permissions: Permissions = { allow: ['Bash(git status:*)'], deny: [] };
     const rules = commandRules(parse(serializeTraePermissions(permissions, existing)));
     expect(rules.exact).toEqual({ 'my own cmd': { approval: 'allow' } });
-    expect(rules.prefix).toEqual({ 'git status': { approval: 'allow' } });
+    expect(rules['git status *']).toEqual({ approval: 'allow' });
   });
 
   it('does not invent sandbox, scene or default-policy keys in a file that had none', () => {
@@ -67,9 +67,8 @@ describe('serializeTraePermissions never destroys IDE-written state', () => {
     const profile = file.customProfiles!.defaultCustomProfile!;
     expect(Object.keys(profile)).toEqual(['approval']);
     expect(Object.keys(profile.approval as Record<string, unknown>)).toEqual(['commandRules']);
-    expect(Object.keys(file.resourceAuthorization!)).toEqual(['filesystem']);
-    expect(file.resourceAuthorization!.filesystem).toEqual({ readWrite: [], readOnly: [] });
-    expect(Object.keys(commandRules(file))).toEqual(['prefix']);
+    expect(file.resourceAuthorization).toBeUndefined();
+    expect(Object.keys(commandRules(file))).toEqual(['git status *']);
   });
 
   it('adds canonical paths next to the paths already authorized in Trae', () => {
@@ -82,10 +81,9 @@ describe('serializeTraePermissions never destroys IDE-written state', () => {
     expect(file.resourceAuthorization?.filesystem?.readOnly).toEqual(['/Users/me/notes', './docs']);
   });
 
-  it('starts from a fresh document when the existing file is unparsable', () => {
+  it('preserves an unparsable user permissions file instead of replacing it', () => {
     const permissions: Permissions = { allow: ['Bash(ls)'], deny: [] };
-    const file = parse(serializeTraePermissions(permissions, '{ not json'));
-    expect(commandRules(file).exact).toEqual({ ls: { approval: 'allow' } });
+    expect(serializeTraePermissions(permissions, '{ not json')).toBeNull();
   });
 
   it('returns null when canonical grants nothing Trae can express', () => {

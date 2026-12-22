@@ -9,18 +9,38 @@
  * - Capability levels (native, embedded, partial, none, object form)
  * - globalSupport
  * - supportsConversion (commands + agents)
- * - globalSupport.scopeExtras
+ * - projectScopeExtras and globalSupport.scopeExtras, both with a skipped result
  * - sharedArtifacts ownership declaration
  * - emitScopedSettings native settings sidecar
  * - mergeGeneratedOutputContent shared-config merge hook
- * - postProcessHookOutputs async hook post-processing
+ * - postProcessHookOutputs async hook post-processing, with `scope` and `skipReason`
+ * - importer block with decodeMcpServers
  * - hookContextEvents (events whose hook output reaches the model)
  * - Detection paths
  */
 
 /* eslint-disable no-unused-vars */
 
-import { basename } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+
+const WRAPPER_MARK = '# auto-generated hook wrapper';
+
+async function readIfPresent(projectRoot, path) {
+  try {
+    return await readFile(join(projectRoot, path), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function isLocked(content) {
+  try {
+    return JSON.parse(content)?.lock === true;
+  } catch {
+    return false;
+  }
+}
 
 export const descriptor = {
   id: 'rich-plugin',
@@ -341,13 +361,24 @@ export const descriptor = {
         return path;
       },
     },
-    async scopeExtras(canonical, _projectRoot, scope, enabledFeatures) {
+    async scopeExtras(canonical, projectRoot, scope, enabledFeatures) {
       const results = [];
       if (scope === 'global' && enabledFeatures.has('rules')) {
-        results.push({
-          path: '.rich/scope-info.txt',
-          content: `scope=${scope}\nfeatures=${[...enabledFeatures].join(',')}`,
-        });
+        const path = '.rich/scope-info.txt';
+        const content = `scope=${scope}\nfeatures=${[...enabledFeatures].join(',')}`;
+        const existing = await readIfPresent(projectRoot, path);
+        // A file somebody else wrote is reported, not replaced.
+        const isOurs = existing === null || existing.startsWith('scope=');
+        results.push(
+          isOurs
+            ? { path, content }
+            : {
+                path,
+                content,
+                status: 'skipped',
+                skipReason: 'the plugin did not write this file',
+              },
+        );
       }
       // A canonical-only projection into the CO-OWNED file. scopeExtras used to
       // bypass the shared merge policy, so an emit like this replaced the user's
@@ -364,29 +395,48 @@ export const descriptor = {
     },
   },
 
-  // ──── Shared-config Merge Hook ────────────────────────────────────────────
-  // `.rich/mcp.json` stands in for a config file the USER also owns: the plugin
-  // owns only the `mcpServers` key. Proves the shared merge policy reaches a
-  // registered plugin descriptor on the generateFeature path (rules, commands,
-  // agents, skills, mcp, ignore), not just on permissions/hooks/scoped settings.
-  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
-    if (resolvedPath !== '.rich/mcp.json') return null;
-    const base = pending?.content ?? existing;
-    if (base === null || base === undefined) return null;
-    try {
-      const merged = JSON.parse(base);
-      merged.mcpServers = JSON.parse(newContent).mcpServers;
-      return JSON.stringify(merged, null, 2);
-    } catch {
-      return null;
+  // ──── Project Scope Extras ────────────────────────────────────────────────
+  // Runs in project scope instead of `globalSupport.scopeExtras`. A result needs
+  // no `target`; `status: 'skipped'` plus `skipReason` reports a file left alone.
+  async projectScopeExtras(canonical, projectRoot, scope, enabledFeatures) {
+    if (!enabledFeatures.has('hooks') || !canonical.hooks) return [];
+    const path = '.rich/project-extras.json';
+    const content = JSON.stringify({ scope, events: Object.keys(canonical.hooks) }, null, 2);
+    if (isLocked(await readIfPresent(projectRoot, path))) {
+      return [{ path, content, status: 'skipped', skipReason: 'the file sets "lock": true' }];
     }
+    return [{ path, content }];
   },
 
-  // ──── Revocation Claims ───────────────────────────────────────────────────
-  // Declares the cleared projection for the co-owned `.rich/mcp.json`. Proves
-  // `emitRevocations` reaches a registered plugin descriptor: an emptied
-  // `.agentsmesh/mcp.json` must clear `mcpServers` here too, and the plugin's
-  // own merge hook is what performs the clear.
+  // ──── Shared-config Merge Hook ────────────────────────────────────────────
+  // `.rich/mcp.json` stands in for a config file the USER also owns: the plugin
+  // owns only the servers it wrote, which `ledger` records in the lock. Proves
+  // the shared merge policy reaches a registered plugin descriptor on the
+  // generateFeature path (rules, commands, agents, skills, mcp, ignore), not
+  // just on permissions/hooks/scoped settings.
+  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath, ledger) {
+    if (resolvedPath !== '.rich/mcp.json') return null;
+    const servers = JSON.parse(newContent).mcpServers ?? {};
+    const written = ledger?.previous('mcpServers') ?? [];
+    const base = pending?.content ?? existing;
+    let merged;
+    try {
+      merged = base === null || base === undefined ? {} : JSON.parse(base);
+    } catch {
+      // Unreadable: leave the user's file alone, and keep what the last run claimed.
+      ledger?.claim('mcpServers', written);
+      return base;
+    }
+    ledger?.claim('mcpServers', Object.keys(servers));
+    const kept = Object.entries(merged.mcpServers ?? {}).filter(
+      ([name]) => !written.includes(name),
+    );
+    return JSON.stringify(
+      { ...merged, mcpServers: { ...Object.fromEntries(kept), ...servers } },
+      null,
+      2,
+    );
+  },
 
   // ──── Scoped Settings Sidecar ──────────────────────────────────────────────
   // Receives the enabled-feature set so a plugin can gate each key, exactly like
@@ -406,13 +456,19 @@ export const descriptor = {
   },
 
   // ──── Post-process Hook Outputs ────────────────────────────────────────────
-  async postProcessHookOutputs(_projectRoot, canonical, outputs) {
+  // An output with a `skipReason` is reported instead of written.
+  async postProcessHookOutputs(projectRoot, _canonical, outputs, scope) {
     const processed = [...outputs];
     for (const output of outputs) {
       if (output.path.endsWith('.json') && output.path.includes('hooks')) {
+        const path = output.path.replace('.json', '.wrapper.sh');
+        const content = `#!/bin/sh\n${WRAPPER_MARK} (${scope})\nexec "$@"\n`;
+        const existing = await readIfPresent(projectRoot, path);
+        const isEdited = existing !== null && !existing.includes(WRAPPER_MARK);
         processed.push({
-          path: output.path.replace('.json', '.wrapper.sh'),
-          content: '#!/bin/sh\n# auto-generated hook wrapper\nexec "$@"\n',
+          path,
+          content,
+          ...(isEdited ? { skipReason: 'the wrapper was replaced by hand' } : {}),
         });
       }
     }
@@ -423,6 +479,30 @@ export const descriptor = {
   // Only SessionStart output reaches the model, so the lessons recall hook is
   // kept there and dropped from every other event.
   hookContextEvents: ['SessionStart'],
+
+  // ──── Declarative Importer ─────────────────────────────────────────────────
+  // The tool names a remote server's address `endpoint` and keeps switched-off
+  // servers in the file: `decodeMcpServers` turns that map into canonical servers.
+  importer: {
+    mcp: {
+      feature: 'mcp',
+      mode: 'mcpJson',
+      source: { project: ['.rich/mcp.json'], global: ['.rich/mcp.json'] },
+      canonicalDir: '.agentsmesh',
+      canonicalFilename: 'mcp.json',
+      decodeMcpServers(servers) {
+        const decoded = {};
+        for (const [name, server] of Object.entries(servers ?? {})) {
+          if (server.off === true) continue;
+          decoded[name] =
+            server.endpoint === undefined
+              ? server
+              : { type: 'http', url: server.endpoint, headers: {}, env: {} };
+        }
+        return decoded;
+      },
+    },
+  },
 
   // ──── Import Path Mapping ──────────────────────────────────────────────────
   async buildImportPaths(refs, _projectRoot, _scope) {

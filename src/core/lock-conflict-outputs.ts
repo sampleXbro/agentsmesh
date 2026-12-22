@@ -1,20 +1,27 @@
 /**
- * Recovering the `outputs` map from a conflicted `.agentsmesh/.lock`.
+ * Recovering what a conflicted `.agentsmesh/.lock` records about generated files.
  *
  * `outputs` is the provenance the directory sweep gates on: a discovered file is
- * deletable only when the previous lock says agentsmesh wrote it. A merge that
- * dropped the map therefore stranded every pre-merge output permanently — a full
- * generate REPLACES the map with what that run emitted, so a path missing once is
- * missing forever.
+ * deletable only when the previous lock says agentsmesh wrote it. A full generate
+ * REPLACES the map with what that run emitted, so a path a merge drops is missing
+ * for ever. `owned_entries` is the same for entries of shared files, and without
+ * `skipped_outputs` and `stale_targets` a failing `check` would turn green.
  *
- * Both conflict sides are unioned. The map records only what agentsmesh wrote, so
- * widening it can never make a foreign file deletable; it can only restore paths
- * that were already ours.
+ * Both conflict sides are unioned. The maps record only what agentsmesh wrote, so
+ * widening them can never make foreign data deletable.
  */
 
 import { parse as parseYaml } from 'yaml';
+import { parseOwnedEntries } from '../config/core/lock-owned-entries.js';
+import { parseSkippedOutputs } from '../config/core/lock-skipped-outputs.js';
+import { parseStaleTargets } from '../config/core/lock-stale-targets.js';
+import { isRecord } from '../utils/types/guards.js';
+import type { LockFile } from './types.js';
+import { unionOwnedEntries } from './generate/keyed-entry-ownership.js';
 
 const OURS_START = '<<<<<<<';
+/** `diff3` and `zdiff3` also show the common ancestor, which belongs to neither side. */
+const BASE_START = '|||||||';
 const SEPARATOR = '=======';
 const THEIRS_END = '>>>>>>>';
 
@@ -25,14 +32,18 @@ const THEIRS_END = '>>>>>>>';
 function conflictSides(content: string): [string, string] {
   const ours: string[] = [];
   const theirs: string[] = [];
-  let side: 'both' | 'ours' | 'theirs' = 'both';
+  let side: 'both' | 'ours' | 'base' | 'theirs' = 'both';
 
   for (const line of content.split('\n')) {
     if (line.startsWith(OURS_START)) {
       side = 'ours';
       continue;
     }
-    if (side === 'ours' && line.startsWith(SEPARATOR)) {
+    if (side === 'ours' && line.startsWith(BASE_START)) {
+      side = 'base';
+      continue;
+    }
+    if ((side === 'ours' || side === 'base') && line.startsWith(SEPARATOR)) {
       side = 'theirs';
       continue;
     }
@@ -40,36 +51,76 @@ function conflictSides(content: string): [string, string] {
       side = 'both';
       continue;
     }
-    if (side !== 'theirs') ours.push(line);
-    if (side !== 'ours') theirs.push(line);
+    if (side === 'both' || side === 'ours') ours.push(line);
+    if (side === 'both' || side === 'theirs') theirs.push(line);
   }
   return [ours.join('\n'), theirs.join('\n')];
 }
 
-function outputsOf(document: string): Record<string, string> {
+type LockRecords = Pick<LockFile, 'outputs' | 'staleTargets' | 'skippedOutputs' | 'ownedEntries'>;
+
+function outputsOf(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+}
+
+/** A side that is not valid YAML says nothing; the other one still counts. */
+function recordsOf(document: string): Required<LockRecords> {
+  let raw: unknown;
   try {
-    const raw = parseYaml(document) as { outputs?: unknown };
-    const outputs = raw?.outputs;
-    if (!outputs || typeof outputs !== 'object' || Array.isArray(outputs)) return {};
-    const out: Record<string, string> = {};
-    for (const [path, hash] of Object.entries(outputs as Record<string, unknown>)) {
-      if (typeof hash === 'string') out[path] = hash;
-    }
-    return out;
+    raw = parseYaml(document);
   } catch {
-    return {};
+    raw = undefined;
   }
+  const lock = isRecord(raw) ? raw : {};
+  return {
+    outputs: outputsOf(lock.outputs),
+    staleTargets: parseStaleTargets(lock.stale_targets) ?? [],
+    skippedOutputs: parseSkippedOutputs(lock.skipped_outputs) ?? {},
+    ownedEntries: parseOwnedEntries(lock.owned_entries) ?? {},
+  };
+}
+
+/** Neither side's checksums describe the merged sources, so the result has none. */
+export function recoverConflictedLock(conflictedContent: string): LockFile {
+  return {
+    generatedAt: '',
+    generatedBy: '',
+    libVersion: '',
+    checksums: {},
+    extends: {},
+    packs: {},
+    ...mergeConflictedRecords(conflictedContent),
+    conflicted: true,
+  };
 }
 
 /**
- * @returns The union of both sides' `outputs`, or undefined when neither side
- * carries one — an old-format lock stays old-format rather than gaining an empty
+ * The union of both sides; ours wins for the same path. A key neither side carries
+ * is left out: an old-format lock stays old-format rather than gaining an empty
  * map, which `readLock` distinguishes and `check` relies on.
  */
-export function mergeConflictedLockOutputs(
-  conflictedContent: string,
-): Record<string, string> | undefined {
-  const [ours, theirs] = conflictSides(conflictedContent);
-  const merged = { ...outputsOf(theirs), ...outputsOf(ours) };
-  return Object.keys(merged).length > 0 ? merged : undefined;
+export function mergeConflictedRecords(conflictedContent: string): LockRecords {
+  const [ours, theirs] = conflictSides(conflictedContent).map(recordsOf) as [
+    Required<LockRecords>,
+    Required<LockRecords>,
+  ];
+  const outputs = { ...theirs.outputs, ...ours.outputs };
+  const staleTargets = [...new Set([...ours.staleTargets, ...theirs.staleTargets])].sort();
+  const skippedOutputs = { ...theirs.skippedOutputs, ...ours.skippedOutputs };
+  const ownedPaths = Object.keys({ ...theirs.ownedEntries, ...ours.ownedEntries }).sort();
+  const ownedEntries = Object.fromEntries(
+    ownedPaths.map((path) => [
+      path,
+      unionOwnedEntries(ours.ownedEntries[path], theirs.ownedEntries[path]) ?? {},
+    ]),
+  );
+  return {
+    ...(Object.keys(outputs).length > 0 ? { outputs } : {}),
+    ...(staleTargets.length > 0 ? { staleTargets } : {}),
+    ...(Object.keys(skippedOutputs).length > 0 ? { skippedOutputs } : {}),
+    ...(ownedPaths.length > 0 ? { ownedEntries } : {}),
+  };
 }

@@ -9,7 +9,10 @@ import {
   ANTIGRAVITY_AGENTS_DIR,
   ANTIGRAVITY_MCP_CONFIG,
   ANTIGRAVITY_IGNORE_FILE,
-  ANTIGRAVITY_GLOBAL_ROOT,
+  ANTIGRAVITY_GLOBAL_ROOTS,
+  ANTIGRAVITY_GLOBAL_RULES_DIR,
+  ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
+  ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY,
   ANTIGRAVITY_GLOBAL_SKILLS_DIR,
   ANTIGRAVITY_GLOBAL_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_MCP_CONFIG,
@@ -23,7 +26,15 @@ export async function buildAntigravityImportPaths(
   scope: TargetLayoutScope = 'project',
 ): Promise<void> {
   if (scope === 'global') {
-    refs.set(ANTIGRAVITY_GLOBAL_ROOT, `${AB_RULES}/_root.md`);
+    for (const absPath of await listFiles(projectRoot, ANTIGRAVITY_GLOBAL_RULES_DIR)) {
+      addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_RULES, '.md');
+    }
+    for (const root of ANTIGRAVITY_GLOBAL_ROOTS) refs.set(root, `${AB_RULES}/_root.md`);
+    for (const dir of [ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR, ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY]) {
+      for (const absPath of await listFiles(projectRoot, dir)) {
+        addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_COMMANDS, '.md');
+      }
+    }
     for (const absPath of await listFiles(projectRoot, ANTIGRAVITY_GLOBAL_SKILLS_DIR)) {
       addSkillLikeMapping(refs, rel(projectRoot, absPath), ANTIGRAVITY_GLOBAL_SKILLS_DIR);
     }

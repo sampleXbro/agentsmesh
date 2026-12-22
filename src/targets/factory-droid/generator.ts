@@ -16,7 +16,7 @@ import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
 import { serializeFrontmatter } from '../../utils/text/markdown.js';
-import { buildWrappedCommandHooks } from '../import/wrapped-command-hooks.js';
+import { generateFactoryHooks } from './hooks-format.js';
 import { serializeDroid } from './droid-serializer.js';
 import {
   FACTORY_DROID_TARGET,
@@ -25,7 +25,6 @@ import {
   FACTORY_DROID_COMMANDS_DIR,
   FACTORY_DROID_DROIDS_DIR,
   FACTORY_DROID_MCP_FILE,
-  FACTORY_DROID_HOOKS_FILE,
   FACTORY_DROID_SETTINGS_FILE,
 } from './constants.js';
 
@@ -61,7 +60,7 @@ export function generateAgents(canonical: CanonicalFiles): FactoryDroidOutput[] 
 }
 
 export function generateHooks(canonical: CanonicalFiles): FactoryDroidOutput[] {
-  return buildWrappedCommandHooks(canonical, FACTORY_DROID_HOOKS_FILE);
+  return generateFactoryHooks(canonical);
 }
 
 export function generatePermissions(canonical: CanonicalFiles): FactoryDroidOutput[] {

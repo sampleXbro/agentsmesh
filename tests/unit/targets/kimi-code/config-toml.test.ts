@@ -163,6 +163,13 @@ describe('serializeKimiConfig', () => {
     });
   });
 
+  it('keeps an integer above 2^53', () => {
+    const merged = serializeKimiConfig('limit = 9223372036854775807\nsmall = 1\n', {
+      hooks: [{ event: 'Stop', command: 'notify' }],
+    });
+    expect(merged).toContain('limit = 9223372036854775807\nsmall = 1\n');
+  });
+
   it('refuses to rewrite a config it cannot parse, so credentials survive', () => {
     expect(serializeKimiConfig('[providers.kimi\napi_key = "sk-live"', { hooks: [] })).toBeNull();
   });

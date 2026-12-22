@@ -112,49 +112,52 @@ describe('lintIgnore (deepagents-cli)', () => {
 });
 
 describe('lintHooks (deepagents-cli)', () => {
-  it('warns at project scope when hooks exist (no project-level surface)', () => {
+  it.each(['project', 'global'])('accepts native tool hooks in %s scope', (scope) => {
     const canonical = makeCanonical({
-      hooks: { PostToolUse: [{ matcher: '*', command: 'echo hi' }] },
+      hooks: { PostToolUse: [{ matcher: 'Write', command: 'echo hi' }] },
     });
-    const results = lintHooks(canonical, { scope: 'project' });
-    expect(results).toHaveLength(1);
-    expect(results[0].level).toBe('warning');
-    expect(results[0].target).toBe('deepagents-cli');
+    expect(lintHooks(canonical, { scope })).toEqual([]);
   });
 
-  it('warns at default scope (undefined treated as project)', () => {
+  it('reports unsupported events and no-matcher event constraints', () => {
     const canonical = makeCanonical({
-      hooks: { PostToolUse: [{ matcher: '*', command: 'echo hi' }] },
+      hooks: {
+        NotAnEvent: [{ matcher: '*', command: 'echo ignored' }],
+        Stop: [{ matcher: 'Write', command: 'echo ignored' }],
+      },
     });
-    expect(lintHooks(canonical)).toHaveLength(1);
+    expect(lintHooks(canonical)).toMatchObject([
+      {
+        level: 'warning',
+        target: 'deepagents-cli',
+        message: expect.stringContaining('NotAnEvent, Stop'),
+      },
+    ]);
   });
 
-  it('returns empty at project scope when hooks is null', () => {
-    expect(lintHooks(makeCanonical({ hooks: null }), { scope: 'project' })).toHaveLength(0);
-  });
-
-  it('returns empty at project scope when all hook arrays are empty', () => {
-    const canonical = makeCanonical({ hooks: { PostToolUse: [] } });
-    expect(lintHooks(canonical, { scope: 'project' })).toHaveLength(0);
-  });
-
-  it('returns empty at global scope for mapped events (SessionStart)', () => {
+  it('names every hook whose timeout is rounded, in one warning', () => {
     const canonical = makeCanonical({
-      hooks: { SessionStart: [{ matcher: '', command: 'echo hi' }] },
+      hooks: {
+        PostToolUse: [
+          { matcher: 'Write', command: 'echo a', timeout: 1.5 },
+          { matcher: 'Write', command: 'echo exact', timeout: 2 },
+        ],
+        Stop: [{ matcher: '*', command: 'echo b', timeout: 0.2 }],
+      },
     });
-    expect(lintHooks(canonical, { scope: 'global' })).toHaveLength(0);
+    expect(lintHooks(canonical)).toEqual([
+      {
+        level: 'warning',
+        file: '.agentsmesh/hooks.yaml',
+        target: 'deepagents-cli',
+        message:
+          'Deep Agents takes hook timeouts in whole seconds, so these are rounded up: PostToolUse "echo a" (1.5 to 2), Stop "echo b" (0.2 to 1).',
+      },
+    ]);
   });
 
-  it('warns at global scope about unmapped events (PreToolUse)', () => {
-    const canonical = makeCanonical({
-      hooks: { PreToolUse: [{ matcher: '*', command: 'echo hi' }] },
-    });
-    const results = lintHooks(canonical, { scope: 'global' });
-    expect(results).toHaveLength(1);
-    expect(results[0].message).toContain('PreToolUse');
-  });
-
-  it('returns empty at global scope when hooks is null', () => {
-    expect(lintHooks(makeCanonical({ hooks: null }), { scope: 'global' })).toHaveLength(0);
+  it('does not warn when hooks are absent or empty', () => {
+    expect(lintHooks(makeCanonical({ hooks: null }))).toEqual([]);
+    expect(lintHooks(makeCanonical({ hooks: { PostToolUse: [] } }))).toEqual([]);
   });
 });

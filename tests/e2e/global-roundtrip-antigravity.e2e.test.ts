@@ -14,8 +14,8 @@ import { useGlobalEnv } from './helpers/global-roundtrip-setup.js';
 
 /**
  * Global Antigravity layout (descriptor.globalSupport + constants):
- * - Rules: single ~/.gemini/GEMINI.md (named canonical rules are merged on generate)
- * - Commands: ~/.gemini/antigravity/global_workflows/*.md
+ * - Rules: ~/.gemini/config/rules/, root rule in general.md
+ * - Commands: ~/.gemini/config/global_workflows/*.md
  * - Skills: ~/.gemini/config/skills/<name>/SKILL.md
  * - MCP: ~/.gemini/config/mcp_config.json
  */
@@ -35,7 +35,7 @@ describe('global mode round-trip: Antigravity', () => {
     );
     writeFileSync(
       join(canonicalDir, 'rules', 'quality.md'),
-      '---\ndescription: Quality\n---\n# Quality\nUse AG checks\n',
+      '---\ndescription: Quality\nglobs: ["**/*.ts", "**/*.tsx"]\n---\n# Quality\nUse AG checks\n',
     );
     writeFileSync(
       join(canonicalDir, 'commands', 'ship.md'),
@@ -61,19 +61,21 @@ describe('global mode round-trip: Antigravity', () => {
     const gen = await runCli('generate --global --targets antigravity', projectDir);
     expect(gen.exitCode).toBe(0);
 
-    fileExists(join(homeDir, '.gemini', 'GEMINI.md'));
-    fileContains(join(homeDir, '.gemini', 'GEMINI.md'), 'Antigravity root body');
-    fileContains(join(homeDir, '.gemini', 'GEMINI.md'), 'Use AG checks');
-    markdownHasNoFrontmatter(join(homeDir, '.gemini', 'GEMINI.md'));
+    const rootRule = join(homeDir, '.gemini', 'config', 'rules', 'general.md');
+    fileContains(rootRule, 'Antigravity root body');
+    expect(readText(rootRule)).not.toContain('Use AG checks');
+    expect(markdownFrontmatter(rootRule)).toEqual({ trigger: 'always_on', description: 'Root' });
+    fileContains(join(homeDir, '.gemini', 'config', 'rules', 'quality.md'), 'Use AG checks');
+    expect(
+      markdownFrontmatter(join(homeDir, '.gemini', 'config', 'rules', 'quality.md')).trigger,
+    ).toBe('glob');
 
-    fileExists(join(homeDir, '.gemini', 'antigravity', 'global_workflows', 'ship.md'));
+    fileExists(join(homeDir, '.gemini', 'config', 'global_workflows', 'ship.md'));
     fileContains(
-      join(homeDir, '.gemini', 'antigravity', 'global_workflows', 'ship.md'),
+      join(homeDir, '.gemini', 'config', 'global_workflows', 'ship.md'),
       'Ship the release',
     );
-    markdownHasNoFrontmatter(
-      join(homeDir, '.gemini', 'antigravity', 'global_workflows', 'ship.md'),
-    );
+    markdownHasNoFrontmatter(join(homeDir, '.gemini', 'config', 'global_workflows', 'ship.md'));
 
     fileExists(join(homeDir, '.gemini', 'config', 'skills', 'ag-skill', 'SKILL.md'));
     fileContains(
@@ -92,8 +94,9 @@ describe('global mode round-trip: Antigravity', () => {
       JSON.parse(readText(join(homeDir, '.gemini', 'config', 'mcp_config.json'))).mcpServers,
     ).toHaveProperty('demo');
     dirFilesExactly(join(homeDir, '.gemini'), [
-      'GEMINI.md',
-      'antigravity/global_workflows/ship.md',
+      'config/global_workflows/ship.md',
+      'config/rules/general.md',
+      'config/rules/quality.md',
       'config/mcp_config.json',
       'config/skills/ag-skill/SKILL.md',
       'config/skills/ag-skill/references/notes.md',
@@ -105,8 +108,11 @@ describe('global mode round-trip: Antigravity', () => {
     const imp = await runCli('import --global --from antigravity', projectDir);
     expect(imp.exitCode).toBe(0);
 
-    fileExists(join(canonicalDir, 'rules', '_root.md'));
+    dirFilesExactly(join(canonicalDir, 'rules'), ['_root.md', 'quality.md']);
     fileContains(join(canonicalDir, 'rules', '_root.md'), 'Antigravity root body');
+    const quality = join(canonicalDir, 'rules', 'quality.md');
+    fileContains(quality, 'Use AG checks');
+    expect(markdownFrontmatter(quality).globs).toEqual(['**/*.ts', '**/*.tsx']);
     fileExists(join(canonicalDir, 'commands', 'ship.md'));
     fileContains(join(canonicalDir, 'commands', 'ship.md'), 'Ship the release');
     fileExists(join(canonicalDir, 'skills', 'ag-skill', 'SKILL.md'));

@@ -12,7 +12,7 @@
  * `.rovodev/skills/` for skill bundles, and `.rovodev/prompts.yml` (+ referenced
  * `.rovodev/commands/*.md` content files) for saved/reusable prompts (custom
  * commands). Non-root rules are embedded in the root file.
- * Subagents live in `.rovodev/subagents/` but are projected as skills.
+ * Subagents use Markdown frontmatter under `.rovodev/subagents/` in both scopes.
  *
  * MCP has no project-level config file — only `~/.rovodev/mcp_config.json`
  * (global) is documented:
@@ -24,6 +24,7 @@ export const ROVODEV_TARGET = 'rovodev';
 // Project-level paths
 export const ROVODEV_ROOT_FILE = 'AGENTS.md';
 export const ROVODEV_DIR = '.rovodev';
+export const ROVODEV_AGENTS_DIR = `${ROVODEV_DIR}/subagents`;
 export const ROVODEV_SKILLS_DIR = `${ROVODEV_DIR}/skills`;
 export const ROVODEV_COMMANDS_DIRNAME = 'commands';
 export const ROVODEV_COMMANDS_DIR = `${ROVODEV_DIR}/${ROVODEV_COMMANDS_DIRNAME}`;

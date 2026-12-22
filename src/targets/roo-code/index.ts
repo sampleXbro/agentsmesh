@@ -137,10 +137,10 @@ export const descriptor = {
       canonicalFilename: AB_IGNORE,
     },
   },
-  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath) =>
+  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath, ledger) =>
     mergeRooCodeSettings(existing, pending, newContent, resolvedPath) ??
     mergeRooCustomModesYaml(existing, pending, newContent, resolvedPath) ??
-    mergeRooProjectMcpJson(existing, pending, newContent, resolvedPath),
+    mergeRooProjectMcpJson(existing, pending, newContent, resolvedPath, ledger),
   buildImportPaths: buildRooCodeImportPaths,
   detectionPaths: [
     '.roo/rules',

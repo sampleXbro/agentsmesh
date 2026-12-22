@@ -12,6 +12,7 @@ import { loadScopedConfig } from '../../config/core/scope.js';
 import { bootstrapPlugins } from '../../plugins/bootstrap-plugins.js';
 import { configSchema } from '../../config/core/schema.js';
 import type { ConvertData } from '../command-result.js';
+import { skippedFields } from '../generate-data.js';
 
 export interface ConvertCommandResult {
   exitCode: number;
@@ -133,6 +134,7 @@ export async function runConvert(
     return {
       exitCode: 0,
       data: {
+        scope,
         from: fromNorm,
         to: toNorm,
         mode,
@@ -142,6 +144,7 @@ export async function runConvert(
           updated: actionable.filter((r) => r.status === 'updated').length,
           unchanged: actionable.filter((r) => r.status === 'unchanged').length,
         },
+        ...skippedFields(results),
       },
     };
   } finally {

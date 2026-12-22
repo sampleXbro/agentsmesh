@@ -4,15 +4,10 @@
  *   - generateRules: empty body trim → '' fallback, target filter exclude / include
  *   - generateCommands: intro+body branching (intro startsWith body, body absent, intro absent)
  *   - emitAntigravityMcp: null + empty mcpServers branches
- *   - renderAntigravityGlobalInstructions: missing root.body fallback (??),
  *     non-root rule include vs exclude branches
  */
 import { describe, it, expect } from 'vitest';
-import {
-  generateRules,
-  generateCommands,
-  renderAntigravityGlobalInstructions,
-} from '../../../../src/targets/antigravity/generator.js';
+import { generateRules, generateCommands } from '../../../../src/targets/antigravity/generator.js';
 import { emitAntigravityMcp } from '../../../../src/targets/antigravity/mcp-settings.js';
 import {
   ANTIGRAVITY_RULES_ROOT,
@@ -53,7 +48,7 @@ describe('antigravity generateRules — branches', () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0]!.path).toBe(ANTIGRAVITY_RULES_ROOT);
-    expect(result[0]!.content).toBe('');
+    expect(result[0]!.content).toContain('trigger: always_on');
   });
 
   it('keeps non-root rule when targets includes "antigravity"', () => {
@@ -107,7 +102,7 @@ describe('antigravity generateRules — branches', () => {
     );
     const empty = result.find((r) => r.path === `${ANTIGRAVITY_RULES_DIR}/empty.md`);
     expect(empty).toBeDefined();
-    expect(empty!.content).toBe('');
+    expect(empty!.content).toContain('trigger: always_on');
   });
 });
 
@@ -193,64 +188,5 @@ describe('antigravity emitAntigravityMcp — empty branches', () => {
     expect(
       emitAntigravityMcp(makeCanonical({ mcp: { mcpServers: {} } }), 'project', mcpEnabled),
     ).toEqual([]);
-  });
-});
-
-describe('renderAntigravityGlobalInstructions — fallback branches', () => {
-  it('falls back to empty string when no root rule exists (root?.body.trim() ?? "")', () => {
-    const out = renderAntigravityGlobalInstructions(makeCanonical());
-    expect(typeof out).toBe('string');
-  });
-
-  it('includes non-root rules whose targets are empty (cross-target)', () => {
-    const out = renderAntigravityGlobalInstructions(
-      makeCanonical({
-        rules: [
-          {
-            source: '/p/.agentsmesh/rules/_root.md',
-            root: true,
-            targets: [],
-            description: '',
-            globs: [],
-            body: '# Root body',
-          },
-          {
-            source: '/p/.agentsmesh/rules/cross.md',
-            root: false,
-            targets: [],
-            description: '',
-            globs: [],
-            body: 'CROSS_RULE_BODY',
-          },
-        ],
-      }),
-    );
-    expect(out).toContain('CROSS_RULE_BODY');
-  });
-
-  it('excludes non-root rules whose targets are not "antigravity"', () => {
-    const out = renderAntigravityGlobalInstructions(
-      makeCanonical({
-        rules: [
-          {
-            source: '/p/.agentsmesh/rules/_root.md',
-            root: true,
-            targets: [],
-            description: '',
-            globs: [],
-            body: '# Root',
-          },
-          {
-            source: '/p/.agentsmesh/rules/cursor-only.md',
-            root: false,
-            targets: ['cursor'],
-            description: '',
-            globs: [],
-            body: 'CURSOR_BODY_DO_NOT_INCLUDE',
-          },
-        ],
-      }),
-    );
-    expect(out).not.toContain('CURSOR_BODY_DO_NOT_INCLUDE');
   });
 });

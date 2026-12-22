@@ -22,6 +22,14 @@ import {
   KILO_GLOBAL_CONFIG_FILE,
 } from '../../../../src/targets/kilo-code/constants.js';
 
+const GLOBAL_CONFIG_FILES = [
+  KILO_GLOBAL_CONFIG_FILE,
+  '.config/kilo/config.json',
+  '.config/kilo/kilo.json',
+  '.config/kilo/opencode.json',
+  '.config/kilo/opencode.jsonc',
+];
+
 describe('kilo-code global layout — paths', () => {
   const layout = getTargetLayout('kilo-code', 'global')!;
 
@@ -62,8 +70,8 @@ describe('kilo-code global layout — paths', () => {
 
   it('declares all global managed-output files (no standalone mcp.json or ignore file)', () => {
     expect(layout.managedOutputs.files).toEqual([KILO_CODE_GLOBAL_AGENTS_MD]);
-    // Kilo's own settings file: co-owned, never stale-deleted.
-    expect(layout.managedOutputs.coOwnedFiles).toEqual([KILO_GLOBAL_CONFIG_FILE]);
+    // Kilo's own settings files: co-owned, never stale-deleted.
+    expect(layout.managedOutputs.coOwnedFiles).toEqual(GLOBAL_CONFIG_FILES);
   });
 });
 
@@ -169,7 +177,7 @@ describe('kilo-code global layout — capabilities', () => {
       KILO_CODE_GLOBAL_COMMANDS_DIR,
       KILO_CODE_GLOBAL_AGENTS_DIR,
       KILO_CODE_GLOBAL_SKILLS_DIR,
-      KILO_GLOBAL_CONFIG_FILE,
+      ...GLOBAL_CONFIG_FILES,
     ]);
   });
 });

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { readdir, writeFile } from 'node:fs/promises';
-import { mkdir, rm } from 'node:fs/promises';
-import * as tar from 'tar';
+import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { extractGithubArchive } from './github-archive.js';
+import { MAX_MAX_TARBALL_MB, MAX_TARBALL_BYTES, readBoundedResponse } from './tarball-limits.js';
 import { exists } from '../../utils/filesystem/fs.js';
 import { redactUrlSecrets } from '../../utils/output/redact-url-secrets.js';
 import { fetchGitRemoteExtend } from './git-remote.js';
@@ -9,82 +9,10 @@ import type { FetchRemoteOptions, FetchRemoteResult } from './remote-fetcher.js'
 import type { ParsedGitSource } from './remote-source.js';
 import type { ParsedGithubSource } from './remote-source.js';
 
-const DEFAULT_MAX_TARBALL_MB = 500;
-const MIN_MAX_TARBALL_MB = 1;
-const MAX_MAX_TARBALL_MB = 4096;
+export { MAX_TARBALL_BYTES, readBoundedResponse } from './tarball-limits.js';
 
-function resolveMaxTarballBytes(): number {
-  const raw = process.env.AGENTSMESH_MAX_TARBALL_MB;
-  if (raw === undefined || raw === '') return DEFAULT_MAX_TARBALL_MB * 1024 * 1024;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
-    console.warn(
-      `[agentsmesh] AGENTSMESH_MAX_TARBALL_MB="${raw}" is not an integer; using default ${DEFAULT_MAX_TARBALL_MB} MiB.`,
-    );
-    return DEFAULT_MAX_TARBALL_MB * 1024 * 1024;
-  }
-  if (parsed < MIN_MAX_TARBALL_MB || parsed > MAX_MAX_TARBALL_MB) {
-    console.warn(
-      `[agentsmesh] AGENTSMESH_MAX_TARBALL_MB=${parsed} is outside [${MIN_MAX_TARBALL_MB}, ${MAX_MAX_TARBALL_MB}]; using default ${DEFAULT_MAX_TARBALL_MB} MiB.`,
-    );
-    return DEFAULT_MAX_TARBALL_MB * 1024 * 1024;
-  }
-  return parsed * 1024 * 1024;
-}
-
-/**
- * Hard cap on remote tarball size. Defaults to 500 MiB. Override via
- * `AGENTSMESH_MAX_TARBALL_MB` (integer MiB, clamped to [1, 4096]).
- */
-export const MAX_TARBALL_BYTES = resolveMaxTarballBytes();
-
-/**
- * Read a `Response` body into memory but abort if the running byte total
- * exceeds `maxBytes`. Honors a non-zero `Content-Length` as a fast-fail
- * before any chunk is read. Falls back to one-shot `arrayBuffer()` when the
- * response has no readable stream (rare, e.g. some test mocks).
- */
-export async function readBoundedResponse(res: Response, maxBytes: number): Promise<Uint8Array> {
-  // `res.headers` may be absent in mocked test responses; treat missing as no
-  // declared length and fall through to the streaming/buffer paths.
-  const lenHeader =
-    typeof res.headers?.get === 'function' ? res.headers.get('content-length') : null;
-  if (lenHeader !== null) {
-    const declared = Number(lenHeader);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      throw new Error(`remote response declared ${declared} bytes; exceeds cap of ${maxBytes}`);
-    }
-  }
-  const stream = res.body;
-  if (!stream) {
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > maxBytes) {
-      throw new Error(`remote response is ${buf.byteLength} bytes; exceeds cap of ${maxBytes}`);
-    }
-    return new Uint8Array(buf);
-  }
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new Error(`remote response exceeded cap of ${maxBytes} bytes during streaming`);
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c, offset);
-    offset += c.byteLength;
-  }
-  return out;
-}
+const MAX_LISTED_ENTRIES = 5;
+const MAX_LISTED_NAME = 200;
 
 export async function resolveLatestTag(org: string, repo: string, token?: string): Promise<string> {
   const url = `https://api.github.com/repos/${org}/${repo}/releases/latest`;
@@ -159,39 +87,45 @@ export async function fetchGithubRemoteExtend(
       : err;
   }
 
-  await rm(extractDir, { recursive: true, force: true });
-  await mkdir(extractDir, { recursive: true });
-  const tarPath = join(extractDir, 'archive.tar.gz');
-  await writeFile(tarPath, tarballBytes);
+  await mkdir(cacheDir, { recursive: true });
+  const staging = await mkdtemp(join(cacheDir, '.extract-'));
   try {
-    await tar.extract({
-      file: tarPath,
-      cwd: extractDir,
-      strict: true,
-      // Allowlist entry types instead of denylist: only `File` and `Directory`
-      // can be extracted. Hardlinks (`Link`), symlinks (`SymbolicLink`), FIFOs,
-      // character/block devices, and any future/exotic tar entry type are
-      // rejected. A denylist would silently let an unknown variant through.
-      filter: (entryPath, entry) => {
-        if (isZipSlipPath(entryPath)) return false;
-        const type = entry && 'type' in entry ? entry.type : undefined;
-        return type === 'File' || type === 'Directory';
-      },
-    });
-  } finally {
-    await rm(tarPath, { force: true }).catch(() => {});
-  }
-
-  const topDir = await findExtractTopDir(extractDir);
-  if (!topDir) {
-    throw new Error(
-      `Extend "${extendName}": archive has no top-level directory. ` +
-        `Expected a single top-level directory inside the archive.`,
+    // Limit both compressed HTTP bytes and decompressed tar data.
+    const maxExpandedBytes = Math.min(MAX_TARBALL_BYTES * 8, MAX_MAX_TARBALL_MB * 1024 * 1024);
+    const skipped: string[] = [];
+    await extractGithubArchive(tarballBytes, staging, maxExpandedBytes, (name) =>
+      skipped.push(name),
     );
+    const topDir = await findExtractTopDir(staging);
+    if (!topDir) {
+      throw new Error(
+        `Extend "${extendName}": archive has no top-level directory. ` +
+          `Expected a single top-level directory inside the archive.`,
+      );
+    }
+    // Never use a partial or invalid download as the cached snapshot.
+    await rm(extractDir, { recursive: true, force: true });
+    await rename(staging, extractDir);
+    warnSkippedEntries(extendName, skipped);
+    return { resolvedPath: join(extractDir, topDir), version: tag };
+  } finally {
+    await rm(staging, { recursive: true, force: true }).catch(() => {});
   }
+}
 
-  const resolvedPath = join(extractDir, topDir);
-  return { resolvedPath, version: tag };
+function warnSkippedEntries(extendName: string, skipped: readonly string[]): void {
+  if (skipped.length === 0) return;
+  const more = skipped.length - MAX_LISTED_ENTRIES;
+  // Archive names are untrusted: cut long ones and keep control characters off the terminal.
+  const listed = skipped
+    .slice(0, MAX_LISTED_ENTRIES)
+    .map((name) => name.slice(0, MAX_LISTED_NAME).replace(/\p{Cc}/gu, '?'))
+    .join(', ');
+  console.warn(
+    `[agentsmesh] Extend "${extendName}": skipped ${skipped.length} archive ` +
+      `${skipped.length === 1 ? 'entry' : 'entries'} (links, or names this system cannot store): ` +
+      `${listed}${more > 0 ? ` (+${more} more)` : ''}`,
+  );
 }
 
 async function findExtractTopDir(extractDir: string): Promise<string | null> {
@@ -203,11 +137,6 @@ async function findExtractTopDir(extractDir: string): Promise<string | null> {
 function buildGithubCloneUrl(org: string, repo: string, token?: string): string {
   if (!token) return `https://github.com/${org}/${repo}.git`;
   return `https://x-access-token:${encodeURIComponent(token)}@github.com/${org}/${repo}.git`;
-}
-
-function isZipSlipPath(entryPath: string): boolean {
-  const normalized = entryPath.replace(/\\/g, '/');
-  return normalized.startsWith('/') || normalized.split('/').includes('..');
 }
 
 async function fetchGithubDefaultBranch(

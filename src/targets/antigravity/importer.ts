@@ -9,6 +9,7 @@ import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { runDescriptorImport } from '../import/descriptor-import-runner.js';
 import { serializeImportedRuleWithFallback } from '../import/import-metadata.js';
 import { splitEmbeddedRulesToCanonical } from '../import/embedded-rules.js';
+import { importAntigravityHooks } from './hooks-import.js';
 import { importAntigravityMcp } from './mcp-import.js';
 import { importAntigravityGlobalPermissions } from './global-permissions.js';
 import {
@@ -16,7 +17,7 @@ import {
   ANTIGRAVITY_RULES_ROOT,
   ANTIGRAVITY_RULES_ROOT_LEGACY,
   ANTIGRAVITY_SKILLS_DIR,
-  ANTIGRAVITY_GLOBAL_ROOT,
+  ANTIGRAVITY_GLOBAL_ROOTS,
   ANTIGRAVITY_GLOBAL_SKILLS_DIR,
 } from './constants.js';
 import { descriptor } from './index.js';
@@ -30,8 +31,10 @@ async function importRootRule(
   normalize: Normalize,
   scope: TargetLayoutScope,
 ): Promise<void> {
-  const primary = scope === 'global' ? ANTIGRAVITY_GLOBAL_ROOT : ANTIGRAVITY_RULES_ROOT;
-  const candidates = scope === 'project' ? [primary, ANTIGRAVITY_RULES_ROOT_LEGACY] : [primary];
+  const candidates =
+    scope === 'global'
+      ? ANTIGRAVITY_GLOBAL_ROOTS
+      : [ANTIGRAVITY_RULES_ROOT, ANTIGRAVITY_RULES_ROOT_LEGACY];
   for (const rel of candidates) {
     const srcPath = join(projectRoot, rel);
     const content = await readFileSafe(srcPath);
@@ -77,6 +80,7 @@ export async function importFromAntigravity(
     normalize,
   );
   await importAntigravityMcp(projectRoot, results, scope);
+  await importAntigravityHooks(projectRoot, scope, results);
   // Permissions have no project tier — the settings file is user-level only.
   if (scope === 'global') await importAntigravityGlobalPermissions(projectRoot, results);
   return results;

@@ -46,8 +46,8 @@ describe('aider hooks ledger shape', () => {
     expect(parsed['auto-lint']).toBe(true);
   });
 
-  it('emits only the lint keys at .aider.conf.yml in global scope', async () => {
+  it('emits lint keys and home convention reference in global scope', async () => {
     const parsed = parseYaml((await generateConf('global')).content) as Record<string, unknown>;
-    expect(Object.keys(parsed)).toEqual(['lint-cmd', 'auto-lint']);
+    expect(Object.keys(parsed)).toEqual(['read', 'lint-cmd', 'auto-lint']);
   });
 });

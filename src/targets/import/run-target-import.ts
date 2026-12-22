@@ -5,18 +5,25 @@
  * not one entity, so a second tool's import adds to them instead of replacing
  * them (#131): what the importer wrote stays, and entries only the earlier file
  * had are added back. Import never removes an entry here; edit the canonical
- * file for that. Every other canonical path keeps last-import-wins.
+ * file for that. Hooks follow the rule in `imported-hooks.ts` when the importer
+ * uses it. Every other canonical path keeps last-import-wins.
+ *
+ * An import stops before it starts when it would replace a permissions, hooks or
+ * MCP file that has a syntax error: nobody can tell which entries would be lost.
  *
  * Done once around `importFrom`, so every importer and every plugin gets it.
  */
 
 import { join } from 'node:path';
 import { isMap, parseDocument } from 'yaml';
-import { parsePermissionsContent } from '../../canonical/features/permissions.js';
+import { parseHooks } from '../../canonical/features/hooks.js';
+import { parseMcp } from '../../canonical/features/mcp.js';
+import { parsePermissions, parsePermissionsContent } from '../../canonical/features/permissions.js';
 import { PERMISSION_LISTS } from '../../core/permissions.js';
-import { AB_IGNORE, AB_MCP, AB_PERMISSIONS } from '../../core/canonical-paths.js';
+import { AB_HOOKS, AB_IGNORE, AB_MCP, AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import type { ImportResult } from '../../core/types.js';
 import { readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
+import { normalizeCapabilityValue } from '../catalog/capabilities.js';
 import type { TargetDescriptor, TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { parseMcpServers } from './mcp-merge.js';
 
@@ -28,7 +35,7 @@ async function keepPermissions(path: string, before: string): Promise<void> {
   const skipBroken = (): void => {
     broken = true;
   };
-  const earlier = parsePermissionsContent(before, path, skipBroken) ?? {};
+  const earlier = parsePermissionsContent(before, path) ?? {};
   // A file with no list (deleted, blank or `{}`) parses to null: add the lists back.
   const now = parsePermissionsContent(after, path, skipBroken) ?? {};
   const doc = parseDocument(after);
@@ -76,12 +83,37 @@ const KEEPERS: ReadonlyArray<readonly [string, Keeper]> = [
   [AB_MCP, keepMcpServers],
 ];
 
+type ImportSource = Pick<TargetDescriptor, 'generators'> &
+  Partial<Pick<TargetDescriptor, 'capabilities' | 'globalSupport'>>;
+
+function canImport(
+  { capabilities, globalSupport }: ImportSource,
+  scope: TargetLayoutScope,
+  feature: 'hooks' | 'mcp',
+): boolean {
+  const level = (scope === 'global' ? globalSupport?.capabilities : capabilities)?.[feature];
+  return level === undefined || normalizeCapabilityValue(level).level !== 'none';
+}
+
+/** Throws on a syntax error in a canonical file the import could replace. */
+async function assertReadable(
+  descriptor: ImportSource,
+  rootBase: string,
+  scope: TargetLayoutScope,
+): Promise<void> {
+  const displayPath = (rel: string): string => join(rootBase, rel).replaceAll('\\', '/');
+  await parsePermissions(displayPath(AB_PERMISSIONS));
+  if (canImport(descriptor, scope, 'hooks')) await parseHooks(displayPath(AB_HOOKS));
+  if (canImport(descriptor, scope, 'mcp')) await parseMcp(displayPath(AB_MCP));
+}
+
 /** Run the target's import, then add back settings entries it replaced. */
 export async function runTargetImport(
-  descriptor: Pick<TargetDescriptor, 'generators'>,
+  descriptor: ImportSource,
   rootBase: string,
   scope: TargetLayoutScope,
 ): Promise<ImportResult[]> {
+  await assertReadable(descriptor, rootBase, scope);
   const snapshots = await Promise.all(
     KEEPERS.map(async ([rel, keep]) => {
       const path = join(rootBase, rel);

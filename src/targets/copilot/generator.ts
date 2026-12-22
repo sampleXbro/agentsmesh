@@ -5,7 +5,10 @@
  * .github/agents/*.agent.md (native agents), .github/hooks/agentsmesh.json (+ scripts) for hooks.
  */
 
-import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
+import type {
+  FeatureGeneratorOutput,
+  GenerateFeatureContext,
+} from '../catalog/target.interface.js';
 import { basename } from 'node:path';
 import type { CanonicalFiles } from '../../core/types.js';
 import { serializeFrontmatter } from '../../utils/text/markdown.js';
@@ -14,6 +17,7 @@ import {
   COPILOT_INSTRUCTIONS_DIR,
   COPILOT_SKILLS_DIR,
   COPILOT_AGENTS_DIR,
+  COPILOT_DEFAULT_APPLY_TO_MARKER,
 } from './constants.js';
 import { commandPromptPath, serializeCommandPrompt } from './command-prompt.js';
 
@@ -25,31 +29,14 @@ function ruleSlug(source: string): string {
 }
 
 /**
- * Render all canonical rules into a single copilot-instructions.md for global mode.
- * Root rule body first, then non-root rules appended as sections.
- */
-export function renderCopilotGlobalInstructions(canonical: CanonicalFiles): string {
-  const parts: string[] = [];
-  const root = canonical.rules.find((r) => r.root);
-  if (root?.body.trim()) parts.push(root.body.trim());
-  for (const rule of canonical.rules) {
-    if (rule.root) continue;
-    if (rule.targets.length > 0 && !rule.targets.includes('copilot')) continue;
-    const body = rule.body.trim();
-    if (!body) continue;
-    const header = rule.description ? `## ${rule.description}` : null;
-    if (header) parts.push(`${header}\n\n${body}`);
-    else parts.push(body);
-  }
-  return parts.join('\n\n');
-}
-
-/**
  * Build .github/copilot-instructions.md from the canonical root rule.
  * @param canonical - Loaded canonical files
  * @returns Array with copilot-instructions.md output, or [] if no root rule
  */
-export function generateRules(canonical: CanonicalFiles): RulesOutput[] {
+export function generateRules(
+  canonical: CanonicalFiles,
+  ctx?: GenerateFeatureContext,
+): RulesOutput[] {
   const root = canonical.rules.find((r) => r.root);
   const outputs: RulesOutput[] = [];
 
@@ -63,11 +50,14 @@ export function generateRules(canonical: CanonicalFiles): RulesOutput[] {
   for (const rule of canonical.rules) {
     if (rule.root) continue;
     if (rule.targets.length > 0 && !rule.targets.includes('copilot')) continue;
-    if (rule.globs.length === 0) continue; // only emit when globs are present
+    const isScoped = rule.globs.length > 0;
+    // Every global file is loaded, so a manual rule there would become always-on.
+    if (ctx?.scope === 'global' ? rule.trigger === 'manual' : !isScoped) continue;
     const slug = ruleSlug(rule.source);
     const frontmatter: Record<string, unknown> = {
       description: rule.description || undefined,
-      applyTo: rule.globs.length === 1 ? rule.globs[0] : rule.globs,
+      applyTo: isScoped ? rule.globs.join(',') : '**',
+      [COPILOT_DEFAULT_APPLY_TO_MARKER]: isScoped ? undefined : true,
     };
     Object.keys(frontmatter).forEach((k) => {
       if (frontmatter[k] === undefined) delete frontmatter[k];

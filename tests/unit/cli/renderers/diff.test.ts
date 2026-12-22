@@ -9,6 +9,7 @@ describe('renderDiff', () => {
     renderDiff({
       exitCode: 0,
       data: {
+        scope: 'project',
         files: [],
         patches: [],
         summary: { created: 0, updated: 0, unchanged: 0, deleted: 0 },
@@ -22,6 +23,7 @@ describe('renderDiff', () => {
     renderDiff({
       exitCode: 0,
       data: {
+        scope: 'project',
         files: [{ path: 'AGENTS.md', target: 'codex-cli', status: 'updated' }],
         patches: [
           { path: 'AGENTS.md', patch: 'patch-one\n' },
@@ -41,6 +43,7 @@ describe('renderDiff', () => {
     renderDiff({
       exitCode: 0,
       data: {
+        scope: 'project',
         files: [{ path: 'old.md', target: 'codex-cli', status: 'deleted' }],
         patches: [],
         summary: { created: 0, updated: 0, unchanged: 0, deleted: 1 },

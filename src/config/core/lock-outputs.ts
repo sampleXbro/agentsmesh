@@ -39,7 +39,7 @@ const TRACKED_STATUSES: ReadonlySet<GenerateResult['status']> = new Set([
  * paths, strip a leading UTF-8 BOM and normalize line endings to LF before
  * hashing; otherwise hash the raw string. Mirrors `hashFileForManifest`.
  */
-function hashOutputContent(path: string, content: string): string {
+export function hashOutputContent(path: string, content: string): string {
   let payload = content;
   if (shouldNormalizeLineEndings(path)) {
     if (payload.startsWith(UTF8_BOM)) payload = payload.slice(UTF8_BOM.length);
@@ -61,7 +61,7 @@ export interface OutputDiff {
 
 /**
  * Build a map of generated-output checksums from generate results.
- * Excludes `skipped` results. Keys are normalized to forward slashes; values
+ * Excludes `skipped` and cleanup results. Keys are normalized to forward slashes; values
  * are `sha256:<hex>`.
  * @param results - Generate results (created/updated/unchanged/skipped)
  * @returns Record of project-root-relative path → sha256:hex
@@ -69,10 +69,15 @@ export interface OutputDiff {
 export function buildOutputChecksums(results: readonly GenerateResult[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of results) {
-    if (!TRACKED_STATUSES.has(r.status)) continue;
+    if (!TRACKED_STATUSES.has(r.status) || r.isCleanup) continue;
     out[r.path.replace(/\\/g, '/')] = hashOutputContent(r.path, r.content);
   }
   return out;
+}
+
+/** Files the run only took old entries out of; an older hash of them is out of date. */
+export function cleanedOutputPaths(results: readonly GenerateResult[]): string[] {
+  return results.filter((r) => r.isCleanup).map((r) => r.path.replace(/\\/g, '/'));
 }
 
 /**

@@ -9,7 +9,6 @@ import {
   GOOSE_ROOT_FILE,
   GOOSE_IGNORE,
   GOOSE_GLOBAL_ROOT_FILE,
-  GOOSE_GLOBAL_IGNORE,
   GOOSE_SKILLS_DIR,
   GOOSE_GLOBAL_SKILLS_DIR,
   GOOSE_GLOBAL_CONFIG,
@@ -33,9 +32,9 @@ describe('goose global layout', () => {
     expect(rewrite(GOOSE_ROOT_FILE, '')).toBe(GOOSE_GLOBAL_ROOT_FILE);
   });
 
-  it('rewriteGeneratedPath transforms .gooseignore to global path', () => {
+  it('does not write retired .gooseignore to home', () => {
     const rewrite = descriptor.globalSupport!.layout.rewriteGeneratedPath!;
-    expect(rewrite(GOOSE_IGNORE, '')).toBe(GOOSE_GLOBAL_IGNORE);
+    expect(rewrite(GOOSE_IGNORE, '')).toBeNull();
   });
 
   it('rewriteGeneratedPath preserves .agents/skills/ paths', () => {

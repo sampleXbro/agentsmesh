@@ -1,5 +1,20 @@
 import type { SkippedSettings } from '../canonical/load/unmanaged-settings.js';
 import type { KeptOutput } from '../core/generate/removed-outputs.js';
+import type { GenerateResult } from '../core/result-types.js';
+
+/** An output the run did not write. The canonical content is not installed there. */
+export interface SkippedOutput {
+  path: string;
+  target: string;
+  reason: string;
+}
+
+/** Something to know about an output that was written. */
+export interface OutputNotice {
+  path: string;
+  target: string;
+  message: string;
+}
 
 export interface GenerateData {
   scope: 'project' | 'global';
@@ -25,6 +40,10 @@ export interface GenerateData {
    * wrote them, or a tool config the user shares. Absent when none.
    */
   kept?: KeptOutput[];
+  /** Outputs the run refused to write; `--check` counts them as drift. Absent when none. */
+  skipped?: SkippedOutput[];
+  /** Messages about written outputs; never drift. Absent when none. */
+  notices?: OutputNotice[];
   /** Pack and extends settings the user's own files do not manage; absent when none. */
   skippedSettings?: SkippedSettings[];
 }
@@ -37,5 +56,25 @@ export function removalFields(
   return {
     ...(removed.length > 0 ? { removed: [...removed] } : {}),
     ...(kept.length > 0 ? { kept: [...kept] } : {}),
+  };
+}
+
+function toPosix(path: string): string {
+  return path.replaceAll('\\', '/');
+}
+
+/** The `skipped` and `notices` fields of a result; both are left out when empty. */
+export function skippedFields(
+  results: readonly GenerateResult[],
+): Pick<GenerateData, 'skipped' | 'notices'> {
+  const skipped = results
+    .filter((r) => r.status === 'skipped')
+    .map((r) => ({ path: toPosix(r.path), target: r.target, reason: r.skipReason ?? '' }));
+  const notices = results.flatMap((r) =>
+    (r.notices ?? []).map((message) => ({ path: toPosix(r.path), target: r.target, message })),
+  );
+  return {
+    ...(skipped.length > 0 ? { skipped } : {}),
+    ...(notices.length > 0 ? { notices } : {}),
   };
 }

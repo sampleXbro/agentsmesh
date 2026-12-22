@@ -8,8 +8,8 @@ describe('mergeClaudeMcpJson', () => {
     expect(mergeClaudeMcpJson('{}', undefined, GENERATED, '.claude/settings.json')).toBeNull();
   });
 
-  it('declines when there is no base file', () => {
-    expect(mergeClaudeMcpJson(null, undefined, GENERATED, '.mcp.json')).toBeNull();
+  it('writes the generated file when there is no base file', () => {
+    expect(mergeClaudeMcpJson(null, undefined, GENERATED, '.mcp.json')).toBe(GENERATED);
   });
 
   it('keeps unrelated keys in the project .mcp.json', () => {

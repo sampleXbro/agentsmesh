@@ -1,15 +1,14 @@
 import { NO_OUTPUTS } from '../catalog/no-outputs.js';
 import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import { basename } from 'node:path';
-import type { CanonicalFiles } from '../../core/types.js';
+import type { CanonicalFiles, CanonicalRule } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
-import { appendEmbeddedRulesBlock } from '../projection/managed-blocks.js';
-import { buildClaudeHooksObjectFromCanonical } from '../claude-code/hooks-format.js';
+import { serializeFrontmatter } from '../../utils/text/markdown.js';
+export { generateHooks } from './hooks-format.js';
 import { serializeAntigravityAgent } from './agents-format.js';
 import {
   ANTIGRAVITY_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_ROOT,
-  ANTIGRAVITY_HOOKS_FILE,
   ANTIGRAVITY_IGNORE_FILE,
   ANTIGRAVITY_RULES_ROOT,
   ANTIGRAVITY_RULES_DIR,
@@ -20,24 +19,41 @@ import { ignoreOutput } from '../catalog/ignore-output.js';
 
 export type AntigravityOutput = FeatureGeneratorOutput;
 
-export function generateRules(canonical: CanonicalFiles): AntigravityOutput[] {
-  const root = canonical.rules.find((r) => r.root);
-  if (!root) return [];
+// https://antigravity.google/docs/rules/ — modular rule files without a valid
+// trigger are discarded.
+function modularRule(rule: CanonicalRule, slug: string): string {
+  const trigger = rule.root
+    ? 'always_on'
+    : rule.trigger === 'manual' || rule.trigger === 'model_decision'
+      ? rule.trigger
+      : rule.globs.length
+        ? 'glob'
+        : rule.trigger === 'glob'
+          ? 'manual' // A malformed scoped rule must not become always-on.
+          : 'always_on';
+  const description = rule.description || (trigger === 'model_decision' ? slug : undefined);
+  return serializeFrontmatter(
+    {
+      trigger,
+      ...(description ? { description } : {}),
+      ...(trigger === 'glob' ? { globs: rule.globs.join(', ') } : {}),
+    },
+    rule.body.trim(),
+  );
+}
 
-  const outputs: AntigravityOutput[] = [
-    { path: ANTIGRAVITY_RULES_ROOT, content: root.body.trim() || '' },
-  ];
+export function generateRules(canonical: CanonicalFiles): AntigravityOutput[] {
+  const root = canonical.rules.find((rule) => rule.root);
+  const outputs: AntigravityOutput[] = root
+    ? [{ path: ANTIGRAVITY_RULES_ROOT, content: modularRule(root, 'general') }]
+    : [];
 
   for (const rule of canonical.rules) {
     if (rule.root) continue;
     if (rule.targets.length > 0 && !rule.targets.includes('antigravity')) continue;
     const slug = basename(rule.source, '.md');
-    outputs.push({
-      path: `${ANTIGRAVITY_RULES_DIR}/${slug}.md`,
-      content: rule.body.trim() || '',
-    });
+    outputs.push({ path: `${ANTIGRAVITY_RULES_DIR}/${slug}.md`, content: modularRule(rule, slug) });
   }
-
   return outputs;
 }
 
@@ -67,23 +83,6 @@ export function generateAgents(canonical: CanonicalFiles): AntigravityOutput[] {
 
 /** Project-only; the global layout suppresses this path (no home-dir ignore file). */
 export const generateIgnore = ignoreOutput(ANTIGRAVITY_IGNORE_FILE);
-
-export function renderAntigravityGlobalInstructions(canonical: CanonicalFiles): string {
-  const root = canonical.rules.find((rule) => rule.root);
-  const nonRootRules = canonical.rules.filter((rule) => {
-    if (rule.root) return false;
-    return rule.targets.length === 0 || rule.targets.includes('antigravity');
-  });
-
-  return appendEmbeddedRulesBlock(root?.body.trim() ?? '', nonRootRules);
-}
-
-export function generateHooks(canonical: CanonicalFiles): AntigravityOutput[] {
-  if (!canonical.hooks || Object.keys(canonical.hooks).length === 0) return [];
-  const hooks = buildClaudeHooksObjectFromCanonical(canonical);
-  if (Object.keys(hooks).length === 0) return [];
-  return [{ path: ANTIGRAVITY_HOOKS_FILE, content: JSON.stringify(hooks, null, 2) }];
-}
 
 export const generatePermissions = NO_OUTPUTS;
 

@@ -31,6 +31,7 @@ const IN_SYNC: CheckData = {
   outputsRemoved: [],
   outputsStale: [],
   staleTargets: [],
+  outputsSkipped: [],
   outputsUntracked: [],
   outputsChecked: true,
 };
@@ -61,6 +62,7 @@ describe('orchestrateHandlers.check', () => {
         outputsRemoved: ['.claude/CLAUDE.md'],
         outputsStale: ['.cursor/rules/orphaned.mdc'],
         staleTargets: [],
+        outputsSkipped: [{ path: '.factory/hooks.json', target: 'factory-droid', reason: 'r' }],
       },
     });
 
@@ -77,6 +79,7 @@ describe('orchestrateHandlers.check', () => {
       outputsRemoved: ['.claude/CLAUDE.md'],
       outputsStale: ['.cursor/rules/orphaned.mdc'],
       staleTargets: [],
+      outputsSkipped: [{ path: '.factory/hooks.json', target: 'factory-droid', reason: 'r' }],
       outputsChecked: true,
     });
   });

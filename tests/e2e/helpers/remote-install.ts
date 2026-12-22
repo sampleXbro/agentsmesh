@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as tar from 'tar';
+import { writeTarFixture } from '../../helpers/tar-fixture.js';
 
 export async function createGithubRemoteStub(root: string): Promise<Record<string, string>> {
   const sha = '1234567890abcdef1234567890abcdef12345678';
@@ -18,7 +18,7 @@ export async function createGithubRemoteStub(root: string): Promise<Record<strin
   );
 
   const tarball = join(root, 'github-demo.tar.gz');
-  await tar.c({ cwd: join(root, 'archive-src'), gzip: true, file: tarball }, [repoTop]);
+  await writeTarFixture(join(root, 'archive-src'), tarball, repoTop);
 
   const binDir = join(root, 'bin');
   mkdirSync(binDir, { recursive: true });

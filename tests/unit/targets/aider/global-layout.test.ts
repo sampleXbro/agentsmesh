@@ -160,11 +160,11 @@ describe('aider global frontmatter preservation', () => {
     const rule = results.find((r) => r.target === 'aider' && r.path === AIDER_GLOBAL_CONVENTIONS);
     expect(rule).toBeDefined();
     expect(rule!.content).toContain('Use TDD and strict TypeScript.');
-    // The conf wiring is project-only — it must NOT appear in global mode.
-    expect(results.find((r) => r.target === 'aider' && r.path === AIDER_CONF_FILE)).toBeUndefined();
+    const wiring = results.find((r) => r.target === 'aider' && r.path === AIDER_CONF_FILE)!;
+    expect(parseYaml(wiring.content)).toMatchObject({ read: ['~/CONVENTIONS.md'] });
   });
 
-  it('writes hook keys to ~/.aider.conf.yml in global mode without the read: wiring', async () => {
+  it('writes hook keys and home-safe read wiring to ~/.aider.conf.yml', async () => {
     const results = await generate({
       config: { ...makeGlobalConfig(), features: ['rules', 'hooks'] } as ValidatedConfig,
       canonical: makeCanonical({
@@ -189,7 +189,7 @@ describe('aider global frontmatter preservation', () => {
     const parsed = parseYaml(conf!.content) as Record<string, unknown>;
     expect(parsed['lint-cmd']).toEqual(['ruff check']);
     expect(parsed['auto-lint']).toBe(true);
-    expect(parsed.read).toBeUndefined();
+    expect(parsed.read).toEqual(['~/CONVENTIONS.md']);
   });
 
   it('emits .aider.conf.yml wiring CONVENTIONS.md in project mode', async () => {

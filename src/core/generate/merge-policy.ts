@@ -11,6 +11,7 @@
 import type { GenerateResult } from '../types.js';
 import { getBuiltinTargetDefinition } from '../../targets/catalog/builtin-targets.js';
 import { getDescriptor } from '../../targets/catalog/registry.js';
+import type { OwnedEntriesByPath, OwnedEntryLedger } from './keyed-entry-ownership.js';
 import { SETTINGS_JSON_PATHS, mergeSettingsJson } from './settings.js';
 
 export type OutputContentMerger = (
@@ -18,10 +19,22 @@ export type OutputContentMerger = (
   pending: GenerateResult | undefined,
   newContent: string,
   resolvedPath: string,
+  ledger?: OwnedEntryLedger,
 ) => string;
 
 export interface OutputMergeOptions {
   readonly mergeContent?: OutputContentMerger;
+  /** Entries earlier runs wrote into shared files; absent when nothing recorded them. */
+  readonly previousOwned?: OwnedEntriesByPath;
+}
+
+/** The target's own merge of `resolvedPath`; null when it does not claim the path. */
+export function mergeWithDescriptor(
+  target: string,
+  ...args: Parameters<OutputContentMerger>
+): string | null {
+  const descriptor = getBuiltinTargetDefinition(target) ?? getDescriptor(target);
+  return descriptor?.mergeGeneratedOutputContent?.(...args) ?? null;
 }
 
 export function mergeOutputContent(
@@ -30,15 +43,10 @@ export function mergeOutputContent(
   pending: GenerateResult | undefined,
   newContent: string,
   resolvedPath: string,
+  ledger?: OwnedEntryLedger,
 ): string {
-  const descriptor = getBuiltinTargetDefinition(target) ?? getDescriptor(target);
-  const merged = descriptor?.mergeGeneratedOutputContent?.(
-    existing,
-    pending,
-    newContent,
-    resolvedPath,
-  );
-  if (merged !== null && merged !== undefined) return merged;
+  const merged = mergeWithDescriptor(target, existing, pending, newContent, resolvedPath, ledger);
+  if (merged !== null) return merged;
   const base = pending?.content ?? existing;
   return base !== null && SETTINGS_JSON_PATHS.includes(resolvedPath)
     ? mergeSettingsJson(base, newContent)
@@ -46,9 +54,12 @@ export function mergeOutputContent(
 }
 
 /** Emission options binding the shared policy to one target. */
-export function outputMergeOptions(target: string): OutputMergeOptions {
+export function outputMergeOptions(
+  target: string,
+  previousOwned?: OwnedEntriesByPath,
+): OutputMergeOptions {
   return {
-    mergeContent: (existing, pending, newContent, resolvedPath) =>
-      mergeOutputContent(target, existing, pending, newContent, resolvedPath),
+    mergeContent: (...args) => mergeOutputContent(target, ...args),
+    ...(previousOwned ? { previousOwned } : {}),
   };
 }

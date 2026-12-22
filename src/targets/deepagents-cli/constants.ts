@@ -43,6 +43,8 @@ export const DEEPAGENTS_CLI_GLOBAL_SKILLS_DIR = `.deepagents/${DEEPAGENTS_CLI_DE
 export const DEEPAGENTS_CLI_GLOBAL_AGENTS_DIR = `.deepagents/${DEEPAGENTS_CLI_DEFAULT_AGENT_NAME}/agents`;
 export const DEEPAGENTS_CLI_GLOBAL_MCP_FILE = '.deepagents/.mcp.json';
 export const DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE = '.deepagents/hooks.json';
+/** Which groups in `hooks.json` agentsmesh wrote. Both scopes use the same path. */
+export const DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE = '.deepagents/.agentsmesh-hook-ownership.json';
 
 /**
  * General user config (`config_manifest.py`): credentials, model, display state

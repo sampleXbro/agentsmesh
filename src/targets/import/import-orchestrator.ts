@@ -36,6 +36,20 @@ function matchesExtension(path: string, extensions: string[]): boolean {
   return extensions.some((extension) => path.endsWith(extension));
 }
 
+/** One file that cannot be read as its format must not stop the import of the others. */
+async function mapOrSkip(
+  entry: ImportFileEntry,
+  mapEntry: ImportFileOptions['mapEntry'],
+): Promise<ImportFileMapping | null> {
+  try {
+    return await mapEntry(entry);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`⚠ skipping ${entry.srcPath.replaceAll('\\', '/')}: ${reason}\n`);
+    return null;
+  }
+}
+
 export async function importFileDirectory(opts: ImportFileOptions): Promise<ImportResult[]> {
   const files = await readDirRecursiveNoSymlinks(opts.srcDir);
   const matchedFiles = files.filter((path) => matchesExtension(path, opts.extensions));
@@ -46,13 +60,14 @@ export async function importFileDirectory(opts: ImportFileOptions): Promise<Impo
     if (!content) continue;
     const relativePath = relative(opts.srcDir, srcPath).replace(/\\/g, '/');
 
-    const mapping = await opts.mapEntry({
+    const entry: ImportFileEntry = {
       srcPath,
       relativePath,
       content,
       normalizeTo: (destinationFile, sourceContent = content) =>
         opts.normalize(sourceContent, srcPath, destinationFile),
-    });
+    };
+    const mapping = await mapOrSkip(entry, opts.mapEntry);
     if (!mapping) continue;
 
     await mkdirp(dirname(mapping.destPath));

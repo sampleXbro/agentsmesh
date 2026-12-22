@@ -2,6 +2,7 @@ import type { McpContext } from '../context.js';
 import { McpError } from '../errors.js';
 import { importFrom as engineImportFrom, TargetNotFoundError } from '../../public/index.js';
 import { runConvert } from '../../cli/commands/convert.js';
+import { outputWarnings } from '../../cli/renderers/skipped-outputs.js';
 import {
   type ConvertHandlerResult,
   type ImportHandlerResult,
@@ -55,7 +56,7 @@ export async function convert(
     return {
       filesAffected: result.data.summary.created + result.data.summary.updated,
       dryRun: input.dry_run === true,
-      warnings: [],
+      warnings: outputWarnings(result.data.scope, result.data),
       errors: [],
     };
   } catch (e) {

@@ -1,7 +1,14 @@
-import { z } from 'zod';
-import type { CanonicalFiles } from '../../core/types.js';
-import type { GeneratedOutputMerger, TargetLayoutScope } from '../catalog/target-descriptor.js';
-import { OPENCODE_CONFIG_FILE, OPENCODE_GLOBAL_CONFIG_FILE } from './constants.js';
+/** What agentsmesh writes into OpenCode's config file, and which file that is. */
+
+import { join } from 'node:path';
+import { readFileSafe } from '../../utils/filesystem/fs.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
+import { isRecord } from '../../utils/types/guards.js';
+import { emitToSoleConfig } from '../catalog/config-location.js';
+import { codeConfigPaths } from './config-format.js';
+import type { CanonicalFiles, GenerateResult } from '../../core/types.js';
+import type { ScopeExtrasFn, TargetLayoutScope } from '../catalog/target-descriptor.js';
+import { OPENCODE_CONFIG_FILE, OPENCODE_TARGET } from './constants.js';
 import {
   generateMcp,
   generatePermissions,
@@ -9,63 +16,10 @@ import {
   generateIgnore,
 } from './generator.js';
 
-// OpenCode's own schema — NOT Claude's (`permissions`/plural) or Gemini's
-// (`mcpServers`). Using the generic `mergeSettingsJson` here previously
-// dropped every regenerated `mcp`/`permission`/`instructions` key on any
-// generate pass after the first, because that helper only carries over
-// Claude-shaped `permissions`/`hooks` keys from incoming content.
-const openCodeIncomingSchema = z
-  .object({
-    mcp: z.record(z.string(), z.unknown()).optional(),
-    permission: z.record(z.string(), z.unknown()).optional(),
-    instructions: z.array(z.string()).optional(),
-  })
-  .passthrough();
-
-function parseJsonObject(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-export const mergeOpenCodeSettings: GeneratedOutputMerger = (
-  existing,
-  pending,
-  newContent,
-  resolvedPath,
-) => {
-  if (resolvedPath !== OPENCODE_CONFIG_FILE && resolvedPath !== OPENCODE_GLOBAL_CONFIG_FILE) {
-    return null;
-  }
-  const base = pending?.content ?? existing;
-  if (base === null) return newContent;
-  const merged = parseJsonObject(base);
-  const incoming = openCodeIncomingSchema.parse(JSON.parse(newContent));
-  if (incoming.mcp !== undefined) merged.mcp = incoming.mcp;
-  if (incoming.permission !== undefined) {
-    // Per-tool merge, not whole-key replace: `permission` is shared between the
-    // permissions and ignore features, and a user may hand-write rules for tools
-    // agentsmesh emits nothing for (e.g. `bash`). Generated tools still win.
-    const existingPermission = isRuleMap(merged.permission) ? merged.permission : {};
-    merged.permission = { ...existingPermission, ...incoming.permission };
-  }
-  if (incoming.instructions !== undefined) merged.instructions = incoming.instructions;
-  return JSON.stringify(merged, null, 2);
-};
-
 function readPermission(output: { content: string } | undefined): Record<string, unknown> {
   if (!output) return {};
   const parsed = JSON.parse(output.content) as { permission?: Record<string, unknown> };
   return parsed.permission ?? {};
-}
-
-function isRuleMap(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -81,7 +35,7 @@ function withIgnoreRules(
   for (const [tool, rules] of Object.entries(ignoreRules)) {
     const blanket = merged[tool];
     merged[tool] =
-      typeof blanket === 'string' && isRuleMap(rules) ? { '*': blanket, ...rules } : rules;
+      typeof blanket === 'string' && isRecord(rules) ? { '*': blanket, ...rules } : rules;
   }
   return merged;
 }
@@ -112,3 +66,28 @@ export function emitOpenCodeScopedSettings(
     ? []
     : [{ path: OPENCODE_CONFIG_FILE, content: JSON.stringify(content, null, 2) }];
 }
+
+/** `settings-merge.ts` never adds to a V2 `permissions` list, because its order decides. */
+async function noticeOrderedPermissions(
+  root: string,
+  result: GenerateResult,
+): Promise<GenerateResult> {
+  const existing = result.status === 'skipped' ? null : await readFileSafe(join(root, result.path));
+  if (existing === null || !Array.isArray(parseJsoncObject(existing)?.permissions)) return result;
+  const notice = `${result.path} has its own ordered "permissions" list, so agentsmesh did not add the canonical permission and ignore rules. Add them to that list yourself.`;
+  return { ...result, notices: [notice] };
+}
+
+/** Reuse the user's sole JSON/JSONC layer; don't guess where to write layered policy. */
+export const emitOpenCodeConfig: ScopeExtrasFn = async (canonical, root, scope, features) => {
+  const [output] = emitOpenCodeScopedSettings(canonical, scope, features);
+  if (!output) return [];
+  const results = await emitToSoleConfig(root, {
+    target: OPENCODE_TARGET,
+    toolName: 'OpenCode',
+    paths: codeConfigPaths(scope),
+    content: output.content,
+  });
+  if (parseJsoncObject(output.content)?.permission === undefined) return results;
+  return Promise.all(results.map((result) => noticeOrderedPermissions(root, result)));
+};

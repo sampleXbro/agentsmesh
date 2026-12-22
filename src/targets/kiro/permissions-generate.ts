@@ -33,6 +33,7 @@ import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
+import { reportUnreadable } from '../../core/generate/left-alone.js';
 import { PERMISSION_LISTS, managedLists } from '../../core/permissions.js';
 import { buildKiroAgentOutputs } from './generator.js';
 import { canonicalToKiroRules, isOwnedKiroRule } from './permissions-lists.js';
@@ -104,7 +105,11 @@ export async function generateKiroGlobalPermissions(
 
   const existing = await readFileSafe(join(projectRoot, KIRO_GLOBAL_PERMISSIONS_FILE));
   const content = buildKiroPermissionsYaml(canonical.permissions, existing);
-  if (content === null) return [];
+  if (content === null) {
+    return canonicalToKiroRules(canonical.permissions).length > 0
+      ? reportUnreadable(KIRO_TARGET, KIRO_GLOBAL_PERMISSIONS_FILE, existing)
+      : [];
+  }
 
   return [
     {

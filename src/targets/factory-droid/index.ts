@@ -21,38 +21,35 @@
 
 import { AB_AGENTS, AB_COMMANDS, AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
-import type { TargetDescriptor, TargetLayout } from '../catalog/target-descriptor.js';
+import type { TargetDescriptor } from '../catalog/target-descriptor.js';
 import {
   generateRules,
   generateCommands,
   generateAgents,
   generateSkills,
   generateMcp,
-  generateHooks,
   generatePermissions,
   generateIgnore,
 } from './generator.js';
 import {
   FACTORY_DROID_TARGET,
   FACTORY_DROID_ROOT_FILE,
-  FACTORY_DROID_SKILLS_DIR,
   FACTORY_DROID_COMMANDS_DIR,
   FACTORY_DROID_DROIDS_DIR,
   FACTORY_DROID_MCP_FILE,
   FACTORY_DROID_HOOKS_FILE,
-  FACTORY_DROID_SETTINGS_FILE,
   FACTORY_DROID_GLOBAL_ROOT_FILE,
-  FACTORY_DROID_GLOBAL_SKILLS_DIR,
   FACTORY_DROID_GLOBAL_COMMANDS_DIR,
   FACTORY_DROID_GLOBAL_DROIDS_DIR,
   FACTORY_DROID_GLOBAL_MCP_FILE,
   FACTORY_DROID_GLOBAL_HOOKS_FILE,
-  FACTORY_DROID_GLOBAL_SETTINGS_FILE,
 } from './constants.js';
 import { importFromFactoryDroid } from './importer.js';
+import { globalLayout, project } from './layout.js';
 import { mergeFactoryDroidOutput } from './merge.js';
 import { lintRules } from './linter.js';
-import { lintIgnore } from './lint.js';
+import { lintHooks, lintIgnore } from './lint.js';
+import { emitFactoryNativeHooks } from './hooks.js';
 import { buildFactoryDroidImportPaths } from '../../core/reference/import-map-builders.js';
 
 export const target: TargetGenerators = {
@@ -63,74 +60,9 @@ export const target: TargetGenerators = {
   generateAgents,
   generateSkills,
   generateMcp,
-  generateHooks,
   generatePermissions,
   generateIgnore,
   importFrom: importFromFactoryDroid,
-};
-
-const project: TargetLayout = {
-  rootInstructionPath: FACTORY_DROID_ROOT_FILE,
-  skillDir: FACTORY_DROID_SKILLS_DIR,
-  managedOutputs: {
-    dirs: [FACTORY_DROID_SKILLS_DIR, FACTORY_DROID_COMMANDS_DIR, FACTORY_DROID_DROIDS_DIR],
-    files: [FACTORY_DROID_ROOT_FILE],
-    // `droid` creates settings.json with defaults on first run and the `/hooks`
-    // manager saves hooks.json; `droid mcp add` writes mcp.json. agentsmesh
-    // owns only its keys inside each (see merge.ts).
-    coOwnedFiles: [FACTORY_DROID_HOOKS_FILE, FACTORY_DROID_SETTINGS_FILE, FACTORY_DROID_MCP_FILE],
-  },
-  paths: {
-    rulePath(_slug) {
-      return FACTORY_DROID_ROOT_FILE;
-    },
-    commandPath(name) {
-      return `${FACTORY_DROID_COMMANDS_DIR}/${name}.md`;
-    },
-    agentPath(name) {
-      return `${FACTORY_DROID_DROIDS_DIR}/${name}.md`;
-    },
-  },
-};
-
-const globalLayout: TargetLayout = {
-  rootInstructionPath: FACTORY_DROID_GLOBAL_ROOT_FILE,
-  skillDir: FACTORY_DROID_GLOBAL_SKILLS_DIR,
-  managedOutputs: {
-    dirs: [
-      FACTORY_DROID_GLOBAL_SKILLS_DIR,
-      FACTORY_DROID_GLOBAL_COMMANDS_DIR,
-      FACTORY_DROID_GLOBAL_DROIDS_DIR,
-    ],
-    files: [FACTORY_DROID_GLOBAL_ROOT_FILE],
-    coOwnedFiles: [
-      FACTORY_DROID_GLOBAL_HOOKS_FILE,
-      FACTORY_DROID_GLOBAL_SETTINGS_FILE,
-      FACTORY_DROID_GLOBAL_MCP_FILE,
-    ],
-  },
-  rewriteGeneratedPath(path) {
-    if (path === FACTORY_DROID_ROOT_FILE) return FACTORY_DROID_GLOBAL_ROOT_FILE;
-    if (path === FACTORY_DROID_MCP_FILE) return FACTORY_DROID_GLOBAL_MCP_FILE;
-    if (path.startsWith(`${FACTORY_DROID_SKILLS_DIR}/`)) {
-      return path.replace(`${FACTORY_DROID_SKILLS_DIR}/`, `${FACTORY_DROID_GLOBAL_SKILLS_DIR}/`);
-    }
-    if (path.startsWith(`${FACTORY_DROID_DROIDS_DIR}/`)) {
-      return path.replace(`${FACTORY_DROID_DROIDS_DIR}/`, `${FACTORY_DROID_GLOBAL_DROIDS_DIR}/`);
-    }
-    return path;
-  },
-  paths: {
-    rulePath(_slug) {
-      return FACTORY_DROID_GLOBAL_ROOT_FILE;
-    },
-    commandPath(name) {
-      return `${FACTORY_DROID_GLOBAL_COMMANDS_DIR}/${name}.md`;
-    },
-    agentPath(name) {
-      return `${FACTORY_DROID_GLOBAL_DROIDS_DIR}/${name}.md`;
-    },
-  },
 };
 
 const capabilities: TargetCapabilities = {
@@ -161,14 +93,18 @@ export const descriptor = {
   lintRules,
   lint: {
     ignore: lintIgnore,
+    hooks: lintHooks,
   },
   project,
+  projectScopeExtras: emitFactoryNativeHooks,
   globalSupport: {
+    scopeExtras: emitFactoryNativeHooks,
     capabilities,
     detectionPaths: [
       FACTORY_DROID_GLOBAL_ROOT_FILE,
       FACTORY_DROID_GLOBAL_MCP_FILE,
       FACTORY_DROID_GLOBAL_DROIDS_DIR,
+      FACTORY_DROID_GLOBAL_HOOKS_FILE,
     ],
     layout: globalLayout,
   },
@@ -208,5 +144,10 @@ export const descriptor = {
     },
   },
   buildImportPaths: buildFactoryDroidImportPaths,
-  detectionPaths: [FACTORY_DROID_ROOT_FILE, FACTORY_DROID_MCP_FILE, FACTORY_DROID_DROIDS_DIR],
+  detectionPaths: [
+    FACTORY_DROID_ROOT_FILE,
+    FACTORY_DROID_MCP_FILE,
+    FACTORY_DROID_DROIDS_DIR,
+    FACTORY_DROID_HOOKS_FILE,
+  ],
 } satisfies TargetDescriptor;

@@ -1,5 +1,6 @@
-import { stringify as yamlStringify } from 'yaml';
+import { getHookText } from '../../core/hook-command.js';
 import type { HookEntry, Hooks } from '../../core/types.js';
+import { isRecord } from '../../utils/types/guards.js';
 
 interface KiroHookAction {
   type: 'agent' | 'command';
@@ -22,21 +23,17 @@ interface KiroHookFile {
   hooks: KiroHookEntry[];
 }
 
-const CANONICAL_TO_KIRO_TRIGGER = {
-  UserPromptSubmit: 'UserPromptSubmit',
-  SubagentStop: 'Stop',
-  PreToolUse: 'PreToolUse',
-  PostToolUse: 'PostToolUse',
-} as const;
+// The names match the upstream events exactly. Stop is not SubagentStop.
+export const KIRO_HOOK_EVENTS = [
+  'PreToolUse',
+  'PostToolUse',
+  'UserPromptSubmit',
+  'Stop',
+  'SubagentStop',
+] as const;
+const EVENTS: ReadonlySet<string> = new Set(KIRO_HOOK_EVENTS);
 
-const KIRO_TO_CANONICAL = new Map<string, keyof typeof CANONICAL_TO_KIRO_TRIGGER>([
-  ['UserPromptSubmit', 'UserPromptSubmit'],
-  ['Stop', 'SubagentStop'],
-  ['PreToolUse', 'PreToolUse'],
-  ['PostToolUse', 'PostToolUse'],
-]);
-
-function toKebab(value: string): string {
+export function toKebab(value: string): string {
   return value
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .replace(/_/g, '-')
@@ -47,80 +44,99 @@ function hookText(entry: HookEntry): string | undefined {
   return entry.type === 'prompt' ? entry.prompt : entry.command;
 }
 
-export function generateKiroHooks(hooks: Hooks): Array<{ name: string; content: string }> {
-  const outputs: Array<{ name: string; content: string }> = [];
-  for (const [event, entries] of Object.entries(hooks)) {
-    const mappedEvent = event as keyof typeof CANONICAL_TO_KIRO_TRIGGER;
-    if (!(mappedEvent in CANONICAL_TO_KIRO_TRIGGER) || !Array.isArray(entries)) continue;
-    const trigger = CANONICAL_TO_KIRO_TRIGGER[mappedEvent];
-    let index = 1;
-    for (const entry of entries) {
-      const text = hookText(entry);
-      if (!text) continue;
-      const matcher = entry.matcher && entry.matcher !== '*' ? entry.matcher : undefined;
-      const action: KiroHookAction =
-        entry.type === 'prompt'
-          ? { type: 'agent', prompt: text }
-          : { type: 'command', command: text };
-      const hookEntry: KiroHookEntry = {
-        name: `${toKebab(event)}-${index}`,
-        trigger,
-        ...(matcher !== undefined && { matcher }),
-        action,
-      };
-      const file: KiroHookFile = {
-        version: 'v1',
-        hooks: [hookEntry],
-      };
-      outputs.push({
-        name: `${toKebab(event)}-${index}.json`,
-        content: JSON.stringify(file, null, 2),
-      });
-      index += 1;
-    }
-  }
-  return outputs;
+export function acceptsKiroHook(event: string, entry: HookEntry): boolean {
+  return EVENTS.has(event) && Boolean(hookText(entry));
 }
 
-function toCanonicalEntry(hookEntry: KiroHookEntry): { event: string; entry: HookEntry } | null {
-  const canonicalEvent = KIRO_TO_CANONICAL.get(hookEntry.trigger);
-  if (!canonicalEvent) return null;
-  const matcher = hookEntry.matcher ?? '*';
-  if (hookEntry.action.type === 'agent' && typeof hookEntry.action.prompt === 'string') {
-    return {
-      event: canonicalEvent,
-      entry: {
-        matcher,
-        command: hookEntry.action.prompt,
-        prompt: hookEntry.action.prompt,
-        type: 'prompt',
-      },
-    };
-  }
-  if (hookEntry.action.type === 'command' && typeof hookEntry.action.command === 'string') {
-    return {
-      event: canonicalEvent,
-      entry: { matcher, command: hookEntry.action.command, type: 'command' },
-    };
-  }
-  return null;
+export interface KiroHookOutput {
+  readonly name: string;
+  readonly content: string;
 }
 
-export function parseKiroHookFile(content: string): { event: string; entry: HookEntry } | null {
+/** The file for the hook at `index` of its event; null when Kiro cannot hold it. */
+export function kiroHookOutput(
+  event: string,
+  entry: HookEntry,
+  index: number,
+): KiroHookOutput | null {
+  const text = hookText(entry);
+  if (!acceptsKiroHook(event, entry) || !text) return null;
+  const matcher = entry.matcher && entry.matcher !== '*' ? entry.matcher : undefined;
+  const action: KiroHookAction =
+    entry.type === 'prompt' ? { type: 'agent', prompt: text } : { type: 'command', command: text };
+  const name = `${toKebab(event)}-${index}`;
+  const hookEntry: KiroHookEntry = {
+    name,
+    trigger: event,
+    ...(matcher !== undefined && { matcher }),
+    ...(entry.type !== 'prompt' && entry.timeout !== undefined && { timeout: entry.timeout }),
+    action,
+  };
+  const file: KiroHookFile = { version: 'v1', hooks: [hookEntry] };
+  return { name: `${name}.json`, content: JSON.stringify(file, null, 2) };
+}
+
+export function generateKiroHooks(hooks: Hooks): KiroHookOutput[] {
+  return Object.entries(hooks).flatMap(([event, entries]) =>
+    (Array.isArray(entries) ? entries : [])
+      .filter((entry) => acceptsKiroHook(event, entry))
+      .flatMap((entry, index) => kiroHookOutput(event, entry, index + 1) ?? []),
+  );
+}
+
+/** The canonical form of a native hook; null when Kiro does not run it. */
+export function toCanonicalEntry(
+  hook: Record<string, unknown>,
+): { event: string; entry: HookEntry } | null {
+  const { trigger, action, timeout } = hook;
+  const matcher = hook.matcher ?? '*';
+  if (typeof trigger !== 'string' || !EVENTS.has(trigger) || typeof matcher !== 'string') {
+    return null;
+  }
+  if (hook.enabled === false || !isRecord(action)) return null;
+  if (action.type === 'agent' && typeof action.prompt === 'string') {
+    const text = action.prompt;
+    return { event: trigger, entry: { matcher, command: text, prompt: text, type: 'prompt' } };
+  }
+  if (action.type !== 'command' || typeof action.command !== 'string') return null;
+  const seconds = typeof timeout === 'number' ? { timeout } : {};
+  return {
+    event: trigger,
+    entry: { matcher, command: action.command, type: 'command', ...seconds },
+  };
+}
+
+export interface KiroFileHooks {
+  readonly entries: ReadonlyArray<{ readonly event: string; readonly entry: HookEntry }>;
+  /** What the hooks run that canonical cannot express, such as switched off ones. */
+  readonly leftOut: ReadonlyArray<{ readonly event: string; readonly text: string }>;
+}
+
+/** Null when Kiro cannot read the file. */
+export function parseKiroHookFile(
+  content: string,
+  onSkippedConfirmation?: (index: number) => void,
+): KiroFileHooks | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
     return null;
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const file = parsed as Partial<KiroHookFile>;
-  if (!Array.isArray(file.hooks) || file.hooks.length === 0) return null;
-  const hookEntry = file.hooks[0];
-  if (!hookEntry || typeof hookEntry.trigger !== 'string') return null;
-  return toCanonicalEntry(hookEntry as KiroHookEntry);
-}
-
-export function serializeCanonicalHooks(hooks: Hooks): string {
-  return yamlStringify(hooks).trimEnd();
+  if (!isRecord(parsed) || parsed.version !== 'v1' || !Array.isArray(parsed.hooks)) return null;
+  const entries: Array<{ event: string; entry: HookEntry }> = [];
+  const leftOut: Array<{ event: string; text: string }> = [];
+  parsed.hooks.forEach((hook: unknown, index) => {
+    if (!isRecord(hook) || typeof hook.trigger !== 'string') return;
+    // The portable HookEntry has no execution gate. Even an unrecognized
+    // confirm shape must never become an unconditional command on export.
+    const hasGate = Object.hasOwn(hook, 'confirm');
+    if (hasGate) onSkippedConfirmation?.(index);
+    const native = hasGate ? null : toCanonicalEntry(hook);
+    if (native) entries.push(native);
+    else if (isRecord(hook.action)) {
+      leftOut.push({ event: hook.trigger, text: getHookText(hook.action) });
+    }
+  });
+  return { entries, leftOut };
 }

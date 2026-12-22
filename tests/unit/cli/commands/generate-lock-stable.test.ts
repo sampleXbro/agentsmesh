@@ -20,7 +20,7 @@ const outputs = { 'AGENTS.md': 'sha256:aaa', '.claude/rules/_root.md': 'sha256:b
 
 const lockText = (): string => readFileSync(join(canonicalDir, '.lock'), 'utf-8');
 const write = (runOutputs: Record<string, string>, filtered = false): Promise<boolean> =>
-  writeLockFile({ canonicalDir, configDir }, [], runOutputs, filtered);
+  writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], runOutputs, filtered);
 
 beforeEach(() => {
   configDir = mkdtempSync(join(tmpdir(), 'am-lock-stable-'));
@@ -127,10 +127,20 @@ describe('writeLockFile — changed content', () => {
     const extend = (version: string): ResolvedExtend[] => [
       { name: 'base', resolvedPath: configDir, features: ['rules'], version, isRemote: true },
     ];
-    await writeLockFile({ canonicalDir, configDir }, extend('v1'), outputs, false);
+    await writeLockFile(
+      { canonicalDir, configDir, rootBase: configDir },
+      extend('v1'),
+      outputs,
+      false,
+    );
     vi.setSystemTime(later);
 
-    await writeLockFile({ canonicalDir, configDir }, extend('v2'), outputs, false);
+    await writeLockFile(
+      { canonicalDir, configDir, rootBase: configDir },
+      extend('v2'),
+      outputs,
+      false,
+    );
 
     expect((await readLock(canonicalDir))?.extends).toEqual({ base: 'v2' });
   });

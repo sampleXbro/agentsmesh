@@ -84,7 +84,8 @@ describe('emitScopeExtras', () => {
     expect(results).toHaveLength(1);
     const parsed = JSON.parse(results[0]!.content) as Record<string, unknown>;
     expect(parsed.$schema).toBe('x');
-    expect(parsed.mcpServers).toEqual({ ctx: { command: 'npx' } });
+    expect(parsed.mcpServers).toEqual({ keep: { command: 'k' }, ctx: { command: 'npx' } });
+    expect(results[0]!.ownedEntries).toEqual({ mcpServers: ['ctx'] });
     expect(results[0]!.status).toBe('updated');
     expect(results[0]!.currentContent).toBe(
       JSON.stringify({ $schema: 'x', mcpServers: { keep: { command: 'k' } } }, null, 2),
@@ -144,6 +145,62 @@ describe('emitScopeExtras', () => {
   });
 });
 
+describe('emitScopeExtras — skipped extras', () => {
+  const PATH = '.rich/project-extras.json';
+  const skipped = {
+    path: PATH,
+    content: 'ours',
+    status: 'skipped',
+    skipReason: 'edited by hand',
+  } as unknown as GenerateResult;
+
+  it('fills in the target and never reads or merges the file', async () => {
+    seed(PATH, 'theirs');
+    const results: GenerateResult[] = [];
+    await emitScopeExtras(results, 'rich-plugin', [skipped], root);
+    expect(results).toEqual([
+      {
+        target: 'rich-plugin',
+        path: PATH,
+        content: 'ours',
+        status: 'skipped',
+        skipReason: 'edited by hand',
+      },
+    ]);
+  });
+
+  it('keeps a pending result for the same path as it was', async () => {
+    const pending: GenerateResult = {
+      target: 'rich-plugin',
+      path: PATH,
+      content: 'from another feature',
+      status: 'created',
+    };
+    const results: GenerateResult[] = [pending];
+    await emitScopeExtras(results, 'rich-plugin', [skipped], root);
+    expect(results).toEqual([
+      { ...pending },
+      {
+        target: 'rich-plugin',
+        path: PATH,
+        content: 'ours',
+        status: 'skipped',
+        skipReason: 'edited by hand',
+      },
+    ]);
+  });
+
+  it('a later written extra is a new result beside the skipped one', async () => {
+    const results: GenerateResult[] = [];
+    const written = { path: PATH, content: 'second' } as unknown as GenerateResult;
+    await emitScopeExtras(results, 'rich-plugin', [skipped, written], root);
+    expect(results.map(({ status, content }) => ({ status, content }))).toEqual([
+      { status: 'skipped', content: 'ours' },
+      { status: 'created', content: 'second' },
+    ]);
+  });
+});
+
 describe('emitScopeExtras — plugin descriptors', () => {
   beforeAll(async () => {
     const mod: { descriptor: unknown } =
@@ -154,7 +211,10 @@ describe('emitScopeExtras — plugin descriptors', () => {
   afterAll(() => resetRegistry());
 
   it('fills in the target and applies the plugin hook to an extra with no target', async () => {
-    seed('.rich/mcp.json', JSON.stringify({ theme: 'mine', mcpServers: { old: {} } }, null, 2));
+    seed(
+      '.rich/mcp.json',
+      JSON.stringify({ theme: 'mine', mcpServers: { old: {}, mine: {} } }, null, 2),
+    );
     const results: GenerateResult[] = [];
 
     await emitScopeExtras(
@@ -167,13 +227,15 @@ describe('emitScopeExtras — plugin descriptors', () => {
         } as unknown as GenerateResult,
       ],
       root,
+      { '.rich/mcp.json': { mcpServers: ['old'] } },
     );
 
     expect(results).toHaveLength(1);
     expect(results[0]!.target).toBe('rich-plugin');
+    expect(results[0]!.ownedEntries).toEqual({ mcpServers: ['ctx'] });
     const parsed = JSON.parse(results[0]!.content) as Record<string, unknown>;
     expect(parsed.theme).toBe('mine');
-    expect(parsed.mcpServers).toEqual({ ctx: { command: 'npx' } });
+    expect(parsed.mcpServers).toEqual({ mine: {}, ctx: { command: 'npx' } });
   });
 });
 

@@ -1,16 +1,11 @@
 /**
- * Cline target importer: `.cline/rules` (rules + workflows), `.clineignore`,
- * `.cline/mcp.json`, `.cline/skills`, `.cline/agents.yaml` into canonical
- * `.agentsmesh/`.
+ * Cline target importer: rules, workflows, skills, hooks, agents, MCP servers and
+ * `.clineignore` (project only) into canonical `.agentsmesh/`.
  *
  * Kept imperative on purpose — the MCP parser handles legacy filenames and
  * the `transportType` field, and rules/skills read from different
  * directories depending on scope (project vs global), a runtime branch not
  * declarable through `runDescriptorImport`.
- *
- * `.clineignore`, `.cline/mcp.json`, and `.cline/agents.yaml` are
- * project-only surfaces per docs.cline.bot/cli/cli-reference (no documented
- * global equivalent), so they are skipped entirely in global scope.
  */
 
 import { AB_COMMANDS, AB_IGNORE } from '../../core/canonical-paths.js';
@@ -28,6 +23,10 @@ import {
   CLINE_WORKFLOWS_DIR,
   CLINE_SKILLS_DIR,
   CLINE_GLOBAL_RULES_DIR,
+  CLINE_GLOBAL_RULES_DIR_LEGACY,
+  CLINE_GLOBAL_SKILLS_DIR_LEGACY,
+  CLINE_GLOBAL_WORKFLOWS_DIR,
+  CLINE_GLOBAL_AGENTS_MD,
   CLINE_GLOBAL_SKILLS_DIR,
 } from './constants.js';
 import { importClineMcp } from './mcp-mapper.js';
@@ -61,8 +60,8 @@ async function importClineIgnore(projectRoot: string, results: ImportResult[]): 
  * Import Cline config into canonical .agentsmesh/.
  *
  * @param projectRoot - Project root directory, or `homedir()` for global scope
- * @param options - When `scope` is `global`, reads rules/skills from their
- *   global directories and skips project-only surfaces (ignore, mcp, agents)
+ * @param options - When `scope` is `global`, reads the global paths and skips
+ *   `.clineignore`, which exists only in a project
  * @returns Import results for each imported file
  */
 export async function importFromCline(
@@ -75,11 +74,24 @@ export async function importFromCline(
 
   await importClineRules(projectRoot, results, normalize, {
     rulesDir: scope === 'global' ? CLINE_GLOBAL_RULES_DIR : undefined,
-    allowAgentsMdFallback: scope === 'project',
+    rootInstructionPath: scope === 'global' ? CLINE_GLOBAL_AGENTS_MD : undefined,
   });
+  if (scope === 'global' && !results.some((r) => r.feature === 'rules')) {
+    await importClineRules(projectRoot, results, normalize, {
+      rulesDir: CLINE_GLOBAL_RULES_DIR_LEGACY,
+      allowAgentsMdFallback: false,
+    });
+  }
 
   const skillsDir = scope === 'global' ? CLINE_GLOBAL_SKILLS_DIR : CLINE_SKILLS_DIR;
+  const beforeSkills = results.length;
   await importClineSkills(projectRoot, results, normalize, skillsDir);
+  if (scope === 'global' && results.length === beforeSkills) {
+    await importClineSkills(projectRoot, results, normalize, CLINE_GLOBAL_SKILLS_DIR_LEGACY);
+  }
+  if (scope === 'global' && results.length === beforeSkills) {
+    await importClineSkills(projectRoot, results, normalize, '.agents/skills');
+  }
 
   await importClineHooks(projectRoot, results);
 
@@ -89,7 +101,10 @@ export async function importFromCline(
   const destCommandsDir = join(projectRoot, AB_COMMANDS);
   results.push(
     ...(await importFileDirectory({
-      srcDir: join(projectRoot, CLINE_WORKFLOWS_DIR),
+      srcDir: join(
+        projectRoot,
+        scope === 'global' ? CLINE_GLOBAL_WORKFLOWS_DIR : CLINE_WORKFLOWS_DIR,
+      ),
       destDir: destCommandsDir,
       extensions: ['.md'],
       fromTool: 'cline',
@@ -99,12 +114,8 @@ export async function importFromCline(
     })),
   );
 
-  // Ignore, MCP, and agents are project-only surfaces (no documented global
-  // equivalent) — skip them entirely in global scope.
-  if (scope === 'global') return results;
-
-  await importClineIgnore(projectRoot, results);
-  await importClineMcp(projectRoot, results);
+  await importClineMcp(projectRoot, results, scope);
+  if (scope === 'project') await importClineIgnore(projectRoot, results);
   await importClineAgents(projectRoot, results, normalize);
 
   return results;
