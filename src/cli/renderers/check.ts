@@ -58,6 +58,11 @@ export function renderCheck(result: CheckCommandResult): void {
   for (const target of data.staleTargets) {
     ui.error(`  target "${target}" was not generated after the last canonical change`);
   }
+  for (const skipped of data.outputsSkipped) {
+    ui.error(
+      `  generated output "${fwd(skipped.path)}" (${skipped.target}) was not written: ${skipped.reason}`,
+    );
+  }
   ui.note('Generated files are out of sync.', 'Check');
   ui.info(driftHint(data));
   renderUntracked(data);
@@ -92,11 +97,24 @@ function driftHint(data: CheckCommandResult['data']): string {
   if (data.canonicalDrift) {
     return "Run 'agentsmesh generate' to apply the .agentsmesh/ changes and update the lock.";
   }
+  if (onlySkippedDrift(data)) {
+    return "Fix or remove the files listed above, then run 'agentsmesh generate'.";
+  }
   return (
     "Run 'agentsmesh generate' to rewrite the generated files from .agentsmesh/ and record " +
     'their checksums. It replaces hand edits to generated files, so put lasting changes in ' +
     '.agentsmesh/.'
   );
+}
+
+function onlySkippedDrift(data: CheckCommandResult['data']): boolean {
+  const rewritable = [
+    data.outputsModified,
+    data.outputsRemoved,
+    data.outputsStale,
+    data.staleTargets,
+  ];
+  return data.outputsSkipped.length > 0 && rewritable.every((list) => list.length === 0);
 }
 
 /** Normalize a displayed path to forward slashes (CLI paths rule). */

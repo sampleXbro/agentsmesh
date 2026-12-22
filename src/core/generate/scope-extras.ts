@@ -31,7 +31,7 @@ import { mergeOutputContent } from './merge-policy.js';
  *
  * @param results - Results collected so far; mutated in place
  * @param target - Target id, used when an extra omits `target` (plugin descriptors do)
- * @param extras - Raw scopeExtras output
+ * @param extras - Raw scopeExtras output; paths are final, no layout rewrite applies
  * @param projectRoot - Root the paths are relative to
  */
 export async function emitScopeExtras(
@@ -57,6 +57,7 @@ export async function emitScopeExtras(
       content,
       currentContent: existing ?? undefined,
       status: computeStatus(existing, content),
+      ...(extra.notices ? { notices: extra.notices } : {}),
     });
   }
 }

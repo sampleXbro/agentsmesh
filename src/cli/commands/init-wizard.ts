@@ -15,6 +15,7 @@ import {
   globalInitTargetIds,
 } from '../../targets/catalog/init-starter-targets.js';
 import { runGenerate } from './generate.js';
+import { outputWarnings } from '../renderers/skipped-outputs.js';
 import {
   applyInitPlan,
   CONFIG_FILENAME,
@@ -209,11 +210,13 @@ export async function runInitWizard(
 
   const doGenerate = answers.doGenerate ?? false;
   let generatedCount = 0;
+  let warnings: string[] = [];
   if (doGenerate) {
     const gen = await runGenerate(scope === 'global' ? { global: true } : {}, ctx.projectRoot, {
       printMatrix: false,
     });
     generatedCount = gen.data.summary.created + gen.data.summary.updated;
+    warnings = outputWarnings(scope, gen.data);
   }
 
   const generateCmd = scope === 'global' ? 'agentsmesh generate --global' : 'agentsmesh generate';
@@ -226,6 +229,7 @@ export async function runInitWizard(
     );
   }
   summary.push(doGenerate ? `Generated: ${generatedCount} file(s)` : `Next: run '${generateCmd}'`);
+  summary.push(...warnings);
   prompter.note(summary.join('\n'), 'Setup complete');
   prompter.outro(`agentsmesh is ready. Edit .agentsmesh/ then run '${generateCmd}' to sync.`);
 

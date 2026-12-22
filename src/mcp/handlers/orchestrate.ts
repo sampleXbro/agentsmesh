@@ -3,6 +3,7 @@ import { loadProjectContext, lint as engineLint, diff as engineDiff } from '../.
 import { runCheck } from '../../cli/commands/check.js';
 import { runGenerate } from '../../cli/commands/generate.js';
 import { keptWarning } from '../../cli/renderers/generate.js';
+import { outputWarnings } from '../../cli/renderers/skipped-outputs.js';
 import { unmanagedSettingsMessage } from '../../canonical/load/unmanaged-settings.js';
 import {
   type CheckHandlerResult,
@@ -57,10 +58,12 @@ async function generate(
       warnings: [
         ...skippedSettings.map(unmanagedSettingsMessage),
         ...(data.kept ?? []).map((kept) => keptWarning(data.scope, kept)),
+        ...outputWarnings(data.scope, data),
       ],
       skippedSettings,
       removed: data.removed ?? [],
       kept: data.kept ?? [],
+      skipped: data.skipped ?? [],
     };
 
     if (input.verbose === true) result.files = data.files.map((f) => f.path);
@@ -116,6 +119,7 @@ async function check(ctx: McpContext): Promise<CheckHandlerResult> {
       outputsRemoved: data.outputsRemoved,
       outputsStale: data.outputsStale,
       staleTargets: data.staleTargets,
+      outputsSkipped: data.outputsSkipped,
       outputsChecked: data.outputsChecked,
     };
   } catch (e) {

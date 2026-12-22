@@ -7,7 +7,10 @@ import type { HookEntry, Hooks } from '../../core/hook-types.js';
 import type { CanonicalFiles, GenerateResult, ImportResult } from '../../core/types.js';
 import { hasHookCommand } from '../../core/hook-command.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
-import { mergeOwnedHookGroups } from '../../core/generate/hook-group-ownership.js';
+import {
+  mergeOwnedHookGroups,
+  skippedHookResults,
+} from '../../core/generate/hook-group-ownership.js';
 import { mkdirp, readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { isRecord } from '../../utils/types/guards.js';
 import type { GlobalEmitter, TargetLayoutScope } from '../catalog/target-descriptor.js';
@@ -160,16 +163,15 @@ export const emitTraeNativeHooks: GlobalEmitter = async (canonical, root, featur
   const existing = old?.hooks === undefined ? {} : isRecord(old.hooks) ? old.hooks : null;
   const normalized = existing && normalizeBefore(existing, generated);
   if (!old || !ownership || !normalized || (old.version !== undefined && old.version !== 1)) {
-    return [
-      {
-        path: TRAE_HOOKS_FILE,
-        target: TRAE_TARGET,
-        content: before ?? '',
-        status: 'skipped',
-        skipReason:
-          'TRAE hook document contains unsupported or unconfirmed legacy groups. Import or migrate it before generation.',
-      },
-    ];
+    return skippedHookResults({
+      target: TRAE_TARGET,
+      path: TRAE_HOOKS_FILE,
+      before,
+      ownershipPath: TRAE_HOOK_OWNERSHIP,
+      beforeOwnership,
+      reason:
+        'TRAE hook document contains unsupported or unconfirmed legacy groups. Import or migrate it before generation.',
+    });
   }
   const merged = mergeOwnedHookGroups(normalized, generated, ownership, EVENTS);
   const results = [output(TRAE_HOOKS_FILE, before, { ...old, version: 1, hooks: merged.groups })];

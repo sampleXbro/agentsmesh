@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isRecord } from '../../utils/types/guards.js';
+import type { GenerateResult } from '../result-types.js';
 
 /** Stable across formatting / key-order changes, but modified user data differs. */
 function stableStringify(value: unknown): string {
@@ -17,6 +18,42 @@ function stableStringify(value: unknown): string {
 
 function hash(value: unknown): string {
   return createHash('sha256').update(stableStringify(value)).digest('hex');
+}
+
+export interface SkippedHooksArgs {
+  readonly target: string;
+  readonly path: string;
+  readonly before: string | null;
+  readonly ownershipPath: string;
+  readonly beforeOwnership: string | null;
+  readonly reason: string;
+}
+
+/**
+ * Results of a run that must not touch the native hooks file. The ownership
+ * record is reported unchanged, or stale cleanup would delete it and the
+ * generated groups could never be revoked again.
+ */
+export function skippedHookResults(args: SkippedHooksArgs): GenerateResult[] {
+  const { target, path, before, ownershipPath, beforeOwnership, reason } = args;
+  const skipped: GenerateResult = {
+    target,
+    path,
+    content: before ?? '',
+    status: 'skipped',
+    skipReason: reason,
+  };
+  if (beforeOwnership === null) return [skipped];
+  return [
+    skipped,
+    {
+      target,
+      path: ownershipPath,
+      content: beforeOwnership,
+      currentContent: beforeOwnership,
+      status: 'unchanged',
+    },
+  ];
 }
 
 export function mergeOwnedHookGroups(

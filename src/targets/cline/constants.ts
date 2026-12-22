@@ -10,7 +10,7 @@ export const CLINE_MCP_SETTINGS_LEGACY_AGENTSMESH = '.cline/cline_mcp_settings.j
 
 /** Skills directory (project) — CLI docs: `.cline/skills/` */
 export const CLINE_SKILLS_DIR = '.cline/skills';
-export const CLINE_GLOBAL_SKILLS_DIR = CLINE_SKILLS_DIR;
+export const CLINE_GLOBAL_SKILLS_DIR = '.cline/skills';
 export const CLINE_GLOBAL_SKILLS_DIR_LEGACY = '.cline/data/settings/skills';
 
 /** Agents file — combined YAML (CLI-documented surface: docs.cline.bot/cli/cli-reference) */
@@ -32,7 +32,7 @@ export const CLINE_GLOBAL_AGENTS_MD = '.agents/AGENTS.md';
  */
 export const CLINE_HOOKS_DIR = '.cline/hooks';
 
-export const CLINE_GLOBAL_RULES_DIR = CLINE_RULES_DIR;
+export const CLINE_GLOBAL_RULES_DIR = '.cline/rules';
 export const CLINE_GLOBAL_RULES_DIR_LEGACY = '.cline/data/settings/rules';
 /** Global workflows directory — not covered by CLI docs, unchanged (IDE-era path) */
 export const CLINE_GLOBAL_WORKFLOWS_DIR = 'Documents/Cline/Workflows';

@@ -1,10 +1,13 @@
 import { ui } from '../ui/ui.js';
 import type { ConvertCommandResult } from '../commands/convert.js';
+import { outputWarnings } from './skipped-outputs.js';
 
 export function renderConvert(result: ConvertCommandResult): void {
   const { data } = result;
 
+  for (const line of outputWarnings('project', data)) ui.warn(line);
   if (data.files.length === 0) {
+    if (data.skipped !== undefined) return;
     ui.info(`No files found to convert from ${data.from}.`);
     return;
   }

@@ -20,17 +20,30 @@ function statusRank(status: GenerateResult['status']): number {
 }
 
 function mergeDuplicateMetadata(preferred: GenerateResult, other: GenerateResult): GenerateResult {
-  if (statusRank(other.status) <= statusRank(preferred.status)) return preferred;
+  const notices = [...new Set([...(preferred.notices ?? []), ...(other.notices ?? [])])];
+  const merged = notices.length > 0 ? { ...preferred, notices } : preferred;
+  if (statusRank(other.status) <= statusRank(preferred.status)) return merged;
   return {
-    ...preferred,
+    ...merged,
     status: other.status,
     currentContent: other.currentContent ?? preferred.currentContent,
   };
 }
 
+/** One skipped result per path and target: a skip never competes with a written file. */
+function dedupeSkipped(results: readonly GenerateResult[]): GenerateResult[] {
+  const byKey = new Map<string, GenerateResult>();
+  for (const result of results) {
+    const key = `${result.target}\n${result.path}`;
+    if (!byKey.has(key)) byKey.set(key, result);
+  }
+  return [...byKey.values()];
+}
+
 /**
  * Resolve duplicate generated outputs that target the same path.
- * Identical content is deduplicated; conflicting content throws.
+ * Identical content is deduplicated; conflicting content throws. Skipped
+ * results carry a reason, not content to write, so they pass through at the end.
  *
  * @param results - Raw generated outputs collected per target/feature
  * @returns Deduplicated results preserving first-seen order
@@ -38,7 +51,7 @@ function mergeDuplicateMetadata(preferred: GenerateResult, other: GenerateResult
 export function resolveOutputCollisions(results: GenerateResult[]): GenerateResult[] {
   const deduped: GenerateResult[] = [];
 
-  for (const result of results) {
+  for (const result of results.filter((r) => r.status !== 'skipped')) {
     const existingIdx = deduped.findIndex((entry) => entry.path === result.path);
     if (existingIdx === -1) {
       deduped.push(result);
@@ -71,7 +84,7 @@ export function resolveOutputCollisions(results: GenerateResult[]): GenerateResu
   }
 
   assertNoCaseOnlyPathCollisions(deduped);
-  return deduped;
+  return [...deduped, ...dedupeSkipped(results.filter((r) => r.status === 'skipped'))];
 }
 
 /**

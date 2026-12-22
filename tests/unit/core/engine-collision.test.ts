@@ -20,7 +20,6 @@ describe('engine collision helpers', () => {
     const results = resolveOutputCollisions([
       makeResult({ status: 'unchanged', currentContent: '# Root' }),
       makeResult({ status: 'updated', currentContent: '# Old root' }),
-      makeResult({ status: 'skipped' }),
     ]);
 
     expect(results).toEqual([
@@ -29,6 +28,29 @@ describe('engine collision helpers', () => {
         currentContent: '# Old root',
       }),
     ]);
+  });
+
+  it('keeps a skipped result beside a written one for the same path', () => {
+    const skipped = makeResult({ status: 'skipped', skipReason: 'edited', content: 'theirs' });
+    const written = makeResult({ content: 'ours' });
+
+    expect(resolveOutputCollisions([skipped, written, { ...skipped }])).toEqual([written, skipped]);
+  });
+
+  it('keeps one skip per target when two targets refuse the same path', () => {
+    const first = makeResult({ status: 'skipped', skipReason: 'a' });
+    const second = makeResult({ status: 'skipped', skipReason: 'b', target: 'cursor' });
+
+    expect(resolveOutputCollisions([first, second])).toEqual([first, second]);
+  });
+
+  it('joins the notices of identical outputs', () => {
+    expect(
+      resolveOutputCollisions([
+        makeResult({ notices: ['one'] }),
+        makeResult({ target: 'cursor', notices: ['one', 'two'] }),
+      ]),
+    ).toEqual([makeResult({ notices: ['one', 'two'] })]);
   });
 
   it('refreshes created, updated, and unchanged statuses from current content', () => {

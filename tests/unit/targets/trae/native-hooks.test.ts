@@ -145,4 +145,15 @@ describe('TRAE native hook files', () => {
     expect(JSON.parse(output[0]!.content).hooks.PreToolUse).toEqual([nested]);
     expect(await emitTraeNativeHooks(canonical, root, disabled)).toEqual([]);
   });
+
+  it('keeps the ownership record when the hooks file cannot be merged', async () => {
+    await put(TRAE_HOOKS_FILE, { version: 99, hooks: {} });
+    await put(TRAE_HOOK_OWNERSHIP, { PreToolUse: ['abc'] });
+    const results = await emitTraeNativeHooks(canonical, root, enabled);
+    expect(results.map(({ path, status }) => [path, status])).toEqual([
+      [TRAE_HOOKS_FILE, 'skipped'],
+      [TRAE_HOOK_OWNERSHIP, 'unchanged'],
+    ]);
+    expect(results[1]!.content).toBe('{"PreToolUse":["abc"]}');
+  });
 });

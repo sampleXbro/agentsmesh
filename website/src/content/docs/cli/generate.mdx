@@ -19,7 +19,7 @@ agentsmesh generate [flags]
 | `--targets <csv>` | Comma-separated list of target IDs to generate for. Defaults to all configured targets. If the canonical sources changed, the enabled targets the run left out are recorded in the lock as `stale_targets`, and `agentsmesh check` fails until each of them is generated again. |
 | `--global` | Generate user-level config from `~/.agentsmesh/` instead of project-local config (e.g. `claude-code`, `antigravity`, `codex-cli`; Cursor writes full `~/.cursor/` global surfaces including `rules/`, `AGENTS.md`, hooks, ignore, MCP, skills, agents, commands). |
 | `--dry-run` | Preview changes without writing any files. It also lists the files a full run would remove (see [Removing a target](#removing-a-target)). |
-| `--check` | Verify sync status only. Exit code 1 if out of sync, if files of a removed target are still on disk, or if the project's lessons graph cannot be read. |
+| `--check` | Verify sync status only. Exit code 1 if out of sync, if files of a removed target are still on disk, if a file had to be [skipped](#skipped-files), or if the project's lessons graph cannot be read. |
 | `--force` | Bypass collaboration lock violations. |
 | `--refresh-cache` | Re-fetch remote extends sources before generating. |
 | `--no-cache` | Alias for `--refresh-cache`. |
@@ -103,6 +103,20 @@ agentsmesh generate --no-cache   # alias
 
 Forces a re-fetch of all remote `extends` sources. Without this flag, AgentsMesh uses the local cache at `~/.agentsmesh/cache/`.
 
+## Skipped files
+
+Some native files hold your own settings next to the generated ones. When `generate` cannot update such a file safely (it is not valid JSON, you edited a generated script, or two config files compete), it leaves the file as it is and tells you:
+
+```
+Skipped .factory/hooks.json (factory-droid): <reason>
+```
+
+- The rest of the run goes on, and the exit code stays 0.
+- The file is recorded in the lock as `skipped_outputs`, so `agentsmesh check` and `agentsmesh generate --check` fail until it is fixed.
+- To fix it, repair or remove the file, then run `agentsmesh generate` again.
+
+A line without `Skipped`, such as `.factory/hooks.json (factory-droid): <message>`, is a notice: the file was written, but there is something you should know about it.
+
 ## What generate does
 
 1. **Load config** — parse `agentsmesh.yaml`, merge `agentsmesh.local.yaml`, validate schema.
@@ -110,7 +124,7 @@ Forces a re-fetch of all remote `extends` sources. Without this flag, AgentsMesh
 3. **Generate per target** — for each enabled target, run target-specific generators for rules, commands, agents, skills, MCP, hooks, ignore, and permissions.
 4. **Rewrite references** — internal `.agentsmesh/` file paths are rewritten to target-relative paths.
 5. **Resolve collisions** — detect overlapping output paths, prefer native over embedded.
-6. **Write output** — create target directories, write all files, update the lock file (canonical-source checksums plus an `outputs` map of every generated file's checksum, so `agentsmesh check` can later detect direct edits to generated files). Filtered runs (`--targets`) merge outputs per-path into the existing map; a full run replaces it. A filtered run after a canonical change records the enabled targets it left out as `stale_targets`, because they were not regenerated from the new sources. The lock is rewritten only when this content changes: a run that changes nothing leaves `.agentsmesh/.lock` untouched, so the git tree stays clean.
+6. **Write output** — create target directories, write all files, update the lock file (canonical-source checksums plus an `outputs` map of every generated file's checksum, so `agentsmesh check` can later detect direct edits to generated files). Filtered runs (`--targets`) merge outputs per-path into the existing map; a full run replaces it. A filtered run after a canonical change records the enabled targets it left out as `stale_targets`, because they were not regenerated from the new sources. Files the run [skipped](#skipped-files) are recorded as `skipped_outputs`. The lock is rewritten only when this content changes: a run that changes nothing leaves `.agentsmesh/.lock` untouched, so the git tree stays clean.
 7. **Clean stale files** — remove previously generated files no longer in the output set. This also runs when a full run produces no files at all, so uninstalling the last pack removes its generated outputs and resets the lock's `outputs` map. A full run also removes the unedited files of targets that are no longer configured, using the previous lock (see [Removing a target](#removing-a-target)).
 
 ## Lessons upkeep
@@ -170,6 +184,8 @@ Field reference:
 - `files[]` — `{ path, target, status }` per generated file; `status` is `created`, `updated` or `unchanged`.
 - `removed[]` — only present when the run removed (or, with `--dry-run` and `--check`, would remove) files of targets that are no longer configured.
 - `kept[]` — only present when such files were kept: `{ path, reason }`, where `reason` is `edited` (you changed the file) or `shared` (a shared tool config). Their warnings are not printed under `--json`.
+- `skipped[]` — only present when a file was not written: `{ path, target, reason }`. See [Skipped files](#skipped-files).
+- `notices[]` — only present when a written file needs your attention: `{ path, target, message }`.
 - `emptyReason` — only present when no files were produced because no active target has a global mode (`"no-global-support"`).
 - `skippedSettings[]` — only present when settings from installed packs or `extends` sources were skipped, because your own canonical files do not manage them. One entry per feature enabled in `agentsmesh.yaml`: `feature` is `mcp`, `permissions`, `hooks` or `ignore`, and `items` names what was skipped (server names, permission entries as `<list> <entry>`, hook events with their count such as `PreToolUse (1 hook)`, and ignore patterns). It carries the same facts as the `Skipped … from installed packs or extends` warning, which `--json` does not print. See the rules for [MCP servers](../../canonical-config/mcp-servers/#servers-from-packs-and-extends), [permissions](../../canonical-config/permissions/#permissions-from-packs-and-extends), [hooks](../../canonical-config/hooks/#hooks-from-packs-and-extends) and [ignore patterns](../../canonical-config/ignore-patterns/#patterns-from-packs-and-extends).
 

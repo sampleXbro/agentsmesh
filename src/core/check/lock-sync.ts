@@ -53,6 +53,7 @@ export async function checkLockSync(opts: CheckLockSyncOptions): Promise<LockSyn
       outputsRemoved: [],
       outputsStale: [],
       staleTargets: [],
+      outputsSkipped: [],
       outputsUntracked: [],
       outputsChecked: false,
     };
@@ -123,18 +124,24 @@ export async function checkLockSync(opts: CheckLockSyncOptions): Promise<LockSyn
         })
       : [];
 
+  const configured = [...config.targets, ...(config.pluginTargets ?? [])];
+  const outputsSkipped = Object.entries(rootBase === undefined ? {} : (lock.skippedOutputs ?? {}))
+    .filter(([, entry]) => configured.includes(entry.target))
+    .map(([path, entry]) => ({ path, target: entry.target, reason: entry.reason }));
+
+  // A skipped file is reported with its reason, so it is not "untracked" too.
+  const known = [...Object.keys(lock.outputs ?? {}), ...outputsSkipped.map(({ path }) => path)];
   const outputsUntracked =
     rootBase !== undefined && lock.outputs !== undefined
       ? await findUntrackedManagedDirFiles({
           projectRoot: rootBase,
-          targets: [...config.targets, ...(config.pluginTargets ?? [])],
-          expectedPaths: Object.keys(lock.outputs),
-          generatedOutputs: Object.keys(lock.outputs),
+          targets: configured,
+          expectedPaths: known,
+          generatedOutputs: known,
           scope,
         })
       : [];
 
-  const configured = [...config.targets, ...(config.pluginTargets ?? [])];
   const staleTargets = (lock.staleTargets ?? []).filter((target) => configured.includes(target));
 
   const canonicalDrift =
@@ -143,6 +150,7 @@ export async function checkLockSync(opts: CheckLockSyncOptions): Promise<LockSyn
     outputsModified.length > 0 ||
     outputsRemoved.length > 0 ||
     outputsStale.length > 0 ||
+    outputsSkipped.length > 0 ||
     staleTargets.length > 0;
   const inSync = !canonicalDrift && !outputDrift;
 
@@ -161,6 +169,7 @@ export async function checkLockSync(opts: CheckLockSyncOptions): Promise<LockSyn
     outputsRemoved,
     outputsStale,
     staleTargets,
+    outputsSkipped,
     outputsUntracked,
     outputsChecked,
   };

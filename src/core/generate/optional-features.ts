@@ -5,7 +5,7 @@ import {
   resolveTargetFeatureGenerator,
 } from '../../targets/catalog/builtin-targets.js';
 import { getDescriptor } from '../../targets/catalog/registry.js';
-import { emitGeneratedOutput, featureContext } from './feature-loop.js';
+import { emitGeneratedOutput, featureContext, resolveGeneratedOutputPath } from './feature-loop.js';
 import { outputMergeOptions } from './merge-policy.js';
 import type { TargetLayoutScope } from '../../targets/catalog/target-descriptor.js';
 import { withTargetRecallHooks } from '../../targets/catalog/recall-hook-targets.js';
@@ -57,9 +57,11 @@ export async function generateHooksFeature(
     const options = outputMergeOptions(target);
     for (const out of outputs) {
       if (out.skipReason) {
+        const path = resolveGeneratedOutputPath(target, out.path, scope);
+        if (path === null) continue;
         results.push({
           target,
-          path: out.path,
+          path,
           content: out.content,
           status: 'skipped',
           skipReason: out.skipReason,

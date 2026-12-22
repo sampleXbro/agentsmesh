@@ -7,6 +7,7 @@ import { loadProjectContext } from '../../public/engine.js';
 import { generate as runEngine } from '../../core/generate/engine.js';
 import { computeDiff } from '../../core/differ.js';
 import type { DiffData } from '../command-result.js';
+import { skippedFields } from '../generate-data.js';
 
 export interface DiffCommandResult {
   exitCode: number;
@@ -72,6 +73,7 @@ export async function runDiff(
         unchanged: summary.unchanged,
         deleted: summary.deleted,
       },
+      ...skippedFields(results),
     },
   };
 }

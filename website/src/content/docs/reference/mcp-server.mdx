@@ -127,9 +127,9 @@ The server runs tool calls one at a time, in the order they arrive. A client can
 
 | Tool | Description |
 |------|-------------|
-| `generate` | Generate target-native config from canonical (`lockfileUpdated` is true only when the run rewrote `.agentsmesh/.lock`; a run that changes nothing leaves it alone). `skippedSettings` lists the MCP servers, permissions, hooks and ignore patterns from installed packs or `extends` that were not written because your own canonical files do not manage them, in the same shape as [`generate --json`](../../cli/generate/#json-output); `warnings` holds the matching warning text with the fix. Both are empty when nothing was skipped |
+| `generate` | Generate target-native config from canonical (`lockfileUpdated` is true only when the run rewrote `.agentsmesh/.lock`; a run that changes nothing leaves it alone). `skippedSettings` lists the MCP servers, permissions, hooks and ignore patterns from installed packs or `extends` that were not written because your own canonical files do not manage them, in the same shape as [`generate --json`](../../cli/generate/#json-output); `skipped` lists the files the run could not update safely, as `{ path, target, reason }`. `warnings` holds the matching warning text for both. All are empty when nothing was skipped |
 | `lint` | Lint canonical files |
-| `check` | Detect canonical-source and generated-output drift against the lock (result includes `canonicalDrift`/`outputDrift`, per-path output arrays, `outputsChecked`, `lockConflict` for a lock with git conflict markers, and `lessonsGraphError` when `.agentsmesh/lessons/lessons.json` cannot be read) |
+| `check` | Detect canonical-source and generated-output drift against the lock (result includes `canonicalDrift`/`outputDrift`, per-path output arrays, `outputsSkipped` for files the last `generate` could not update safely, `outputsChecked`, `lockConflict` for a lock with git conflict markers, and `lessonsGraphError` when `.agentsmesh/lessons/lessons.json` cannot be read) |
 | `diff` | Preview generation changes |
 | `import` | Import another tool's config into canonical |
 | `convert` | Convert directly from one tool to another |

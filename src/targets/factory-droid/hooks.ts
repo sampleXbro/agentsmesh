@@ -11,7 +11,10 @@ import { isRecord } from '../../utils/types/guards.js';
 import { writeFileAtomic, readFileSafe, mkdirp } from '../../utils/filesystem/fs.js';
 import { hasHookCommand } from '../../core/hook-command.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
-import { mergeOwnedHookGroups } from '../../core/generate/hook-group-ownership.js';
+import {
+  mergeOwnedHookGroups,
+  skippedHookResults,
+} from '../../core/generate/hook-group-ownership.js';
 import {
   FACTORY_DROID_HOOKS_FILE,
   FACTORY_DROID_SETTINGS_FILE,
@@ -139,16 +142,15 @@ export const emitFactoryNativeHooks: ScopeExtrasFn = async (canonical, root, _sc
   if (!Object.keys(generated).length && !Object.keys(ownership ?? {}).length) return [];
   const base = parse(before ?? null);
   if (!base || !ownership || (!before && legacy) || !canMigrateOldWrapper(base, generated)) {
-    return [
-      {
-        path: FACTORY_DROID_HOOKS_FILE,
-        target: FACTORY_DROID_TARGET,
-        content: before ?? '',
-        status: 'skipped',
-        skipReason:
-          'Factory hook config or ownership is invalid, or the legacy standalone file needs manual migration.',
-      },
-    ];
+    return skippedHookResults({
+      target: FACTORY_DROID_TARGET,
+      path: FACTORY_DROID_HOOKS_FILE,
+      before: before ?? null,
+      ownershipPath: FACTORY_DROID_HOOK_OWNERSHIP,
+      beforeOwnership: beforeOwnership ?? null,
+      reason:
+        'Factory hook config or ownership is invalid, or the legacy standalone file needs manual migration.',
+    });
   }
   // Only migrate previously wrapped handlers already present in canonical.
   // Never claim them as hand-authored native groups before they are emitted.

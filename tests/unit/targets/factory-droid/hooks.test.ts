@@ -97,16 +97,37 @@ describe('Factory native hook projection and discovery', () => {
     async (path, data) => {
       await fixture(async (root, seed) => {
         await seed(path as string, data);
+        const keptOwnership = {
+          target: 'factory-droid',
+          path: owner,
+          content: data,
+          currentContent: data,
+          status: 'unchanged',
+        };
         expect(await generate(root, { Stop: [stopHook] })).toEqual([
           expect.objectContaining({
             path: hookFile,
             status: 'skipped',
             skipReason: expect.stringContaining('manual migration'),
           }),
+          ...(path === owner ? [keptOwnership] : []),
         ]);
       });
     },
   );
+
+  it('keeps the ownership record when the hooks file cannot be merged', async () => {
+    await fixture(async (root, seed) => {
+      await seed(hookFile, '{ broken');
+      await seed(owner, { Stop: ['abc'] });
+      const results = await generate(root, { Stop: [stopHook] });
+      expect(results.map(({ path, status }) => [path, status])).toEqual([
+        [hookFile, 'skipped'],
+        [owner, 'unchanged'],
+      ]);
+      expect(results[1]!.content).toBe('{"Stop":["abc"]}');
+    });
+  });
 
   it('migrates only the matching old wrapper, preserving the disable flag and native metadata', async () => {
     await fixture(async (root, seed) => {

@@ -12,6 +12,8 @@ export interface GenerateResult {
   status: 'created' | 'updated' | 'unchanged' | 'skipped';
   /** If skipped, why */
   skipReason?: string;
+  /** What the user should know about this output; the output is still written. */
+  notices?: string[];
 }
 
 /** Result of importing from a tool */

@@ -1,6 +1,12 @@
 import type { ValidatedConfig } from '../../config/core/schema.js';
 import type { TargetLayoutScope } from '../../targets/catalog/target-descriptor.js';
 
+export interface SkippedLockOutput {
+  readonly path: string;
+  readonly target: string;
+  readonly reason: string;
+}
+
 export interface LockSyncReport {
   /** True when canonical state and checked generated outputs are all in sync. */
   readonly inSync: boolean;
@@ -13,7 +19,7 @@ export interface LockSyncReport {
   readonly lockConflict: boolean;
   /** True when canonical files or extends differ from the lock. */
   readonly canonicalDrift: boolean;
-  /** True when a generated output is modified, removed, or stale, or a target is stale. */
+  /** True when a generated output is modified, removed, stale or skipped, or a target is stale. */
   readonly outputDrift: boolean;
   /** Canonical files whose checksum differs from the lock. */
   readonly modified: readonly string[];
@@ -39,6 +45,12 @@ export interface LockSyncReport {
    * sources changed, so their outputs were not regenerated from them.
    */
   readonly staleTargets: readonly string[];
+  /**
+   * Outputs the last generate refused to write (an edited or invalid native
+   * file), so the canonical content is not installed there. Counted in
+   * `outputDrift`. Empty when `rootBase` was not supplied.
+   */
+  readonly outputsSkipped: readonly SkippedLockOutput[];
   /**
    * Files inside a managed directory the lock does not claim — the tool's own
    * output or something hand-authored. Informational: deliberately excluded

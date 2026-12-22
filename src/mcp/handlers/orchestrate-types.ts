@@ -2,6 +2,7 @@ import { McpError } from '../errors.js';
 import { TargetNotFoundError } from '../../public/index.js';
 import type { SkippedSettings } from '../../canonical/load/unmanaged-settings.js';
 import type { KeptOutput } from '../../core/generate/removed-outputs.js';
+import type { SkippedOutput } from '../../cli/generate-data.js';
 
 export interface GenerateHandlerResult {
   filesWritten: number;
@@ -16,6 +17,8 @@ export interface GenerateHandlerResult {
   removed: string[];
   /** Files of such a target left on disk (edited, or a shared tool config); `warnings` has one line for each. */
   kept: KeptOutput[];
+  /** Outputs the run refused to write (an edited or invalid native file); `warnings` has one line for each. */
+  skipped: SkippedOutput[];
   files?: string[];
 }
 
@@ -45,6 +48,8 @@ export interface CheckHandlerResult {
   outputsStale: string[];
   /** Targets a `generate --targets` run left out after canonical sources changed. */
   staleTargets: string[];
+  /** Outputs the last generate refused to write; counted in `outputDrift`. */
+  outputsSkipped: SkippedOutput[];
   /**
    * True when generated-output drift was verified; false for old-format locks
    * without an `outputs` map.
