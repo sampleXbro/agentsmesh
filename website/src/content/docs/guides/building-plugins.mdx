@@ -308,7 +308,9 @@ Import is the reverse pipeline — `agentsmesh import --from foo-ide` reads the 
     | `singleFile` | Root rule with fallback chain | `canonicalRootFilename`, optional `markAsRoot` |
     | `directory` | Recursive scan of a directory | `extensions`, `preset` (`rule`/`command`/`agent`) or custom `map` |
     | `flatFile` | Verbatim copy (e.g. ignore file) | `canonicalFilename` |
-    | `mcpJson` | Parse `mcpServers` JSON | `canonicalFilename` |
+    | `mcpJson` | Parse `mcpServers` JSON | `canonicalFilename`, optional `mcpServersKey` and `decodeMcpServers` |
+
+    `mcpServersKey` names the JSON key that holds the servers (default `mcpServers`). `decodeMcpServers(servers)` gets that raw map and returns canonical servers, for a tool with its own server format. AgentsMesh fills in missing `args`, `env`, `headers` and `type`. An entry without `command` or `url` is left out with a warning, and if your function throws, only the MCP import is skipped, with a warning.
 
     <Aside type="note">
       Use `directory` mode with a built-in `preset` (`'rule'`, `'command'`, `'agent'`) unless the tool's frontmatter differs from canonical format, in which case supply a custom `map` function or use `frontmatterRemap` for small field translations.
@@ -518,7 +520,7 @@ emitScopedSettings(canonical, scope) {
 Generate additional files alongside hooks (like wrapper scripts) with `postProcessHookOutputs`:
 
 ```js
-async postProcessHookOutputs(projectRoot, canonical, outputs) {
+async postProcessHookOutputs(projectRoot, canonical, outputs, scope) {
   const processed = [...outputs];
   for (const output of outputs) {
     if (output.path.endsWith('.json')) {
@@ -531,6 +533,8 @@ async postProcessHookOutputs(projectRoot, canonical, outputs) {
   return processed;
 },
 ```
+
+If you cannot write a file safely, for example because the user edited it, add a `skipReason` to that output instead of leaving it out. See [Skipped outputs](#skipped-outputs).
 
 ### Lessons Recall Hook Events
 
@@ -565,6 +569,34 @@ a file the user co-owns must claim that path with the hook — building the cont
 from canonical alone is not enough on its own, and would replace the user's file.
 `target` is optional on each entry; AgentsMesh fills in your plugin's id.
 
+`globalSupport.scopeExtras` runs in global scope only when your descriptor also has `projectScopeExtras`. That top-level hook has the same signature and runs in project scope instead of it. Use it when a project file depends on what is already on disk, for example to take back entries after a feature was switched off:
+
+```js
+async projectScopeExtras(canonical, projectRoot, scope, enabledFeatures) {
+  if (!enabledFeatures.has('hooks')) return [];
+  return [{ path: '.foo-ide/hooks.json', content: buildHooks(canonical.hooks) }];
+},
+```
+
+### Skipped Outputs
+
+When you must not write a file, say so. Return the output with `status: 'skipped'` and a `skipReason` (from `scopeExtras` or `projectScopeExtras`), or with only a `skipReason` (from `postProcessHookOutputs`):
+
+```js
+return [{
+  path: '.foo-ide/hooks.json',
+  content: '',
+  status: 'skipped',
+  skipReason: 'The file is not valid JSON.',
+}];
+```
+
+AgentsMesh leaves the file alone and prints `Skipped .foo-ide/hooks.json (foo-ide): The file is not valid JSON.` The lock records it, so `agentsmesh check` and `generate --check` exit with code 1 until it is fixed. Leaving the output out has the opposite effect: AgentsMesh then sees the file as no longer generated and may delete it.
+
+You do not need this for a file that `mergeGeneratedOutputContent` returns as it was because it could not read it. When a `.json`, `.jsonc`, `.yaml`, `.yml` or `.toml` file has a syntax error, or comments your merge cannot keep, AgentsMesh reports it as skipped for you.
+
+When an output only takes your old entries out of the user's file, add `isCleanup: true`. The file is written once, and the lock no longer lists it as generated.
+
 ### Shared Artifacts
 
 If your target generates files into a path shared with other targets, declare ownership:
@@ -582,13 +614,16 @@ Use `'owner'` if your target controls writes to that prefix, or `'consumer'` if 
 If your target needs to merge generated content into an existing file rather than overwriting, use `mergeGeneratedOutputContent`:
 
 ```js
-mergeGeneratedOutputContent(existingContent, pendingContent, newContent, path) {
-  if (path.endsWith('settings.json')) {
-    const existing = JSON.parse(existingContent || '{}');
-    const update = JSON.parse(newContent);
-    return JSON.stringify({ ...existing, ...update }, null, 2);
+mergeGeneratedOutputContent(existing, pending, newContent, path) {
+  if (path !== '.foo-ide/settings.json') return null; // not merged: replace the file
+  // `pending` is an earlier result of this run for the same file.
+  const base = pending?.content ?? existing;
+  if (base === null) return newContent;
+  try {
+    return JSON.stringify({ ...JSON.parse(base), ...JSON.parse(newContent) }, null, 2);
+  } catch {
+    return base; // unreadable: keep the user's file
   }
-  return newContent;
 },
 ```
 
@@ -606,22 +641,45 @@ project: {
 
 ### Revoking what you wrote
 
-Per-entry revocation works on its own: your generator emits the current canonical
-projection every run, so a server or rule the user removed is rewritten out of the
-file by `mergeGeneratedOutputContent`.
+The user adds entries to a co-owned file too, so your hook must know which ones
+AgentsMesh wrote. The fifth argument, `ledger`, is that record (type
+`OwnedEntryLedger`). It is stored as `owned_entries` in `.agentsmesh/.lock`:
 
-Revocation-to-**empty** is a known gap. Emptying a canonical source makes the
-generator return nothing, so the path drops out of the run entirely — and because
-a co-owned file is never deleted, whatever the previous run wrote stays live. The
-same is true when the user disables the feature. There is no descriptor hook for
-this yet: doing it safely needs a record of what AgentsMesh previously wrote, so
-revocation can tell its own output apart from keys the user added by hand.
+- `ledger.previous(container)` returns the names the last run wrote under that
+  top-level key, or `undefined` when there is no record.
+- `ledger.claim(container, names)` records the names this run writes.
 
-If your target must fail closed on an empty canonical list, handle it inside the
-generator (emit the explicitly-empty projection yourself) rather than relying on
-the engine — `mergePiSettings` in `src/targets/pi-agent/permissions-format.ts`,
-which writes `defaultTools: []` for an empty `allow` list, is the existing
-in-target precedent.
+```js
+mergeGeneratedOutputContent(existing, pending, newContent, path, ledger) {
+  if (path !== '.foo-ide/mcp.json') return null;
+  const servers = JSON.parse(newContent).mcpServers ?? {};
+  const written = ledger?.previous('mcpServers') ?? [];
+  const base = pending?.content ?? existing;
+  let root;
+  try {
+    root = base === null ? {} : JSON.parse(base);
+  } catch {
+    ledger?.claim('mcpServers', written); // nothing changed, so the record stays
+    return base;
+  }
+  ledger?.claim('mcpServers', Object.keys(servers));
+  const kept = Object.entries(root.mcpServers ?? {}).filter(([name]) => !written.includes(name));
+  return JSON.stringify(
+    { ...root, mcpServers: { ...Object.fromEntries(kept), ...servers } },
+    null,
+    2,
+  );
+},
+```
+
+When your generator writes nothing for a recorded file, because the user deleted the
+last server or switched the feature off, AgentsMesh calls the hook once more with the
+recorded keys emptied (`{ "mcpServers": {} }`). The same code then removes what the
+last run wrote. The file must be in `managedOutputs.coOwnedFiles` for this.
+
+A hook that does not call `ledger.claim` keeps working, but then nothing is recorded
+and AgentsMesh cannot clean up for it. If such a target must fail closed on an empty
+list, let the generator write the empty value itself.
 
 Permission lists are managed one by one. `Permissions.allow`, `deny` and `ask` are
 each optional: a missing list is unmanaged, so leave the tool's own list alone; an
@@ -657,8 +715,10 @@ list.
 | `lint` | `TargetLintHooks` | Per-feature lint hooks |
 | `sharedArtifacts` | `Record<string, 'owner' \| 'consumer'>` | Shared output path ownership |
 | `emitScopedSettings` | `function` | Emit native settings sidecar files |
-| `mergeGeneratedOutputContent` | `function` | Custom merge for generated outputs |
-| `postProcessHookOutputs` | `function` | Async post-pass for hook outputs |
+| `mergeGeneratedOutputContent` | `function` | Custom merge for generated outputs; its `ledger` argument records the entries you own in a shared file |
+| `projectScopeExtras` | `function` | Async project-scope outputs. When set, it runs in project scope instead of `globalSupport.scopeExtras` |
+| `postProcessHookOutputs` | `function` | Async post-pass for hook outputs; add `skipReason` to an output that must not be written |
+| `copiesHookScripts` | `boolean` | Whether your output includes the script files that hook commands name. With `false`, `lint` warns that the scripts must already exist. Default: `true` if `postProcessHookOutputs` is set, otherwise `false` |
 | `hookContextEvents` | `string[]` | Canonical hook events whose output reaches the model. `generate` keeps the lessons recall hook only on these; `[]` drops it entirely; omit to keep every recall entry |
 
 ## What's Next

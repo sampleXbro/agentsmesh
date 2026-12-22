@@ -33,34 +33,92 @@ describe('permission safety through the built CLI', () => {
     });
   });
 
+  const ROVO_CONFIG = '.rovodev/config.yml';
+  const CANONICAL_CONFIG = 'version: 1\ntargets: [rovodev]\nfeatures: [permissions]\n';
+  const readRovo = (): string => readFileSync(join(env.homeDir, ROVO_CONFIG), 'utf8');
+
+  async function generateRovo(permissions: string): Promise<string> {
+    write(env.canonicalDir, 'permissions.yaml', permissions);
+    const result = await runCli('generate --global', env.projectDir);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    return result.stdout + result.stderr;
+  }
+
   it('reconciles command ownership when narrowing, removing or disabling permissions', async () => {
-    const { canonicalDir, projectDir, homeDir } = env;
-    const config = 'version: 1\ntargets: [rovodev]\nfeatures: [permissions]\n';
-    write(canonicalDir, 'agentsmesh.yaml', config);
+    write(env.canonicalDir, 'agentsmesh.yaml', CANONICAL_CONFIG);
     write(
-      homeDir,
-      '.rovodev/config.yml',
+      env.homeDir,
+      ROVO_CONFIG,
       'theme: dark\ntoolPermissions:\n  bash:\n    commands:\n      - command: native-rule\n        permission: ask\n',
     );
-    const generate = async (
-      permissions: string,
-    ): Promise<{ commands: unknown[]; default?: string }> => {
-      write(canonicalDir, 'permissions.yaml', permissions);
-      const result = await runCli('generate --global', projectDir);
-      expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-      const file = parse(readFileSync(join(homeDir, '.rovodev/config.yml'), 'utf8'));
-      expect(file.theme).toBe('dark');
-      return file.toolPermissions.bash;
+    const permissionsAfter = async (permissions: string): Promise<unknown> => {
+      await generateRovo(permissions);
+      const { theme, toolPermissions } = parse(readRovo());
+      expect(theme).toBe('dark');
+      return toolPermissions;
     };
     const manual = { command: 'native-rule', permission: 'ask' };
+    const user = { bash: { commands: [manual] } };
     const broad = 'allow: [Bash(fixture-one)]\n';
-    const expected = [manual, { command: '^fixture-one$', permission: 'allow' }];
-    expect((await generate(broad)).commands).toEqual(expected);
-    expect(await generate('deny: [Bash]\n')).toEqual({ default: 'deny', commands: [manual] });
-    expect((await generate(broad)).commands).toEqual(expected);
-    expect((await generate('allow: []\n')).commands).toEqual([manual]);
-    expect((await generate(broad)).commands).toEqual(expected);
-    write(canonicalDir, 'agentsmesh.yaml', config.replace('[permissions]', '[rules]'));
-    expect((await generate(broad)).commands).toEqual([manual]);
+    const expected = {
+      bash: { commands: [manual, { command: '^fixture-one$', permission: 'allow' }] },
+    };
+    expect(await permissionsAfter(broad)).toEqual(expected);
+    expect(await permissionsAfter('deny: [Bash]\nallow: [Bash(fixture-one)]\n')).toEqual({
+      bash: { commands: [manual], default: 'deny' },
+    });
+    expect(await permissionsAfter(broad)).toEqual(expected);
+    expect(await permissionsAfter('allow: [Bash, Read]\ndeny: ["Bash(rm:*)"]\n')).toEqual({
+      bash: {
+        commands: [{ command: String.raw`^rm(?:\s+.*)?$`, permission: 'deny' }, manual],
+        default: 'allow',
+      },
+      tools: { open_files: 'allow' },
+    });
+    expect(await permissionsAfter('allow: []\n')).toEqual(user);
+    expect(await permissionsAfter('allow: [Bash, Read]\n')).toEqual({
+      bash: { commands: [manual], default: 'allow' },
+      tools: { open_files: 'allow' },
+    });
+    write(
+      env.canonicalDir,
+      'agentsmesh.yaml',
+      CANONICAL_CONFIG.replace('[permissions]', '[rules]'),
+    );
+    expect(await permissionsAfter(broad)).toEqual(user);
+  });
+
+  it('keeps a decision the user edited and tightens it only when canonical is stricter', async () => {
+    write(env.canonicalDir, 'agentsmesh.yaml', CANONICAL_CONFIG);
+    await generateRovo('allow: [Bash, Read]\n');
+    write(env.homeDir, ROVO_CONFIG, readRovo().replace('open_files: allow', 'open_files: ask'));
+    await generateRovo('allow: [Bash, Read]\n');
+    expect(parse(readRovo())).toEqual({
+      toolPermissions: { tools: { open_files: 'ask' }, bash: { default: 'allow' } },
+    });
+    await generateRovo('allow: []\n');
+    expect(parse(readRovo())).toEqual({ toolPermissions: { tools: { open_files: 'ask' } } });
+    await generateRovo('deny: [Read]\n');
+    expect(parse(readRovo())).toEqual({ toolPermissions: { tools: { open_files: 'deny' } } });
+  });
+
+  it('reports a Rovo config it cannot edit and fails the check until it is fixed', async () => {
+    const { homeDir, projectDir, canonicalDir } = env;
+    write(canonicalDir, 'agentsmesh.yaml', CANONICAL_CONFIG);
+    write(homeDir, ROVO_CONFIG, 'theme: [\n');
+    const reason = 'config.yml is not a YAML map agentsmesh can edit';
+    expect(await generateRovo('deny: [Bash]\n')).toContain(reason);
+    expect(readRovo()).toBe('theme: [\n');
+    const check = await runCli('check --global', projectDir);
+    expect(check.exitCode).toBe(1);
+    expect(check.stdout + check.stderr).toContain(reason);
+
+    write(homeDir, ROVO_CONFIG, 'theme: dark\n');
+    expect(await generateRovo('deny: [Bash]\n')).not.toContain(reason);
+    expect(parse(readRovo())).toEqual({
+      theme: 'dark',
+      toolPermissions: { bash: { default: 'deny' } },
+    });
+    expect((await runCli('check --global', projectDir)).exitCode).toBe(0);
   });
 });

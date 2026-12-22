@@ -1,4 +1,3 @@
-import { serializeClaudeMcp } from '../claude-code/mcp-format.js';
 /**
  * Generate Deep Agents CLI target outputs from canonical files.
  *
@@ -13,10 +12,10 @@ import { serializeClaudeMcp } from '../claude-code/mcp-format.js';
  * deepagents/code/configuration): they are projected as skills, the same
  * embedding `generateSkills` already uses natively.
  *
- * Hooks have no project-level surface at all — see `global-hooks.ts` for the
- * global-only `~/.deepagents/hooks.json` support wired via `scopeExtras`.
+ * Hooks are written in both scopes by `native-hooks.ts`, through scope extras.
  */
 
+import { serializeClaudeMcp } from '../claude-code/mcp-format.js';
 import { embeddedRootRule } from '../projection/managed-blocks.js';
 import { NO_OUTPUTS } from '../catalog/no-outputs.js';
 import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';

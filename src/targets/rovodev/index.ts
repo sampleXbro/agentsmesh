@@ -3,14 +3,16 @@
  *
  * Generation emits:
  *   - `AGENTS.md`                — root rule + embedded additional rules
- *   - `.rovodev/skills/`         — skill bundles (+ projected agents)
+ *   - `.rovodev/skills/`         — skill bundles
+ *   - `.rovodev/subagents/*.md`  — native subagents
  *   - `.rovodev/prompts.yml`     — saved prompts manifest (custom commands)
  *   - `.rovodev/commands/*.md`   — saved prompt content files
  *   - `.rovodev/config.yml`      — hooks + permissions (global only)
  *   - `~/.rovodev/mcp_config.json` — MCP servers (global only; no
  *     project-level MCP file is documented)
  *
- * Import reads `AGENTS.md`, `.rovodev/skills/`, and `.rovodev/prompts.yml`.
+ * Import reads `AGENTS.md`, `.rovodev/skills/`, `.rovodev/subagents/`, and
+ * `.rovodev/prompts.yml`.
  *
  * Global mode reads/writes `~/.rovodev/AGENTS.md`, `~/.rovodev/skills/`,
  * `~/.rovodev/prompts.yml`, `~/.rovodev/mcp_config.json`, and
@@ -20,7 +22,7 @@
 import { AB_RULES } from '../../core/canonical-paths.js';
 import type { TargetCapabilities, TargetGenerators } from '../catalog/target.interface.js';
 import { globalOnly, type TargetDescriptor } from '../catalog/target-descriptor.js';
-import { cleanupEmptyRovoCommandProjection } from './settings-cleanup.js';
+import { rovoSettingsExtras } from './settings-cleanup.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import {
   generateRules,
@@ -110,7 +112,7 @@ export const descriptor = {
     capabilities: globalCapabilities,
     detectionPaths: [ROVODEV_GLOBAL_DIR, ROVODEV_GLOBAL_ROOT_FILE, ROVODEV_GLOBAL_SKILLS_DIR],
     layout: globalLayout,
-    scopeExtras: globalOnly(cleanupEmptyRovoCommandProjection),
+    scopeExtras: globalOnly(rovoSettingsExtras),
   },
   emitScopedSettings(
     canonical: CanonicalFiles,
@@ -120,12 +122,12 @@ export const descriptor = {
     if (scope !== 'global') return [];
     return buildRovodevConfig(canonical, enabledFeatures);
   },
-  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
+  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath, ledger) {
     if (resolvedPath === ROVODEV_GLOBAL_CONFIG_FILE)
       return mergeRovodevConfig(pending?.content ?? existing, newContent);
     return (
       mergeRovodevPromptsYaml(existing, pending, newContent, resolvedPath) ??
-      mergeRovodevMcpJson(existing, pending, newContent, resolvedPath)
+      mergeRovodevMcpJson(existing, pending, newContent, resolvedPath, ledger)
     );
   },
   importer: {

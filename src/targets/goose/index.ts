@@ -4,11 +4,10 @@
  * Generation emits:
  *   - `.goosehints`       — root rule + embedded additional rules
  *   - `.agents/skills/`   — skill bundles
- *   - `.gooseignore`      — ignore patterns
+ *   - `.goose/agents/`    — native custom agents
  *   - `.agents/plugins/agentsmesh/.mcp.json` — stdio MCP servers (project scope)
  *
- * Import reads `.goosehints`, `.agents/skills/`, `.gooseignore`, and the plugin
- * `.mcp.json`.
+ * Import reads the same files, plus `.gooseignore`, which Goose retired.
  * Goose also reads `AGENTS.md` but we generate to the native `.goosehints`
  * path to avoid shared-artifact collisions with other targets.
  */
@@ -79,7 +78,6 @@ const project: TargetLayout = {
     // three are agentsmesh's own artifacts inside the `agentsmesh` plugin dir.
     // The user-owned `~/.config/goose/config.yaml` is deliberately NOT managed.
     files: [GOOSE_ROOT_FILE, GOOSE_HOOKS_FILE, GOOSE_PROJECT_MCP_FILE],
-    coOwnedFiles: [GOOSE_IGNORE],
   },
   paths: {
     rulePath(_slug) {
@@ -107,7 +105,7 @@ const globalLayout: TargetLayout = {
     // `permission.yaml` carries goose's own tool-permission state; agentsmesh
     // merges canonical permissions into the `user` category only
     // (`scope-extras.ts`), so deleting it discards the categories goose owns.
-    coOwnedFiles: [GOOSE_GLOBAL_PERMISSIONS, GOOSE_GLOBAL_IGNORE],
+    coOwnedFiles: [GOOSE_GLOBAL_PERMISSIONS],
   },
   rewriteGeneratedPath(path) {
     if (path === GOOSE_ROOT_FILE) return GOOSE_GLOBAL_ROOT_FILE;
@@ -153,12 +151,7 @@ export const descriptor = {
     ignore: lintIgnore,
   },
   emitScopedSettings: emitGooseProjectMcp,
-  mergeGeneratedOutputContent: (existing, pending, content, path) => {
-    // Retired ignore files are import-only; old generated lock entries must not
-    // cause a user's file to be swept when upgrading.
-    if (path === GOOSE_IGNORE || path === GOOSE_GLOBAL_IGNORE) return existing;
-    return mergeGooseMcpContent(existing, pending, content, path);
-  },
+  mergeGeneratedOutputContent: mergeGooseMcpContent,
   supportsConversion: { commands: true },
   project,
   globalSupport: {

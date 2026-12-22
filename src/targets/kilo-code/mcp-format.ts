@@ -1,12 +1,5 @@
-import { parse as parseJsonc, type ParseError } from 'jsonc-parser';
 import type { McpServer } from '../../core/mcp-types.js';
 import { isRecord } from '../../utils/types/guards.js';
-
-export function parseKiloConfig(text: string): Record<string, unknown> | null {
-  const errors: ParseError[] = [];
-  const parsed: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
-  return errors.length === 0 && isRecord(parsed) ? parsed : null;
-}
 
 export function toKiloMcpServer(server: McpServer): Record<string, unknown> {
   if ('url' in server) {

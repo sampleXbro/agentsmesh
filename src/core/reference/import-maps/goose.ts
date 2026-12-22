@@ -11,7 +11,7 @@ import {
   GOOSE_GLOBAL_IGNORE,
 } from '../../../targets/goose/constants.js';
 import { readFileSafe } from '../../../utils/filesystem/fs.js';
-import { parseFrontmatter } from '../../../utils/text/markdown.js';
+import { tryParseFrontmatter } from '../../../utils/text/markdown.js';
 import { gooseAgentMarkdownName } from '../../../targets/goose/agents.js';
 import type { TargetLayoutScope } from '../../../targets/catalog/target-descriptor.js';
 import { AB_AGENTS, AB_RULES } from './constants.js';
@@ -31,10 +31,11 @@ export async function buildGooseImportPaths(
       if (!file.endsWith('.md')) continue;
       const content = await readFileSafe(file);
       if (content === null) continue;
-      const { frontmatter } = parseFrontmatter(content);
+      const parsed = tryParseFrontmatter(content, file);
+      if (!parsed.ok) continue;
       refs.set(
         rel(projectRoot, file),
-        `${AB_AGENTS}/${gooseAgentMarkdownName(file, frontmatter.name)}`,
+        `${AB_AGENTS}/${gooseAgentMarkdownName(file, parsed.value.frontmatter.name)}`,
       );
     }
   }

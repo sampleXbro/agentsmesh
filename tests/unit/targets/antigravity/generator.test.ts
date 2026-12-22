@@ -264,7 +264,30 @@ describe('generateHooks (antigravity)', () => {
     const parsed = JSON.parse(results[0].content) as Record<string, unknown>;
     expect(parsed).toEqual({
       'agentsmesh-generated': {
-        PreToolUse: [{ hooks: [{ type: 'command', command: 'echo hook' }] }],
+        PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'echo hook' }] }],
+      },
+    });
+  });
+
+  it('rounds a fractional timeout up and leaves out one that is not positive', () => {
+    const [output] = generateHooks(
+      makeCanonical({
+        hooks: {
+          PreToolUse: [{ matcher: '', command: 'echo a', timeout: 1.5 }],
+          Stop: [
+            { matcher: '*', command: 'echo b', timeout: 7 },
+            { matcher: '*', command: 'echo c', timeout: 0 },
+          ],
+        },
+      }),
+    );
+    expect(JSON.parse(output!.content)).toEqual({
+      'agentsmesh-generated': {
+        PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'echo a', timeout: 2 }] }],
+        Stop: [
+          { type: 'command', command: 'echo b', timeout: 7 },
+          { type: 'command', command: 'echo c' },
+        ],
       },
     });
   });

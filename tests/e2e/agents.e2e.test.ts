@@ -166,10 +166,12 @@ function assertAllAgentFields(filePath: string, name: AgentName): void {
   expect(raw, `${name}: body snippet`).toContain(agent.bodySnippet);
 }
 
-/**
- * Assert that the combined .cline/agents.yaml contains all expected fields
- * for a specific named agent entry.
- */
+const CLINE_TOOLS: Record<string, string[]> = {
+  'code-reviewer': ['read_files', 'search_codebase'],
+  researcher: ['read_files', 'fetch_web_content'],
+};
+
+/** Assert that `.cline/agents/<name>.yaml` contains all expected fields. */
 function assertAgentInClineYaml(yamlPath: string, name: AgentName): void {
   fileExists(yamlPath);
   const agent = getAgent(name);
@@ -182,10 +184,9 @@ function assertAgentInClineYaml(yamlPath: string, name: AgentName): void {
   expect(String(entry.description ?? ''), `${name}: description`).toBe(agent.description);
   expect(String(entry['x-agentsmesh-model'] ?? ''), `${name}: model`).toBe(agent.model);
 
-  const tools = toStringArray(entry.tools);
-  for (const tool of agent.tools) {
-    expect(tools, `${name}: tools should contain ${tool}`).toContain(tool);
-  }
+  // Cline ids for the tools it has; the canonical names stay next to them.
+  expect(entry.tools, `${name}: tools`).toEqual(CLINE_TOOLS[name]);
+  expect(entry['x-agentsmesh-tools'], `${name}: canonical tools`).toEqual(agent.tools);
 
   const disallowed = toStringArray(entry['x-agentsmesh-disallowed-tools']);
   for (const dt of agent.disallowedTools) {
@@ -198,7 +199,7 @@ function assertAgentInClineYaml(yamlPath: string, name: AgentName): void {
     );
   }
 
-  expect(Number(entry['x-agentsmesh-max-turns'] ?? 0), `${name}: maxTurns`).toBe(agent.maxTurns);
+  expect(Number(entry.maxIterations ?? 0), `${name}: maxTurns`).toBe(agent.maxTurns);
 
   expect(body.join('---'), `${name}: body snippet`).toContain(agent.bodySnippet);
 }
@@ -297,7 +298,7 @@ describe('agents: generate from canonical fixture', () => {
     }
   });
 
-  // ── cline (combined .cline/agents.yaml — all agents in one file) ────────
+  // ── cline (native, one .cline/agents/<name>.yaml per agent) ──────────────
 
   for (const name of AGENT_NAMES) {
     it(`cline: generates ${name} with all fields`, async () => {
@@ -852,8 +853,8 @@ describe('agents: file manifest (written to tests/e2e/agents-last-run.md)', () =
       }
     }
 
-    // ── CLINE (native, per-file .cline/agents/{name}.md) ─────────────────
-    lines.push(`\n## Cline (per-file .cline/agents/{name}.md)\n`);
+    // ── CLINE (native, per-file .cline/agents/{name}.yaml) ───────────────
+    lines.push(`\n## Cline (per-file .cline/agents/{name}.yaml)\n`);
     {
       const r = await runCli('generate --targets cline', manifestDir);
       expect(r.exitCode, r.stderr).toBe(0);
@@ -861,11 +862,11 @@ describe('agents: file manifest (written to tests/e2e/agents-last-run.md)', () =
       lines.push(`### cline: exit=${r.exitCode}\n`);
       if (existsSync(agentDir)) {
         for (const name of AGENT_NAMES) {
-          const agentPath = join(agentDir, `${name}.md`);
+          const agentPath = join(agentDir, `${name}.yaml`);
           if (existsSync(agentPath)) {
             const content = readFileSync(agentPath, 'utf-8');
             const agent = getAgent(name);
-            lines.push(`  - **${name}**: ✓ \`.cline/agents/${name}.md\``);
+            lines.push(`  - **${name}**: ✓ \`.cline/agents/${name}.yaml\``);
             lines.push(`    - description : ${content.includes(agent.description) ? '✓' : '✗'}`);
             lines.push(`    - body snippet: ${content.includes(agent.bodySnippet) ? '✓' : '✗'}`);
           } else {

@@ -9,8 +9,11 @@ import {
   exists,
 } from '../../utils/filesystem/fs.js';
 import { hashFile, hashContent } from '../../utils/crypto/hash.js';
+import { recoverConflictedLock } from '../../core/lock-conflict-outputs.js';
 import type { LockFile } from '../../core/types.js';
+import { hasConflictMarkers } from '../../lessons/conflict-markers.js';
 import { listPacks } from '../../install/pack/pack-reader.js';
+import { parseOwnedEntries } from './lock-owned-entries.js';
 import { parseSkippedOutputs } from './lock-skipped-outputs.js';
 import { parseStaleTargets } from './lock-stale-targets.js';
 
@@ -33,22 +36,15 @@ function isCanonical(relPath: string): boolean {
   return CANONICAL_PATTERNS.some((p) => p(relPath));
 }
 
-const FEATURE_PATTERNS: Record<string, (path: string) => boolean> = {
-  rules: (path) => path.startsWith('rules/'),
-  commands: (path) => path.startsWith('commands/'),
-  agents: (path) => path.startsWith('agents/'),
-  skills: (path) => /^skills\/[^/]+\/.+$/.test(path),
-  mcp: (path) => path === 'mcp.json',
-  permissions: (path) => path === 'permissions.yaml',
-  hooks: (path) => path === 'hooks.yaml',
-  ignore: (path) => path === 'ignore',
-};
-
-/** Read `.agentsmesh/.lock`; null when it is missing or cannot be parsed. */
+/**
+ * Read `.agentsmesh/.lock`; null when it is missing or cannot be parsed. One with git
+ * conflict markers gives what both sides record, marked `conflicted`.
+ */
 export async function readLock(abDir: string): Promise<LockFile | null> {
   const lockPath = join(abDir, LOCK_FILENAME);
   const content = await readFileSafe(lockPath);
   if (content === null) return null;
+  if (hasConflictMarkers(content)) return recoverConflictedLock(content);
 
   try {
     const raw = parseYaml(content) as {
@@ -61,6 +57,7 @@ export async function readLock(abDir: string): Promise<LockFile | null> {
       outputs?: Record<string, string>;
       stale_targets?: unknown;
       skipped_outputs?: unknown;
+      owned_entries?: unknown;
     };
     if (!raw || typeof raw !== 'object') return null;
     return {
@@ -74,6 +71,7 @@ export async function readLock(abDir: string): Promise<LockFile | null> {
       outputs: raw.outputs && typeof raw.outputs === 'object' ? raw.outputs : undefined,
       staleTargets: parseStaleTargets(raw.stale_targets),
       skippedOutputs: parseSkippedOutputs(raw.skipped_outputs),
+      ownedEntries: parseOwnedEntries(raw.owned_entries),
     };
   } catch {
     return null;
@@ -94,6 +92,7 @@ export async function writeLock(abDir: string, lock: LockFile): Promise<void> {
     ...(lock.outputs !== undefined ? { outputs: lock.outputs } : {}),
     ...(lock.staleTargets !== undefined ? { stale_targets: lock.staleTargets } : {}),
     ...(lock.skippedOutputs !== undefined ? { skipped_outputs: lock.skippedOutputs } : {}),
+    ...(lock.ownedEntries !== undefined ? { owned_entries: lock.ownedEntries } : {}),
   };
   const content =
     '# Auto-generated. DO NOT EDIT MANUALLY.\n# Tracks the state of all config files for team conflict resolution.\n\n' +
@@ -123,30 +122,6 @@ export async function buildChecksums(abDir: string): Promise<Record<string, stri
     }
   }
   return result;
-}
-
-export function detectLockedFeatureViolations(
-  lockChecksums: Record<string, string>,
-  currentChecksums: Record<string, string>,
-  lockFeatures: string[],
-): string[] {
-  if (lockFeatures.length === 0) return [];
-
-  const matchers = lockFeatures
-    .map((feature) => FEATURE_PATTERNS[feature])
-    .filter((matcher): matcher is (path: string) => boolean => matcher !== undefined);
-
-  if (matchers.length === 0) return [];
-
-  const allPaths = new Set([...Object.keys(lockChecksums), ...Object.keys(currentChecksums)]);
-  const violations: string[] = [];
-
-  for (const path of allPaths) {
-    if (!matchers.some((matcher) => matcher(path))) continue;
-    if (lockChecksums[path] !== currentChecksums[path]) violations.push(path);
-  }
-
-  return violations;
 }
 
 /**

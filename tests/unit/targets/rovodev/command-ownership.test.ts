@@ -90,3 +90,80 @@ describe('Rovo Bash command ownership', () => {
     );
   });
 });
+
+describe('Rovo Bash command order', () => {
+  const commandsOf = (text: string): unknown => parse(text).toolPermissions.bash.commands;
+
+  it('inserts a new deny before an existing allow and keeps the user order', () => {
+    const user = [entry('git.*'), entry('ls.*', 'ask'), entry('cat.*')];
+    const next = merge(yaml(user), yaml([entry('git push', 'deny'), entry('git fetch', 'ask')]));
+    expect(commandsOf(next)).toEqual([
+      entry('git push', 'deny'),
+      entry('git fetch', 'ask'),
+      ...user,
+    ]);
+    expect(merge(next, yaml([entry('git push', 'deny'), entry('git fetch', 'ask')]))).toBe(next);
+  });
+
+  it('puts a new ask after a user deny and a new allow last', () => {
+    const user = [entry('rm.*', 'deny'), entry('git.*')];
+    const next = merge(yaml(user), yaml([entry('git fetch', 'ask'), entry('pwd')]));
+    expect(commandsOf(next)).toEqual([user[0], entry('git fetch', 'ask'), user[1], entry('pwd')]);
+  });
+
+  it('moves an owned rule up when it turns stricter than a rule above it', () => {
+    const first = merge(yaml([entry('git.*')]), yaml([entry('git push')]));
+    expect(commandsOf(first)).toEqual([entry('git.*'), entry('git push')]);
+    const next = merge(first, yaml([entry('git push', 'deny')]));
+    expect(commandsOf(next)).toEqual([entry('git push', 'deny'), entry('git.*')]);
+    expect(commandsOf(merge(next, yaml([])))).toEqual([entry('git.*')]);
+  });
+
+  it('moves an owned deny back above an allow the user put before it', () => {
+    const owned = merge(null, yaml([entry('git push', 'deny')]));
+    const reordered = owned.replace(
+      'commands:\n',
+      'commands:\n      - command: git.*\n        permission: allow\n',
+    );
+    expect(commandsOf(merge(reordered, yaml([entry('git push', 'deny')])))).toEqual([
+      entry('git push', 'deny'),
+      entry('git.*'),
+    ]);
+  });
+
+  it('adds its own deny when the same user rule sits below an allow', () => {
+    const user = [entry('git.*'), entry('git push')];
+    const next = merge(yaml(user), yaml([entry('git push', 'deny')]));
+    expect(commandsOf(next)).toEqual([
+      entry('git push', 'deny'),
+      entry('git.*'),
+      entry('git push', 'deny'),
+    ]);
+    expect(merge(next, yaml([entry('git push', 'deny')]))).toBe(next);
+  });
+
+  it('tightens an owned deny again after the user relaxed it, and leaves it to them', () => {
+    const deny = yaml([entry('git push', 'deny')]);
+    const relaxed = merge(null, deny).replace('permission: deny', 'permission: allow');
+    expect(merge(relaxed, deny)).toBe(deny);
+    expect(merge(deny, yaml([]))).toBe(deny);
+  });
+
+  it('never puts a looser rule of its own above a stricter user rule', () => {
+    const user = [entry('ls.*'), entry('git push', 'deny')];
+    const first = merge(yaml(user), yaml([entry('git push', 'deny')]));
+    expect(commandsOf(first)).toEqual([entry('git push', 'deny'), ...user]);
+    expect(commandsOf(merge(first, yaml([entry('git push', 'ask')])))).toEqual(user);
+    expect(commandsOf(merge(yaml(user), yaml([entry('git push', 'ask')])))).toEqual(user);
+  });
+
+  it('fills a blank list and keeps a list inherited through a merge key', () => {
+    const push = entry('git push', 'deny');
+    const blank = 'toolPermissions:\n  bash:\n    commands:\n';
+    expect(commandsOf(merge(blank, yaml([push])))).toEqual([push]);
+    const inherited =
+      'base: &b\n  commands:\n    - command: rm.*\n      permission: deny\n' +
+      'toolPermissions:\n  bash:\n    <<: *b\n';
+    expect(commandsOf(merge(inherited, yaml([push])))).toEqual([entry('rm.*', 'deny'), push]);
+  });
+});

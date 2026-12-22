@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { isRecord } from '../../utils/types/guards.js';
-import type { GenerateResult } from '../result-types.js';
+import {
+  nativeHandlers,
+  withoutForeignHandlers,
+  type HookFileRules,
+  type NativeHandler,
+} from './native-handlers.js';
 
 /** Stable across formatting / key-order changes, but modified user data differs. */
 function stableStringify(value: unknown): string {
@@ -20,73 +25,77 @@ function hash(value: unknown): string {
   return createHash('sha256').update(stableStringify(value)).digest('hex');
 }
 
-export interface SkippedHooksArgs {
-  readonly target: string;
-  readonly path: string;
-  readonly before: string | null;
-  readonly ownershipPath: string;
-  readonly beforeOwnership: string | null;
-  readonly reason: string;
+/** Stands in the ownership list of an event that had an empty list of the user. */
+const EMPTY_LIST = '[]';
+
+/** True when the record says agentsmesh wrote every one of `groups` for the event. */
+export function ownsHookGroups(
+  ownership: Record<string, unknown> | null,
+  event: string,
+  groups: readonly unknown[] | undefined,
+): boolean {
+  const owned = ownership && Object.hasOwn(ownership, event) ? ownership[event] : undefined;
+  if (!Array.isArray(owned) || !groups || groups.length === 0) return false;
+  return groups.every((group) => owned.includes(hash(group)));
+}
+
+export interface MergedHookGroups {
+  readonly groups: Record<string, unknown>;
+  readonly ownership: Record<string, string[]>;
+  /** Events with a generated handler left out because of a copy that runs only sometimes. */
+  readonly limited: string[];
+}
+
+/** The generated groups to write beside the user's, and whether a limited copy held one back. */
+function groupsToWrite(
+  generated: unknown,
+  users: readonly NativeHandler[],
+): { groups: Record<string, unknown>[]; isLimited: boolean } {
+  const running = users.filter(({ use }) => use === 'always');
+  const missing = withoutForeignHandlers(Array.isArray(generated) ? generated : [], running);
+  const groups = withoutForeignHandlers(missing, users);
+  return { groups, isLimited: stableStringify(groups) !== stableStringify(missing) };
 }
 
 /**
- * Results of a run that must not touch the native hooks file. The ownership
- * record is reported unchanged, or stale cleanup would delete it and the
- * generated groups could never be revoked again.
+ * Replace the groups the last run wrote with the generated ones. A user group is
+ * never changed, and a generated handler it already holds is not written again.
  */
-export function skippedHookResults(args: SkippedHooksArgs): GenerateResult[] {
-  const { target, path, before, ownershipPath, beforeOwnership, reason } = args;
-  const skipped: GenerateResult = {
-    target,
-    path,
-    content: before ?? '',
-    status: 'skipped',
-    skipReason: reason,
-  };
-  if (beforeOwnership === null) return [skipped];
-  return [
-    skipped,
-    {
-      target,
-      path: ownershipPath,
-      content: beforeOwnership,
-      currentContent: beforeOwnership,
-      status: 'unchanged',
-    },
-  ];
-}
-
 export function mergeOwnedHookGroups(
   base: Record<string, unknown>,
   generated: Record<string, unknown>,
   ownership: Record<string, unknown>,
-  supported: ReadonlySet<string>,
-): { groups: Record<string, unknown>; ownership: Record<string, string[]> } {
+  rules: HookFileRules,
+): MergedHookGroups {
   const groups = { ...base };
   const tracked: Record<string, string[]> = {};
+  const limited: string[] = [];
   for (const event of new Set([...Object.keys(generated), ...Object.keys(ownership)])) {
-    if (!supported.has(event)) continue;
+    if (!rules.events.has(event)) continue;
     const current = base[event];
-    if (current !== undefined && !Array.isArray(current)) continue;
     const former = ownership[event];
-    const owned = Array.isArray(former) ? [...former] : [];
+    const owned = Array.isArray(former) ? former.filter((item) => item !== EMPTY_LIST) : [];
+    if (current !== undefined && !Array.isArray(current)) {
+      if (Array.isArray(former) && owned.length > 0) tracked[event] = [...former];
+      continue;
+    }
+    // The tool can give an empty list a meaning, so it has to come back.
+    const wasEmpty =
+      current !== undefined &&
+      (current.length === 0 || (Array.isArray(former) && former.includes(EMPTY_LIST)));
     const kept = (current ?? []).filter((group: unknown) => {
       const index = owned.indexOf(hash(group));
       if (index < 0) return true;
       owned.splice(index, 1);
       return false;
     });
-    const fingerprints = new Set(kept.map(hash));
-    const incoming = generated[event];
-    for (const group of Array.isArray(incoming) ? incoming : []) {
-      const fingerprint = hash(group);
-      if (fingerprints.has(fingerprint)) continue;
-      fingerprints.add(fingerprint);
-      kept.push(group);
-      (tracked[event] ??= []).push(fingerprint);
-    }
-    if (kept.length || (Array.isArray(current) && current.length === 0)) groups[event] = kept;
+    const next = groupsToWrite(generated[event], nativeHandlers(rules, event, kept));
+    if (next.isLimited) limited.push(event);
+    const written = new Map(next.groups.map((group) => [hash(group), group]));
+    if (written.size > 0) tracked[event] = [...(wasEmpty ? [EMPTY_LIST] : []), ...written.keys()];
+    const all = [...kept, ...written.values()];
+    if (all.length > 0 || wasEmpty) groups[event] = all;
     else delete groups[event];
   }
-  return { groups, ownership: tracked };
+  return { groups, ownership: tracked, limited };
 }

@@ -14,7 +14,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
@@ -28,7 +28,7 @@ import {
 } from '../../../../src/targets/catalog/registry.js';
 import type { TargetDescriptor } from '../../../../src/targets/catalog/target-descriptor.js';
 
-const TEST_ROOT = join(tmpdir(), 'agentsmesh-stale-provenance-test');
+const TEST_ROOT = mkdtempSync(join(tmpdir(), 'am-stale-provenance-'));
 
 function seed(relPath: string, content = 'x'): void {
   const abs = join(TEST_ROOT, relPath);
@@ -164,6 +164,24 @@ describe('directory sweep is gated on previous-run provenance', () => {
 
     expect(present('.rich/rules/hand-written.md')).toBe(true);
     expect(present('.rich/rules/generated.md')).toBe(false);
+  });
+});
+
+describe('an output this run refused to write', () => {
+  it('stays, with the file written beside it, while an output nobody makes goes', async () => {
+    rmSync(TEST_ROOT, { recursive: true, force: true });
+    const files = ['.rich/hooks.json', '.rich/settings.json', '.rich/permissions.json'];
+    for (const file of files) seed(file, '{}');
+
+    await cleanupStaleGeneratedOutputs({
+      projectRoot: TEST_ROOT,
+      targets: ['rich-plugin'],
+      // Skipped results are in the run's results, so their paths are expected too.
+      expectedPaths: ['.rich/hooks.json', '.rich/settings.json'],
+      generatedOutputs: files,
+    });
+
+    expect(files.filter(present)).toEqual(['.rich/hooks.json', '.rich/settings.json']);
   });
 });
 

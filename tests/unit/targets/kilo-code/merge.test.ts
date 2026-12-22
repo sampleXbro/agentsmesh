@@ -96,14 +96,19 @@ describe('mergeKiloConfig (kilo-code)', () => {
     const incoming = JSON.stringify({
       mcp: { entry: { type: 'remote', url: 'https://new.example.test' } },
     });
-    const output = mergeKiloConfig(base, null, incoming, KILO_CONFIG_FILE)!;
-    expect(output).toContain('// user comment');
-    expect(output).toContain('// still disabled');
-    expect(output).toContain('"enabled": false');
-    expect(output).toContain('"timeout": 99');
-    expect(output).toContain('"keep"');
-    expect(output).toContain('https://new.example.test');
-    expect(output).not.toContain('clientId');
+    expect(mergeKiloConfig(base, null, incoming, KILO_CONFIG_FILE)).toBe(`{
+      // user comment
+      "mcp": {
+        "entry": {
+          // still disabled
+          "enabled": false,
+          "type": "remote",
+          "url": "https://new.example.test",
+          "timeout": 99,
+        },
+        "keep": { "type": "local", "command": ["node"] },
+      },
+    }`);
   });
 
   it('returns base unchanged when incoming is null', () => {
@@ -138,6 +143,38 @@ describe('mergeKiloConfig (kilo-code)', () => {
     const parsed = JSON.parse(result as string) as Record<string, unknown>;
     expect(parsed.custom).toBe('keep');
     expect(parsed.instructions).toEqual(['rules/*.md']);
+  });
+
+  it("adds to the user's own instructions and permission rules", () => {
+    const existing = {
+      instructions: ['mine.md'],
+      permission: { edit: 'deny', read: 'ask', bash: { '*': 'ask', 'git status': 'allow' } },
+    };
+    const incoming = { instructions: ['rules/*.md'], permission: { read: 'allow' } };
+    const merge = (base: string): string =>
+      mergeKiloConfig(base, null, JSON.stringify(incoming), KILO_GLOBAL_CONFIG_FILE)!;
+    const once = merge(JSON.stringify(existing));
+    expect(JSON.parse(once)).toEqual({
+      instructions: ['mine.md', 'rules/*.md'],
+      permission: { ...existing.permission, read: 'allow' },
+    });
+    expect(merge(once)).toBe(once);
+  });
+
+  it('keeps a bare permission action as the rule for all other tools', () => {
+    expect(
+      JSON.parse(mergeKiloConfig('{"permission":"ask"}', null, PERMISSION_CONTENT, 'kilo.json')!),
+    ).toEqual({ permission: { '*': 'ask', ...JSON.parse(PERMISSION_CONTENT).permission } });
+  });
+
+  it('writes into a V2 `mcp.servers` block when the user has one', () => {
+    const mine = { type: 'local', command: ['mine'] };
+    const ours = { type: 'local', command: ['ours'] };
+    const existing = JSON.stringify({ mcp: { timeout: 5, servers: { mine } } });
+    const incoming = JSON.stringify({ mcp: { ours } });
+    expect(JSON.parse(mergeKiloConfig(existing, null, incoming, '.kilo/kilo.json')!)).toEqual({
+      mcp: { timeout: 5, servers: { mine, ours } },
+    });
   });
 
   it('overlays the mcp key (global MCP servers)', () => {

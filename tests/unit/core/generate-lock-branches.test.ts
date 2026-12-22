@@ -41,7 +41,7 @@ afterEach(async () => {
 describe('writeLockFile branches', () => {
   it('writes a .lock with empty `extends` block when no resolvedExtends are given', async () => {
     vi.stubEnv('USER', 'unit-test-user');
-    await writeLockFile({ canonicalDir, configDir }, [], {}, false);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], {}, false);
     const raw = await readFile(join(canonicalDir, '.lock'), 'utf8');
     expect(raw).toContain('generated_by: unit-test-user');
     expect(raw).toMatch(/extends:\s*\{\}/);
@@ -52,7 +52,7 @@ describe('writeLockFile branches', () => {
     delete process.env.USER;
     vi.stubEnv('USERNAME', 'win-user');
     try {
-      await writeLockFile({ canonicalDir, configDir }, [], {}, false);
+      await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], {}, false);
       const raw = await readFile(join(canonicalDir, '.lock'), 'utf8');
       expect(raw).toContain('generated_by: win-user');
     } finally {
@@ -64,7 +64,9 @@ describe('writeLockFile branches', () => {
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     vi.spyOn(fsUtils, 'ensureCacheSymlink').mockRejectedValue(new Error('boom'));
 
-    await expect(writeLockFile({ canonicalDir, configDir }, [], {}, false)).resolves.toBe(true);
+    await expect(
+      writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], {}, false),
+    ).resolves.toBe(true);
     expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/.agentsmeshcache.*boom/));
   });
 });
@@ -75,13 +77,13 @@ describe('writeLockFile outputs tracking', () => {
       'CLAUDE.md': sha('claude body'),
       '.cursor/rules/general.mdc': sha('cursor body'),
     };
-    await writeLockFile({ canonicalDir, configDir }, [], runOutputs, false);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], runOutputs, false);
     const lock = await readLock(canonicalDir);
     expect(lock?.outputs).toEqual(runOutputs);
   });
 
   it('full generate with empty run outputs writes an empty (not undefined) outputs map', async () => {
-    await writeLockFile({ canonicalDir, configDir }, [], {}, false);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], {}, false);
     const lock = await readLock(canonicalDir);
     // Key present, empty map — NOT an old-format lock (undefined).
     expect(lock?.outputs).toEqual({});
@@ -96,12 +98,12 @@ describe('writeLockFile outputs tracking', () => {
       '.cursor/rules/general.mdc': sha('old cursor'),
       'GEMINI.md': sha('old gemini'),
     };
-    await writeLockFile({ canonicalDir, configDir }, [], previous, false);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], previous, false);
 
     const runOutputs = {
       'CLAUDE.md': sha('new claude'),
     };
-    await writeLockFile({ canonicalDir, configDir }, [], runOutputs, true);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], runOutputs, true);
 
     const lock = await readLock(canonicalDir);
     // Previous entries retained; the run entry replaces its path exactly.
@@ -114,14 +116,14 @@ describe('writeLockFile outputs tracking', () => {
 
   it('filtered generate against an old-format lock (no outputs) starts from {}', async () => {
     // Old-format lock: outputs key absent.
-    await writeLockFile({ canonicalDir, configDir }, [], {}, false);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], {}, false);
     // Simulate an old-format lock by rewriting without the outputs key.
     const raw = await readFile(join(canonicalDir, '.lock'), 'utf8');
     await writeFile(join(canonicalDir, '.lock'), raw.replace(/\noutputs:.*$/s, '\n'), 'utf8');
     expect((await readLock(canonicalDir))?.outputs).toBeUndefined();
 
     const runOutputs = { 'CLAUDE.md': sha('claude body') };
-    await writeLockFile({ canonicalDir, configDir }, [], runOutputs, true);
+    await writeLockFile({ canonicalDir, configDir, rootBase: configDir }, [], runOutputs, true);
     const lock = await readLock(canonicalDir);
     expect(lock?.outputs).toEqual(runOutputs);
   });

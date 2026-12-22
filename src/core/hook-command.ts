@@ -29,3 +29,10 @@ export function hasHookCommand(entry: HookLike): boolean {
 export function hasHookText(entry: HookLike): boolean {
   return getHookText(entry).length > 0;
 }
+
+/** Native timeouts are whole seconds; round up, so a hook never gets less time. */
+export function toWholeSeconds(timeout: unknown): number | undefined {
+  return typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0
+    ? Math.ceil(timeout)
+    : undefined;
+}

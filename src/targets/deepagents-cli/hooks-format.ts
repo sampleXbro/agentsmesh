@@ -1,5 +1,6 @@
-/** Import the list-shaped documents emitted by earlier AgentsMesh versions. */
+/** The list-shaped documents emitted by earlier AgentsMesh versions. */
 import type { HookEntry, Hooks } from '../../core/types.js';
+import { isRecord } from '../../utils/types/guards.js';
 
 /** Canonical (Claude-style) event name -> Deep Agents dotted event name. */
 const CANONICAL_TO_DEEPAGENTS = {
@@ -13,6 +14,12 @@ const CANONICAL_TO_DEEPAGENTS = {
 const DEEPAGENTS_TO_CANONICAL = new Map<string, string>(
   Object.entries(CANONICAL_TO_DEEPAGENTS).map(([canonical, deep]) => [deep, canonical]),
 );
+
+/** True for a hook bound only to events agentsmesh wrote; one without events runs on all of them. */
+export function isManagedLegacyHook(hook: unknown): boolean {
+  if (!isRecord(hook) || !Array.isArray(hook.events)) return false;
+  return hook.events.length > 0 && hook.events.every((event) => DEEPAGENTS_TO_CANONICAL.has(event));
+}
 
 /** Deep Agents `hooks` array -> canonical hooks (PascalCase events). */
 export function deepagentsHooksToCanonical(hooksArray: unknown): Hooks {

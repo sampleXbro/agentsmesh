@@ -1,13 +1,6 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { CanonicalAgent, CanonicalFiles, ImportResult } from '../../../../src/core/types.js';
-import {
-  generateAgents,
-  importRovodevAgents,
-  lintAgents,
-} from '../../../../src/targets/rovodev/agents.js';
+import type { CanonicalAgent, CanonicalFiles } from '../../../../src/core/types.js';
+import { generateAgents, lintAgents } from '../../../../src/targets/rovodev/agents.js';
 import { parseFrontmatter } from '../../../../src/utils/text/markdown.js';
 
 const agent: CanonicalAgent = {
@@ -84,33 +77,60 @@ describe('Rovo subagent projection', () => {
     ]);
   });
 
-  it('imports only valid top-level native subagents', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'am-rovo-agents-'));
-    try {
-      const fixture = [
-        [
-          'reviewer.md',
-          '---\nname: reviewer\ndescription: Code review\ntools: [open_files]\n---\n# Review\n',
-        ],
-        ['no-name.md', '---\ndescription: Missing name\n---\n# Skip\n'],
-        ['no-description.md', '---\nname: incomplete\n---\n# Skip\n'],
-        ['nested/agent.md', '---\nname: nested\ndescription: Not discovered\n---\n# Skip\n'],
-      ];
-      for (const [file, content] of fixture) {
-        const path = join(root, '.rovodev/subagents', file!);
-        await mkdir(dirname(path), { recursive: true });
-        await writeFile(path, content!);
-      }
-      const result: ImportResult[] = [];
-      await importRovodevAgents(root, result, (content) => content);
-      expect(result.map(({ toPath }) => toPath)).toEqual([agent.source]);
-      const text = await readFile(join(root, agent.source), 'utf8');
-      expect(parseFrontmatter(text)).toMatchObject({
-        frontmatter: { name: 'reviewer', description: 'Code review', tools: ['open_files'] },
-        body: expect.stringContaining('# Review'),
-      });
-    } finally {
-      await rm(root, { force: true, recursive: true });
-    }
+  const frontmatterOf = (overrides: Partial<CanonicalAgent>): unknown[] =>
+    generateAgents(canonical(overrides)).map(
+      ({ content }) => parseFrontmatter(content).frontmatter,
+    );
+
+  it('gives an unrestricted agent no tools key', () => {
+    expect(frontmatterOf({ tools: [] })).toEqual([
+      { name: 'reviewer', description: 'Review docs' },
+    ]);
+    expect(lintAgents(canonical({ tools: [] }))).toEqual([]);
+  });
+
+  it.each<[Partial<CanonicalAgent>, string]>([
+    [{ tools: ['WebSearch', 'Edit', 'Bash(git status)'] }, 'WebSearch, Edit, Bash(git status)'],
+    [{ tools: ['Bash'], disallowedTools: ['Bash(rm:*)'] }, 'Bash'],
+    [{ tools: ['Read'], disallowedTools: ['Read(.env)'] }, 'Read'],
+  ])('does not write an agent that would get no tool: %j', (restricted, names) => {
+    expect(generateAgents(canonical(restricted))).toEqual([]);
+    expect(lintAgents(canonical(restricted))).toEqual([
+      {
+        level: 'warning',
+        file: agent.source,
+        target: 'rovodev',
+        message: `Rovo Dev subagent "reviewer" is not written, because it can get none of its tools (${names}). Without a tools list it could use every tool.`,
+      },
+    ]);
+  });
+
+  it('turns a deny on an unrestricted agent into a list of the other tools', () => {
+    const readOnly = ['open_files', 'grep', 'expand_code_chunks', 'expand_folder'];
+    const [write] = frontmatterOf({ tools: [], disallowedTools: ['Write', 'Edit', 'Bash'] });
+    expect(write).toEqual({ name: 'reviewer', description: 'Review docs', tools: readOnly });
+    const [read] = frontmatterOf({ tools: [], disallowedTools: ['Read', 'WebFetch'] });
+    expect(read).toEqual({
+      name: 'reviewer',
+      description: 'Review docs',
+      tools: [
+        'grep',
+        'create_file',
+        'delete_file',
+        'move_file',
+        'find_and_replace_code',
+        'expand_folder',
+        'bash',
+      ],
+    });
+    expect(lintAgents(canonical({ tools: [], disallowedTools: ['Bash'] }))).toHaveLength(1);
+  });
+
+  it('accepts the native file tools that permissions accept', () => {
+    const tools = ['create_file', 'delete_file', 'move_file', 'find_and_replace_code'];
+    expect(frontmatterOf({ tools })).toEqual([
+      { name: 'reviewer', description: 'Review docs', tools },
+    ]);
+    expect(lintAgents(canonical({ tools }))).toEqual([]);
   });
 });

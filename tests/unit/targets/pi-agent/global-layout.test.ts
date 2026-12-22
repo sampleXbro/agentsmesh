@@ -47,8 +47,10 @@ describe('pi-agent global layout', () => {
   });
 
   it('globalSupport has detection paths', () => {
-    expect(descriptor.globalSupport!.detectionPaths).toContain(PI_AGENT_GLOBAL_MCP_FILE);
-    expect(descriptor.globalSupport!.detectionPaths).toContain(PI_AGENT_GLOBAL_ROOT_FILE);
+    expect(descriptor.globalSupport!.detectionPaths).toEqual([
+      PI_AGENT_GLOBAL_ROOT_FILE,
+      PI_AGENT_GLOBAL_MCP_FILE,
+    ]);
   });
 
   it('descriptor declares shared artifacts as consumer', () => {

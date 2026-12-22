@@ -49,7 +49,7 @@ agentsmesh init --global
 agentsmesh generate --global --targets claude-code,antigravity,codex-cli,cursor
 ```
 
-Reads canonical files from `~/.agentsmesh/` and writes user-level outputs per target (for example Claude Code under `~/.claude/` including `settings.json` — which carries hooks, since Claude Code has no standalone `hooks.json` — plus `~/.claudeignore`, skills under `~/.claude/skills/` and mirrored to `~/.agents/skills/` only when Codex is not also a global target, optional `output-styles/` when `outputStyle: true`, plus `~/.claude.json` for MCP; Antigravity under `~/.gemini/` (rules in `~/.gemini/config/GEMINI.md` and `~/.gemini/config/rules/`, skills in `~/.gemini/config/skills/`, commands in `~/.gemini/config/global_workflows/`, MCP at `~/.gemini/config/mcp_config.json`); Codex CLI under `~/.codex/` plus `~/.agents/skills/`; and Cursor under `~/.cursor/` with `rules/*.mdc`, aggregated `AGENTS.md`, MCP, hooks, `cursorignore`, skills, agents, and commands). See the [supported tools matrix](../../reference/supported-tools#global-mode) for the full global-mode map.
+Reads canonical files from `~/.agentsmesh/` and writes user-level outputs per target (for example Claude Code under `~/.claude/` including `settings.json` — which carries hooks, since Claude Code has no standalone `hooks.json` — plus `~/.claudeignore`, skills under `~/.claude/skills/` and mirrored to `~/.agents/skills/` only when Codex is not also a global target, optional `output-styles/` when `outputStyle: true`, plus `~/.claude.json` for MCP; Antigravity under `~/.gemini/` (rules in `~/.gemini/config/rules/`, with the root rule in `general.md`, skills in `~/.gemini/config/skills/`, commands in `~/.gemini/config/global_workflows/`, MCP at `~/.gemini/config/mcp_config.json`); Codex CLI under `~/.codex/` plus `~/.agents/skills/`; and Cursor under `~/.cursor/` with `rules/*.mdc`, aggregated `AGENTS.md`, MCP, hooks, `cursorignore`, skills, agents, and commands). See the [supported tools matrix](../../reference/supported-tools#global-mode) for the full global-mode map.
 
 The rest of the maintenance commands (`install`, `diff`, `lint`, `watch`, `check`, `merge`, and `matrix`) also accept `--global` and operate on the same `~/.agentsmesh/` canonical root.
 
@@ -105,7 +105,7 @@ Forces a re-fetch of all remote `extends` sources. Without this flag, AgentsMesh
 
 ## Skipped files
 
-Some native files hold your own settings next to the generated ones. When `generate` cannot update such a file safely (it is not valid JSON, you edited a generated script, or two config files compete), it leaves the file as it is and tells you:
+Some native files hold your own settings next to the generated ones. When `generate` cannot update such a file safely (it has a syntax error, it has comments that a rewrite would lose, you edited a generated script, or two config files compete), it leaves the file as it is and tells you:
 
 ```
 Skipped .factory/hooks.json (factory-droid): <reason>
@@ -114,6 +114,8 @@ Skipped .factory/hooks.json (factory-droid): <reason>
 - The rest of the run goes on, and the exit code stays 0.
 - The file is recorded in the lock as `skipped_outputs`, so `agentsmesh check` and `agentsmesh generate --check` fail until it is fixed.
 - To fix it, repair or remove the file, then run `agentsmesh generate` again.
+
+A few tools do not have this protection yet, and `generate` still replaces a file it cannot read there. They are named under [tool details](../../reference/supported-tools/#tool-details). Run `agentsmesh diff` first when you edit such a file by hand.
 
 A line without `Skipped`, such as `.factory/hooks.json (factory-droid): <message>`, is a notice: the file was written, but there is something you should know about it.
 
@@ -124,8 +126,10 @@ A line without `Skipped`, such as `.factory/hooks.json (factory-droid): <message
 3. **Generate per target** — for each enabled target, run target-specific generators for rules, commands, agents, skills, MCP, hooks, ignore, and permissions.
 4. **Rewrite references** — internal `.agentsmesh/` file paths are rewritten to target-relative paths.
 5. **Resolve collisions** — detect overlapping output paths, prefer native over embedded.
-6. **Write output** — create target directories, write all files, update the lock file (canonical-source checksums plus an `outputs` map of every generated file's checksum, so `agentsmesh check` can later detect direct edits to generated files). Filtered runs (`--targets`) merge outputs per-path into the existing map; a full run replaces it. A filtered run after a canonical change records the enabled targets it left out as `stale_targets`, because they were not regenerated from the new sources. Files the run [skipped](#skipped-files) are recorded as `skipped_outputs`. The lock is rewritten only when this content changes: a run that changes nothing leaves `.agentsmesh/.lock` untouched, so the git tree stays clean.
-7. **Clean stale files** — remove previously generated files no longer in the output set. This also runs when a full run produces no files at all, so uninstalling the last pack removes its generated outputs and resets the lock's `outputs` map. A full run also removes the unedited files of targets that are no longer configured, using the previous lock (see [Removing a target](#removing-a-target)).
+6. **Write output** — create target directories, write all files, update the lock file (canonical-source checksums plus an `outputs` map of every generated file's checksum, so `agentsmesh check` can later detect direct edits to generated files). Filtered runs (`--targets`) merge outputs per-path into the existing map; a full run replaces it. A filtered run after a canonical change records the enabled targets it left out as `stale_targets`, because they were not regenerated from the new sources. Files the run [skipped](#skipped-files) are recorded as `skipped_outputs`. The MCP servers and permission keys it wrote into files you own too are recorded as `owned_entries`, so a later run can remove those and keep yours. The lock is rewritten only when this content changes: a run that changes nothing leaves `.agentsmesh/.lock` untouched, so the git tree stays clean.
+7. **Clean stale files** — remove previously generated files no longer in the output set. This also runs when a full run produces no files at all, so uninstalling the last pack removes its generated outputs and resets the lock's `outputs` map. A full run also removes the unedited files of targets that are no longer configured, using the previous lock (see [Removing a target](#removing-a-target)). The same rule cleans up files that an earlier AgentsMesh version wrote to a path that has since moved: an unedited file is deleted, an edited one stays and is listed.
+
+If `.agentsmesh/.lock` has git conflict markers, `generate` uses the records of both sides, as [`agentsmesh merge`](../merge/) does. It replaces the lock and prints a note only after the run succeeds; a run that fails leaves the lock as it was. With `--targets`, every enabled target the run left out is recorded as stale. `generate --check` never writes, so it leaves such a lock alone, and `check` fails until you run `generate`.
 
 ## Lessons upkeep
 
@@ -149,7 +153,7 @@ Each target writes to its own native directory (e.g. `claude-code` → `.claude/
 ## Global mode path resolution
 
 When `--global` is used, AgentsMesh sets the project root to the user's home directory (`homedir()`).
-All target path constants — such as `.cursor/rules/`, `.claude/skills/`, or `.cline/data/settings/rules/` — are relative to that root, so they resolve to the expected `~/`-prefixed locations (e.g. `~/.cursor/rules/`, `~/.claude/skills/`).
+All target path constants — such as `.cursor/rules/`, `.claude/skills/`, or `.cline/rules/` — are relative to that root, so they resolve to the expected `~/`-prefixed locations (e.g. `~/.cursor/rules/`, `~/.claude/skills/`).
 
 If `~/.agentsmesh/agentsmesh.yaml` does not exist, `--global` commands fail with a scope-aware error pointing at the missing path and suggesting `agentsmesh init --global` (or dropping the flag to operate on the current project). The check applies uniformly to `generate`, `import`, `lint`, `check`, `diff`, `watch`, and `matrix`.
 

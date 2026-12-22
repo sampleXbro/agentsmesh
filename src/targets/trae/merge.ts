@@ -1,5 +1,6 @@
 /** Co-owned TRAE MCP settings; native hook groups are merged in hooks.ts. */
-import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
+import { firstMerger, type GeneratedOutputMerger } from '../catalog/target-descriptor.js';
+import { ownedJsonKeysMerger } from '../../core/generate/json-owned-keys.js';
 import {
   CANONICAL_MCP_SERVER_KEYS,
   mcpServersJsonMerger,
@@ -10,8 +11,7 @@ const mergeMcp = mcpServersJsonMerger(
   [TRAE_MCP_FILE, TRAE_GLOBAL_MCP_FILE],
   CANONICAL_MCP_SERVER_KEYS,
 );
-export const mergeTraeOutput: GeneratedOutputMerger = (existing, pending, content, path) => {
-  // Protect existing CN-edition files from stale cleanup; never generate there.
-  if (path === TRAE_LEGACY_GLOBAL_HOOKS_FILE) return existing;
-  return mergeMcp(existing, pending, content, path);
-};
+// Only old-hooks.ts writes this file, to take back what older versions put there.
+const mergeOldGlobalHooks = ownedJsonKeysMerger([TRAE_LEGACY_GLOBAL_HOOKS_FILE], ['hooks']);
+
+export const mergeTraeOutput: GeneratedOutputMerger = firstMerger([mergeMcp, mergeOldGlobalHooks]);

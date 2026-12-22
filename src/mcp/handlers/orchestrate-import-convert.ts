@@ -56,7 +56,7 @@ export async function convert(
     return {
       filesAffected: result.data.summary.created + result.data.summary.updated,
       dryRun: input.dry_run === true,
-      warnings: outputWarnings('project', result.data),
+      warnings: outputWarnings(result.data.scope, result.data),
       errors: [],
     };
   } catch (e) {

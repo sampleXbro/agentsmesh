@@ -14,11 +14,11 @@ Each conversion value can be either a **boolean** (applies to both project and g
 conversions:
   commands_to_skills:
     codex-cli: true       # both scopes — project commands as skills (default: true)
-    crush: true
+    kiro: true
     zed: true
 
   agents_to_skills:
-    goose: true           # both scopes
+    crush: true           # both scopes
     windsurf:             # per-scope: convert in project mode, skip in global
       project: true
       global: false
@@ -43,7 +43,6 @@ Only targets that declare `supportsConversion: { commands: true }` are configura
 | `aider` | `true` | Aider has no command format; conversion is the only way commands reach it. |
 | `codebuff` | `true` | Commands projected as embedded skills. |
 | `codex-cli` | `true` | Commands embedded as skills in `AGENTS.md`. |
-| `crush` | `true` | Commands projected as embedded skills. |
 | `deepagents-cli` | `true` | Commands projected as embedded skills. |
 | `goose` | `true` | Commands projected as embedded skills. |
 | `kimi-code` | `true` | Commands projected as embedded skills. |
@@ -70,12 +69,9 @@ Only targets that declare `supportsConversion: { agents: true }` are configurabl
 |--------|---------|-------|
 | `amp` | `true` | Agents embedded as skills. |
 | `aider` | `true` | Aider has no subagent format; conversion is the only way agents reach it. |
-| `cline` | `false` | Project agents are native (`.cline/agents.yaml`), so the setting only has an effect in global mode, where it is opt-in. |
 | `crush` | `true` | Agents embedded as skills. |
-| `goose` | `true` | Agents embedded as skills. |
 | `pi-agent` | `true` | Agents embedded as skills. |
 | `replit-agent` | `true` | Agents projected onto the repo-committed `.agents/skills/` surface. |
-| `rovodev` | `true` | Agents embedded as skills. |
 | `warp` | `true` | Agents embedded as skills. |
 | `windsurf` | `true` | Agents embedded as skills. |
 

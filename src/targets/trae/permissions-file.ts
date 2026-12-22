@@ -1,5 +1,4 @@
 /** Add representable rules to TRAE's co-owned settings, without weakening them. */
-import { stringList } from '../import/yaml-import-helpers.js';
 import type { Permissions } from '../../core/types.js';
 import { isRecord } from '../../utils/types/guards.js';
 import {
@@ -12,8 +11,12 @@ import {
 type Json = Record<string, unknown>;
 const RANK = { allow: 0, ask: 1, deny: 2 };
 
+const FILE = 'TRAE ~/.trae/permission/global.json';
+const NOT_WRITTEN = 'so canonical permissions are not written. Fix it, then generate again.';
+
+/** A missing or blank file reads as an empty object; null means it cannot be used. */
 function parseJsonObject(content: string | null): Json | null {
-  if (content === null) return {};
+  if (!content?.trim()) return {};
   try {
     const parsed: unknown = JSON.parse(content);
     return isRecord(parsed) ? parsed : null;
@@ -27,8 +30,43 @@ function branch(parent: Json, key: string): Json {
   return isRecord(value) ? { ...value } : {};
 }
 
-function unionPaths(existing: unknown, projected: readonly string[]): string[] {
-  return [...new Set([...stringList(existing), ...projected])];
+function unionPaths(existing: unknown, projected: readonly string[]): unknown[] {
+  return [...new Set<unknown>([...(Array.isArray(existing) ? existing : []), ...projected])];
+}
+
+/** Where the rules go: objects all the way, but a list for the two path keys. */
+function neededKeys(permissions: Permissions | null): string[][] {
+  const { filesystem, commandRules, mcpRules } = projectTraePermissions(permissions);
+  const rules = Object.entries({ commandRules, mcpRules })
+    .filter(([, named]) => Object.keys(named).length > 0)
+    .map(([key]) => ['customProfiles', TRAE_PROFILE_KEY, 'approval', key]);
+  const paths = Object.entries(filesystem)
+    .filter(([, list]) => list.length > 0)
+    .map(([key]) => ['resourceAuthorization', 'filesystem', key]);
+  return [...rules, ...paths];
+}
+
+/** The first key on the way that already holds a value of another kind. */
+function wrongKey(root: Json, [key, ...rest]: readonly string[]): string | undefined {
+  const value = key === undefined ? undefined : root[key];
+  if (value === undefined || value === null) return undefined;
+  if (key === 'readWrite' || key === 'readOnly') return Array.isArray(value) ? undefined : key;
+  return isRecord(value) ? wrongKey(value, rest) : key;
+}
+
+/** Why the file cannot take the canonical rules; null when it can, or when it needs none. */
+export function blockedReason(
+  permissions: Permissions | null,
+  existingContent: string | null,
+): string | null {
+  const needed = neededKeys(permissions);
+  if (needed.length === 0) return null;
+  const root = parseJsonObject(existingContent);
+  if (!root) return `${FILE} is not valid JSON, ${NOT_WRITTEN}`;
+  const key = needed.map((path) => wrongKey(root, path)).find((wrong) => wrong !== undefined);
+  return key === undefined
+    ? null
+    : `${FILE} has a ${key} value agentsmesh cannot add rules to, ${NOT_WRITTEN}`;
 }
 
 function mergeNamedRules(existing: Json, projected: Json): Json {

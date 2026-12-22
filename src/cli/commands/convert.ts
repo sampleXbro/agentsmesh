@@ -134,6 +134,7 @@ export async function runConvert(
     return {
       exitCode: 0,
       data: {
+        scope,
         from: fromNorm,
         to: toNorm,
         mode,

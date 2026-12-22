@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createOwnedEntryLedger } from '../../../../src/core/generate/keyed-entry-ownership.js';
 import {
   mcpServersJsonMerger,
   mergeMcpServersJson,
@@ -42,11 +43,55 @@ describe('mergeMcpServersJson', () => {
     );
   });
 
-  it('revokes a server canonical no longer lists', () => {
-    const base = JSON.stringify({ mcpServers: { ctx: {}, gone: { command: 'x' } } });
-    expect(mergeMcpServersJson(base, GENERATED, OWNED)).toBe(
-      JSON.stringify({ mcpServers: { ctx: { command: 'npx' } } }, null, 2),
-    );
+  describe('a server canonical no longer lists', () => {
+    const base = JSON.stringify({
+      mcpServers: { mine: { command: 'm' }, ctx: {}, gone: { command: 'x' } },
+    });
+    const merge = (previous?: string[]): unknown => {
+      const ledger = createOwnedEntryLedger(previous && { mcpServers: previous });
+      return JSON.parse(mergeMcpServersJson(base, GENERATED, OWNED, { ledger })).mcpServers;
+    };
+
+    it('is removed when the last run wrote it, and a server the user added stays', () => {
+      expect(merge(['ctx', 'gone'])).toEqual({ mine: { command: 'm' }, ctx: { command: 'npx' } });
+    });
+
+    it('stays when nothing records who wrote it', () => {
+      const all = { mine: { command: 'm' }, ctx: { command: 'npx' }, gone: { command: 'x' } };
+      expect(merge()).toEqual(all);
+      expect(JSON.parse(mergeMcpServersJson(base, GENERATED, OWNED)).mcpServers).toEqual(all);
+    });
+
+    it('stays when the user switched it off', () => {
+      const off = JSON.stringify({ mcpServers: { gone: { command: 'x', disabled: true } } });
+      const ledger = createOwnedEntryLedger({ mcpServers: ['gone'] });
+      expect(JSON.parse(mergeMcpServersJson(off, GENERATED, OWNED, { ledger })).mcpServers).toEqual(
+        { gone: { command: 'x', disabled: true }, ctx: { command: 'npx' } },
+      );
+    });
+
+    it('is removed without a record in a file agentsmesh owns alone', () => {
+      const out = mergeMcpServersJson(base, GENERATED, OWNED, { ownsServerSet: true });
+      expect(JSON.parse(out).mcpServers).toEqual({ ctx: { command: 'npx' } });
+    });
+  });
+
+  it('claims what it generates, and keeps older claims when it cannot merge', () => {
+    const merged = createOwnedEntryLedger({ mcpServers: ['old'] });
+    mergeMcpServersJson('{}', GENERATED, OWNED, { ledger: merged });
+    expect(merged.claimed()).toEqual({ mcpServers: ['ctx'] });
+
+    const leftAlone = createOwnedEntryLedger({ mcpServers: ['old'] });
+    mergeMcpServersJson('// jsonc\n{}', GENERATED, OWNED, { ledger: leftAlone });
+    expect(leftAlone.claimed()).toEqual({ mcpServers: ['old'] });
+  });
+
+  it('merges a server map under another top-level key', () => {
+    const base = JSON.stringify({ inputs: [1], servers: { mine: { url: 'u' } } });
+    const generated = JSON.stringify({ servers: { ctx: { command: 'npx' } } });
+    expect(
+      JSON.parse(mergeMcpServersJson(base, generated, OWNED, { container: 'servers' })),
+    ).toEqual({ inputs: [1], servers: { mine: { url: 'u' }, ctx: { command: 'npx' } } });
   });
 
   it('ignores a non-object server entry on either side', () => {
@@ -57,10 +102,8 @@ describe('mergeMcpServersJson', () => {
     );
   });
 
-  it('empties the server map when the base has no mcpServers key at all', () => {
-    expect(mergeMcpServersJson('{"other":1}', '{"other":2}', OWNED)).toBe(
-      JSON.stringify({ other: 1, mcpServers: {} }, null, 2),
-    );
+  it('leaves the base alone when the generated content has no server map', () => {
+    expect(mergeMcpServersJson('{"other":1}', '{"other":2}', OWNED)).toBe('{"other":1}');
   });
 });
 

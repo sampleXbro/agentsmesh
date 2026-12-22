@@ -145,6 +145,16 @@ import. When two tools define an MCP server with the same name, the later import
 that server. Import never removes an entry from these files; to drop one, edit the
 canonical file and run `agentsmesh generate`.
 
+Hooks depend on the tool. From Antigravity, Cline, Deep Agents CLI, Factory Droid, Kiro and
+TRAE, an import adds its hooks to `.agentsmesh/hooks.yaml`. It removes a canonical hook only
+when AgentsMesh had installed it in that tool and you removed or changed it there; a hook that
+was skipped, or that you only switched off, stays. If AgentsMesh cannot prove that, for example
+after two imports without a `generate` in between, both versions stay. From every other tool
+the imported hooks replace the file, so look at the diff after you import.
+
+An MCP server keeps its canonical name for the same transport (`url` or `http`), and its
+`description` when the tool has no place for one.
+
 `.agentsmesh/rules/_root.md` is also an exception. It is the single slot every tool's root
 instruction collapses into, so `CLAUDE.md` and an always-apply Cursor rule are different
 rules that merely share a destination. Importing the second one **appends** it to the
@@ -160,6 +170,16 @@ agentsmesh import --from cursor
 `agentsmesh init` reports the same thing when it auto-imports several detected tools at
 once. Open `.agentsmesh/rules/_root.md` afterwards and remove anything the two tools
 said twice in different words — the merge preserves content, it does not reconcile it.
+
+## Files that cannot be read
+
+- When `.agentsmesh/permissions.yaml`, `.agentsmesh/hooks.yaml` or `.agentsmesh/mcp.json`
+  has a syntax error, import stops before it changes anything, because it could not tell
+  which entries it would lose. Fix the file and import again.
+- A native rule, command or agent file with broken frontmatter is skipped with a warning
+  that names it. The other files are imported.
+- A Cline or Rovo Dev agent with an empty `tools` list is skipped with a warning. It may use
+  no tool there, but an empty list in a canonical agent means every tool.
 
 ## Import idempotency
 

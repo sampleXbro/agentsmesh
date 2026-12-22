@@ -14,18 +14,20 @@
  *       commands: [{ command: <pattern>, permission: allow|ask|deny }]
  */
 
+import { isMap, parse as yamlParse, stringify as yamlStringify } from 'yaml';
 import type { CanonicalFiles } from '../../core/types.js';
 import { isRecord } from '../../utils/types/guards.js';
-import {
-  Document,
-  isMap,
-  parseDocument,
-  stringify as yamlStringify,
-  parse as yamlParse,
-} from 'yaml';
-import { isDeepStrictEqual } from 'node:util';
 import { mergeBashCommands } from './command-ownership.js';
+import {
+  BASH_PATH,
+  parseRovoConfig,
+  TOOLS_PATH,
+  valueAt,
+  type RovoConfig,
+} from './config-document.js';
 import { ROVODEV_GLOBAL_CONFIG_FILE } from './constants.js';
+import { reconcileDecisions } from './decision-ownership.js';
+import { isDecision, type Decision } from './decisions.js';
 import { buildToolPermissions } from './permissions.js';
 
 type SettingsOutput = readonly { readonly path: string; readonly content: string }[];
@@ -54,94 +56,46 @@ export function buildRovodevConfig(
   return [{ path: ROVODEV_GLOBAL_CONFIG_FILE, content: yamlStringify(config) }];
 }
 
-const RANK = new Map([
-  ['allow', 0],
-  ['ask', 1],
-  ['deny', 2],
-]);
-
-function preferRestrictive(current: unknown, next: unknown): unknown {
-  const prior = typeof current === 'string' ? RANK.get(current) : undefined;
-  const incoming = typeof next === 'string' ? RANK.get(next) : undefined;
-  if (prior === undefined) return next;
-  return incoming !== undefined && incoming > prior ? next : current;
+/** The decisions agentsmesh writes under one section, by key. */
+function decisionsIn(section: unknown, keep: (key: string) => boolean): Map<string, string> {
+  const entries = isRecord(section) ? Object.entries(section) : [];
+  return new Map(
+    entries.filter((entry): entry is [string, Decision] => keep(entry[0]) && isDecision(entry[1])),
+  );
 }
 
-function overlayPermissions(
-  old: Record<string, unknown>,
-  incoming: Record<string, unknown>,
-): Record<string, unknown> {
-  const combined = { ...old, ...incoming };
-  if (isRecord(old.tools) && isRecord(incoming.tools)) {
-    const tools = new Map(Object.entries(old.tools));
-    for (const [tool, permission] of Object.entries(incoming.tools)) {
-      tools.set(tool, preferRestrictive(tools.get(tool), permission));
-    }
-    combined.tools = Object.fromEntries(tools);
-  }
-  if (isRecord(incoming.bash)) {
-    const previous = isRecord(old.bash) ? old.bash : {};
-    const overlay = incoming.bash;
-    const bash = { ...previous, ...overlay };
-    if (previous.default !== undefined) {
-      bash.default = preferRestrictive(previous.default, overlay.default);
-    }
-    // The list is reconciled on the YAML document so ownership is per entry.
-    if (previous.commands === undefined) delete bash.commands;
-    else bash.commands = previous.commands;
-    combined.bash = bash;
-  }
-  return combined;
-}
-
-// Update changed keys in place, retaining YAML nodes and comments on native rules.
-function setChanged(doc: Document, path: string[], old: unknown, next: unknown): void {
-  if (isDeepStrictEqual(old, next)) return;
-  if (isRecord(old) && isRecord(next) && isMap(doc.getIn(path, true))) {
-    for (const [key, value] of Object.entries(next)) {
-      setChanged(doc, [...path, key], old[key], value);
-    }
-  } else {
-    doc.setIn(path, doc.createNode(next));
+/** Drop the sections that became empty because agentsmesh took its values back. */
+function removeEmptied({ doc, values }: RovoConfig): void {
+  for (const path of [TOOLS_PATH, BASH_PATH, ['toolPermissions']]) {
+    const node = doc.getIn(path, true);
+    const before = valueAt(values, path);
+    if (!isMap(node) || node.items.length > 0) continue;
+    if (isRecord(before) && Object.keys(before).length > 0) doc.deleteIn(path);
   }
 }
 
+function mergeToolPermissions(config: RovoConfig, incoming: Record<string, unknown>): void {
+  const bash = isRecord(incoming.bash) ? incoming.bash : {};
+  const tools = decisionsIn(incoming.tools, () => true);
+  const fallback = decisionsIn(bash, (key) => key === 'default');
+  reconcileDecisions(config, TOOLS_PATH, 'tool', tools);
+  reconcileDecisions(config, BASH_PATH, 'default', fallback);
+  const effective = valueAt(config.doc.toJS(), [...BASH_PATH, 'default']);
+  mergeBashCommands(config, bash.commands, effective === 'deny');
+  removeEmptied(config);
+}
+
+/** A file that cannot be edited safely comes back as it is; `settings-cleanup.ts` reports it. */
 export function mergeRovodevConfig(existing: string | null, newContent: string): string {
+  const incoming: unknown = yamlParse(newContent);
+  if (!isRecord(incoming)) return existing ?? newContent;
   const fresh = existing === null || existing.trim() === '';
-  const fallback = fresh ? newContent : existing;
-  const doc = fresh ? new Document({}) : parseDocument(existing);
-  if (doc.errors.length || !isMap(doc.contents)) return fallback;
-  let base: unknown;
-  let incoming: unknown;
-  try {
-    base = doc.toJS();
-    incoming = yamlParse(newContent);
-  } catch {
-    return fallback;
+  if (fresh && !isRecord(incoming.toolPermissions)) return newContent;
+  const config = parseRovoConfig(fresh ? '' : existing);
+  if (config === null) return existing ?? newContent;
+  if (incoming.eventHooks !== undefined) {
+    config.doc.set('eventHooks', config.doc.createNode(incoming.eventHooks));
   }
-  if (!isRecord(base) || !isRecord(incoming)) return fallback;
-  const desiredBash = isRecord(incoming.toolPermissions)
-    ? incoming.toolPermissions.bash
-    : undefined;
-  if (
-    fresh &&
-    !(isRecord(desiredBash) && Array.isArray(desiredBash.commands) && desiredBash.commands.length)
-  ) {
-    return newContent;
-  }
-  if (incoming.eventHooks !== undefined) doc.set('eventHooks', doc.createNode(incoming.eventHooks));
-  if (isRecord(incoming.toolPermissions)) {
-    const combined = overlayPermissions(
-      isRecord(base.toolPermissions) ? base.toolPermissions : {},
-      incoming.toolPermissions,
-    );
-    setChanged(doc, ['toolPermissions'], base.toolPermissions, combined);
-    mergeBashCommands(
-      doc,
-      isRecord(desiredBash) ? desiredBash.commands : undefined,
-      isRecord(combined.bash) && combined.bash.default === 'deny',
-      preferRestrictive,
-    );
-  }
-  return doc.toString();
+  if (isRecord(incoming.toolPermissions)) mergeToolPermissions(config, incoming.toolPermissions);
+  return config.doc.toString();
 }

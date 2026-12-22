@@ -12,7 +12,8 @@ import type { CanonicalFiles, LintDiagnostic } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createWarning } from '../../core/lint/shared/helpers.js';
 import { isBestEffortHookEvent } from '../../core/hook-types.js';
-import { acceptsDeepagentsHook } from './native-hooks.js';
+import { lintRoundedTimeouts } from '../../core/lint/shared/hook-timeouts.js';
+import { acceptsDeepagentsHook } from './native-hooks-format.js';
 import { unmappedPermissionEntries } from './permissions-format.js';
 
 /**
@@ -64,13 +65,19 @@ export function lintHooks(canonical: CanonicalFiles, _options?: unknown): LintDi
       !isBestEffortHookEvent(event, entries) &&
       entries.some((entry) => !acceptsDeepagentsHook(event, entry)),
   );
-  return dropped.length === 0
-    ? []
-    : [
-        createWarning(
-          '.agentsmesh/hooks.yaml',
-          'deepagents-cli',
-          `Deep Agents Hooks v2 cannot project unsupported events, handlers or matchers: ${dropped.map(([event]) => event).join(', ')}.`,
-        ),
-      ];
+  const warnings = lintRoundedTimeouts(
+    canonical,
+    'deepagents-cli',
+    'Deep Agents',
+    acceptsDeepagentsHook,
+  );
+  if (dropped.length === 0) return warnings;
+  return [
+    createWarning(
+      '.agentsmesh/hooks.yaml',
+      'deepagents-cli',
+      `Deep Agents Hooks v2 cannot project unsupported events, handlers or matchers: ${dropped.map(([event]) => event).join(', ')}.`,
+    ),
+    ...warnings,
+  ];
 }

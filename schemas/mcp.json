@@ -64,10 +64,12 @@
               "type": {
                 "type": "string",
                 "enum": [
+                  "http",
                   "url",
-                  "sse"
+                  "sse",
+                  "ws"
                 ],
-                "description": "Remote transport: url for Streamable HTTP, or sse for legacy SSE"
+                "description": "Remote transport: http (or url) for Streamable HTTP, sse for legacy SSE, ws for WebSocket"
               },
               "env": {
                 "default": {},

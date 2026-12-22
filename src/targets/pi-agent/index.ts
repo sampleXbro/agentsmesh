@@ -177,9 +177,9 @@ export const descriptor = {
       preset: 'command',
     },
   },
-  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath) {
+  mergeGeneratedOutputContent(existing, pending, newContent, resolvedPath, ledger?) {
     if (resolvedPath !== PI_AGENT_SETTINGS_FILE && resolvedPath !== PI_AGENT_GLOBAL_SETTINGS_FILE) {
-      return mergePiMcp(existing, pending, newContent, resolvedPath);
+      return mergePiMcp(existing, pending, newContent, resolvedPath, ledger);
     }
     // settings.json is the user's own file (~48 unrelated keys), so only
     // `defaultTools` is rewritten. Build on the pending write from this run

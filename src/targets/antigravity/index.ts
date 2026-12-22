@@ -14,8 +14,7 @@ import {
   ANTIGRAVITY_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_AGENTS_DIR,
   ANTIGRAVITY_GLOBAL_MCP_CONFIG,
-  ANTIGRAVITY_GLOBAL_ROOT,
-  ANTIGRAVITY_GLOBAL_ROOT_LEGACY,
+  ANTIGRAVITY_GLOBAL_CONFIG_ROOT,
   ANTIGRAVITY_GLOBAL_RULES_DIR,
   ANTIGRAVITY_GLOBAL_SETTINGS_FILE,
   ANTIGRAVITY_GLOBAL_SKILLS_DIR,
@@ -29,16 +28,12 @@ import {
 } from './constants.js';
 import { projectCapabilities, globalCapabilities } from './capabilities.js';
 import { importFromAntigravity } from './importer.js';
-import {
-  agentMapper,
-  nonRootRuleMapper,
-  globalRuleMapper,
-  workflowMapper,
-} from './import-mappers.js';
+import { agentMapper, nonRootRuleMapper, workflowMapper } from './import-mappers.js';
 import { projectLayout, globalLayout } from './layout.js';
 import { emitAntigravityMcp, mergeAntigravityMcpContent } from './mcp-settings.js';
 import { mergeAntigravityHooks } from './hooks-merge.js';
-import { keepHookRevocation, lintHooks } from './hooks-format.js';
+import { antigravityHookExtras, finishAntigravityHooks } from './hooks-finish.js';
+import { lintHooks } from './hooks-format.js';
 import { generateAntigravityGlobalPermissions } from './global-permissions.js';
 import { lintRules } from './linter.js';
 import { lintAgents, lintMcp, lintPermissions } from './lint.js';
@@ -73,7 +68,8 @@ export const descriptor = {
   emptyImportMessage:
     'No Antigravity config found (.agents/rules/, .agents/agents/, .agents/skills/, or .agents/workflows/).',
   lintRules,
-  postProcessHookOutputs: keepHookRevocation,
+  postProcessHookOutputs: finishAntigravityHooks,
+  copiesHookScripts: false,
   preservesManualActivation: true,
   lint: {
     hooks: lintHooks,
@@ -81,15 +77,15 @@ export const descriptor = {
     permissions: lintPermissions,
   },
   emitScopedSettings: emitAntigravityMcp,
-  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath) =>
-    mergeAntigravityMcpContent(existing, pending, newContent, resolvedPath) ??
+  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath, ledger) =>
+    mergeAntigravityMcpContent(existing, pending, newContent, resolvedPath, ledger) ??
     mergeAntigravityHooks(existing, pending, newContent, resolvedPath),
   project: projectLayout,
   globalSupport: {
     capabilities: globalCapabilities,
     detectionPaths: [
-      ANTIGRAVITY_GLOBAL_ROOT,
-      ANTIGRAVITY_GLOBAL_ROOT_LEGACY,
+      // `.gemini/GEMINI.md` is Gemini CLI's file, so it says nothing about Antigravity.
+      ANTIGRAVITY_GLOBAL_CONFIG_ROOT,
       ANTIGRAVITY_GLOBAL_RULES_DIR,
       ANTIGRAVITY_GLOBAL_SKILLS_DIR,
       ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR,
@@ -99,30 +95,22 @@ export const descriptor = {
       ANTIGRAVITY_GLOBAL_SETTINGS_FILE,
     ],
     layout: globalLayout,
-    scopeExtras: (canonical, projectRoot, scope, enabledFeatures) =>
-      scope === 'global'
-        ? generateAntigravityGlobalPermissions(canonical, projectRoot, enabledFeatures)
-        : Promise.resolve([]),
+    scopeExtras: async (canonical, projectRoot, scope, features) => [
+      ...(await antigravityHookExtras(canonical, projectRoot, scope, features)),
+      ...(scope === 'global'
+        ? await generateAntigravityGlobalPermissions(canonical, projectRoot, features)
+        : []),
+    ],
   },
   importer: {
-    rules: [
-      {
-        feature: 'rules',
-        mode: 'directory',
-        source: { project: [ANTIGRAVITY_RULES_DIR] },
-        canonicalDir: AB_RULES,
-        extensions: ['.md'],
-        map: nonRootRuleMapper,
-      },
-      {
-        feature: 'rules',
-        mode: 'directory',
-        source: { global: [ANTIGRAVITY_GLOBAL_RULES_DIR] },
-        canonicalDir: AB_RULES,
-        extensions: ['.md'],
-        map: globalRuleMapper,
-      },
-    ],
+    rules: {
+      feature: 'rules',
+      mode: 'directory',
+      source: { project: [ANTIGRAVITY_RULES_DIR], global: [ANTIGRAVITY_GLOBAL_RULES_DIR] },
+      canonicalDir: AB_RULES,
+      extensions: ['.md'],
+      map: nonRootRuleMapper,
+    },
     commands: {
       feature: 'commands',
       mode: 'directory',

@@ -74,3 +74,14 @@ export function pruneUndefined(record: Record<string, unknown>): Record<string, 
   }
   return record;
 }
+
+/**
+ * Refuse a native agent that may use no tool at all: canonical reads an empty
+ * list as "no limit", so the import would open every tool to it.
+ */
+export function assertAllowsSomeTool(tools: readonly string[] | undefined): void {
+  if (tools?.length !== 0) return;
+  throw new Error(
+    'its empty "tools" list allows no tool, but in a canonical agent it would allow every tool',
+  );
+}

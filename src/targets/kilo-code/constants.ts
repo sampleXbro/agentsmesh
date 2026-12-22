@@ -36,12 +36,13 @@
  * Hooks are partially supported via the auto-loaded plugin directory
  * (kilo.ai/docs/automate/extending/plugins, `.kilo/plugin/*.{ts,js}`);
  * agentsmesh does not generate plugin files, so a lint warning surfaces the gap.
- * Permissions are projected into `kilo.jsonc` via the `permission` key.
+ * MCP and permissions go to the `mcp` and `permission` keys of the Kilo config
+ * file the user already has, or of a new `kilo.jsonc` (see config-paths.ts).
  */
 
 export const KILO_CODE_TARGET = 'kilo-code';
 
-/** Project-level permissions config file. */
+/** Default project config file: MCP and permissions. See config-paths.ts for the others. */
 export const KILO_CONFIG_FILE = 'kilo.jsonc';
 
 // Project-level paths — new layout (generated)
@@ -66,8 +67,8 @@ export const KILO_CODE_LEGACY_MODES_FILE = '.kilocodemodes';
 
 // Global-level paths — unified config dir (~/.config/kilo/).
 export const KILO_CODE_GLOBAL_CONFIG_DIR = '.config/kilo';
-/** Global config file — rules (`instructions`), MCP (`mcp`), and permissions
- * (`permission`) are all keys inside this ONE file at global scope. */
+/** Default global config file — rules (`instructions`), MCP (`mcp`), and permissions
+ * (`permission`) are all keys inside it. See config-paths.ts for the others. */
 export const KILO_GLOBAL_CONFIG_FILE = `${KILO_CODE_GLOBAL_CONFIG_DIR}/kilo.jsonc`;
 export const KILO_CODE_GLOBAL_AGENTS_MD = `${KILO_CODE_GLOBAL_CONFIG_DIR}/AGENTS.md`;
 export const KILO_CODE_GLOBAL_RULES_DIR = `${KILO_CODE_GLOBAL_CONFIG_DIR}/rules`;

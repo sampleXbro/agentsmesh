@@ -16,7 +16,7 @@ import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import type { CanonicalFiles } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
 import { serializeFrontmatter } from '../../utils/text/markdown.js';
-import { generateFactoryHooks } from './hooks.js';
+import { generateFactoryHooks } from './hooks-format.js';
 import { serializeDroid } from './droid-serializer.js';
 import {
   FACTORY_DROID_TARGET,

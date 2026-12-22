@@ -3,35 +3,28 @@
  *
  * `.vscode/mcp.json` is a shared VS Code file: its `inputs` array holds the
  * user's secret-prompt definitions and other extensions read the same file.
- * agentsmesh owns only the `servers` key.
  *
  * `~/.copilot/mcp-config.json` is the file `copilot mcp add` writes, keyed by
- * `mcpServers`. agentsmesh owns the server set (so a server dropped from
- * canonical is revoked) but not the per-server fields canonical cannot express —
- * the `tools` allow-list and the enabled/disabled state — nor any other
- * top-level key of the file.
+ * `mcpServers`; `.github/mcp.json` is its project twin.
+ *
+ * In all three agentsmesh owns only the servers it wrote, and of those only the
+ * fields canonical can express: the `tools` allow-list, the enabled state and
+ * every other top-level key stay the user's.
  */
 
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
-import { ownedJsonKeysMerger } from '../../core/generate/json-owned-keys.js';
-import { mcpServersJsonMerger } from '../../core/generate/mcp-servers-merge.js';
+import {
+  CANONICAL_MCP_SERVER_KEYS,
+  mcpServersJsonMerger,
+} from '../../core/generate/mcp-servers-merge.js';
 import { COPILOT_MCP_JSON, COPILOT_GLOBAL_MCP, COPILOT_PROJECT_CLI_MCP } from './constants.js';
 
-/** Per-server keys agentsmesh writes from canonical; everything else carries over. */
-const COPILOT_OWNED_SERVER_KEYS = [
-  'type',
-  'command',
-  'args',
-  'env',
-  'url',
-  'headers',
-  'description',
-];
-
-const mergeProjectMcpJson = ownedJsonKeysMerger([COPILOT_MCP_JSON], ['servers']);
+const mergeProjectMcpJson = mcpServersJsonMerger([COPILOT_MCP_JSON], CANONICAL_MCP_SERVER_KEYS, {
+  container: 'servers',
+});
 const mergeGlobalMcpConfig = mcpServersJsonMerger(
   [COPILOT_GLOBAL_MCP, COPILOT_PROJECT_CLI_MCP],
-  COPILOT_OWNED_SERVER_KEYS,
+  CANONICAL_MCP_SERVER_KEYS,
 );
 
 export const mergeCopilotMcpJson: GeneratedOutputMerger = (
@@ -39,6 +32,7 @@ export const mergeCopilotMcpJson: GeneratedOutputMerger = (
   pending,
   newContent,
   resolvedPath,
+  ledger,
 ) =>
-  mergeProjectMcpJson(existing, pending, newContent, resolvedPath) ??
-  mergeGlobalMcpConfig(existing, pending, newContent, resolvedPath);
+  mergeProjectMcpJson(existing, pending, newContent, resolvedPath, ledger) ??
+  mergeGlobalMcpConfig(existing, pending, newContent, resolvedPath, ledger);

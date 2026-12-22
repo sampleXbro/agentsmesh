@@ -255,14 +255,16 @@ jobs:
           name: agentsmesh-binaries
           path: dist-bin
 
-      - name: Verify native macOS host architecture
+      - name: Verify macOS host and binary architecture
         if: runner.os == 'macOS'
         shell: bash
         env:
+          BIN: dist-bin/${{ matrix.binary }}
           EXPECTED_ARCH: ${{ matrix.expected_arch }}
         run: |
           set -eux
           test "$(uname -m)" = "$EXPECTED_ARCH"
+          test "$(lipo -archs "$BIN")" = "$EXPECTED_ARCH"
 
       - name: Smoke-test the binary on its target OS
         shell: bash

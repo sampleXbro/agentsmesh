@@ -1,175 +1,75 @@
-/** Deep Agents Code Hooks v2 JSON. Legacy dotted-event lists are import-only. */
-import { createHash } from 'node:crypto';
-import type { HookEntry, Hooks } from '../../core/hook-types.js';
-import { getHookCommand } from '../../core/hook-command.js';
-import { AB_HOOKS } from '../../core/canonical-paths.js';
-import type { CanonicalFiles, GenerateResult, ImportResult } from '../../core/types.js';
-import { dirname, join } from 'node:path';
-import { stringify as yamlStringify } from 'yaml';
-import { mkdirp, readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
+/** Deep Agents Code Hooks v2 JSON. The older dotted-event lists are replaced, never written. */
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import type { CanonicalFiles, GenerateResult } from '../../core/types.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
-import { deepagentsHooksToCanonical } from './hooks-format.js';
-import { DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE, DEEPAGENTS_CLI_TARGET } from './constants.js';
-
-const FILE = DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE; // same path relative to workspace or home
-const OWNERSHIP = 'x-agentsmesh-managed-hooks';
-
-const EVENTS = new Set([
-  'SessionStart',
-  'UserPromptSubmit',
-  'SessionEnd',
-  'PermissionRequest',
-  'Notification',
-  'PreToolUse',
-  'PostToolUse',
-  'PostToolUseFailure',
-  'PreCompact',
-  'Stop',
-  'SubagentStart',
-  'SubagentStop',
-]);
-const NO_MATCHER = new Set(['UserPromptSubmit', 'Stop']);
+import { mergeOwnedHookGroups } from '../../core/generate/hook-group-ownership.js';
+import { isPristineLockedOutput } from '../../core/generate/pristine-output.js';
+import { skippedEvents, skippedHookResults } from '../../core/generate/skipped-hooks.js';
+import { readFileSafe, readNonBlankFile } from '../../utils/filesystem/fs.js';
+import { isRecord } from '../../utils/types/guards.js';
+import { isManagedLegacyHook } from './hooks-format.js';
+import {
+  DEEPAGENTS_HOOK_RULES,
+  parseJsonObject,
+  toDeepagentsNativeGroups,
+} from './native-hooks-format.js';
+import {
+  DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE as FILE, // same path relative to workspace or home
+  DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE as OWNERSHIP,
+  DEEPAGENTS_CLI_TARGET,
+} from './constants.js';
 
 type Json = Record<string, unknown>;
-type Group = {
-  matcher?: string;
-  hooks: [{ type: 'command'; command: string; timeout?: number }];
-};
-type Groups = Record<string, Group[]>;
 
-function object(value: unknown): Json | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Json)
-    : null;
-}
-
-function readObject(raw: string): Json | null {
-  try {
-    return object(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export function acceptsDeepagentsHook(event: string, entry: HookEntry): boolean {
+/** Older versions kept a user's hooks on other events, so an untouched list can hold some. */
+async function isOwnOldList(root: string, before: string | null, list: unknown): Promise<boolean> {
   return (
-    EVENTS.has(event) &&
-    !!entry &&
-    entry.type !== 'prompt' &&
-    getHookCommand(entry).length > 0 &&
-    typeof entry.matcher === 'string' &&
-    (!NO_MATCHER.has(event) || entry.matcher === '' || entry.matcher === '*')
+    before !== null &&
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every(isManagedLegacyHook) &&
+    (await isPristineLockedOutput(root, FILE, before))
   );
 }
 
-export function toDeepagentsNativeGroups(hooks: Hooks): Groups {
-  const groups: Groups = {};
-  for (const [event, entries] of Object.entries(hooks)) {
-    if (!Array.isArray(entries)) continue;
-    for (const entry of entries) {
-      if (!acceptsDeepagentsHook(event, entry)) continue;
-      const handler: Group['hooks'][0] = { type: 'command', command: entry.command };
-      if (
-        typeof entry.timeout === 'number' &&
-        entry.timeout > 0 &&
-        Number.isFinite(entry.timeout)
-      ) {
-        handler.timeout = entry.timeout;
-      }
-      (groups[event] ??= []).push({
-        ...(entry.matcher && entry.matcher !== '*' ? { matcher: entry.matcher } : {}),
-        hooks: [handler],
-      });
-    }
+interface NativeState {
+  readonly doc: Json;
+  readonly ownership: Json;
+}
+
+/** The parsed files, or the reason why they must stay as they are. */
+function usableState(
+  doc: Json | null,
+  ownership: Json | null,
+  isOwnList: boolean,
+): NativeState | string {
+  const hooks = doc?.hooks;
+  if (!doc || (hooks !== undefined && !isRecord(hooks) && !Array.isArray(hooks))) {
+    return `Deep Agents ${FILE} is not a valid hooks file. Fix it, then generate again.`;
   }
-  return groups;
-}
-
-export function importDeepagentsNativeGroups(raw: unknown): Hooks {
-  const result: Hooks = {};
-  for (const [event, groups] of Object.entries(object(raw) ?? {})) {
-    if (!EVENTS.has(event) || !Array.isArray(groups)) continue;
-    for (const group of groups) {
-      const row = object(group);
-      if (!row || !Array.isArray(row.hooks)) continue;
-      const matcher = row.matcher ?? '*';
-      if (typeof matcher !== 'string') continue;
-      for (const hook of row.hooks) {
-        const action = object(hook);
-        if (!action || action.type !== 'command' || typeof action.command !== 'string') continue;
-        // An argv handler or a native fail-closed option is not a canonical
-        // shell hook. Rewriting either would change execution or approvals.
-        if (
-          (action.argv !== null && action.argv !== undefined) ||
-          action.onError === 'deny' ||
-          action.async === true
-        )
-          continue;
-        const entry: HookEntry = { matcher, command: action.command, type: 'command' };
-        if (typeof action.timeout === 'number' && action.timeout > 0)
-          entry.timeout = action.timeout;
-        if (acceptsDeepagentsHook(event, entry)) (result[event] ??= []).push(entry);
-      }
-    }
+  if (Array.isArray(hooks) && hooks.length > 0 && !isOwnList) {
+    return `Deep Agents ${FILE} uses the old hook list format and holds hooks agentsmesh did not write. Migrate it to Hooks v2, then generate again.`;
   }
-  return result;
+  return ownership
+    ? { doc, ownership }
+    : `${OWNERSHIP} is not valid. Fix or delete it, then generate again.`;
 }
 
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
-  const record = object(value);
-  if (!record) return JSON.stringify(value);
-  return (
-    '{' +
-    Object.keys(record)
-      .sort()
-      .map((key) => JSON.stringify(key) + ':' + stableJson(record[key]))
-      .join(',') +
-    '}'
-  );
+function limitedNotice(event: string): string {
+  return `Deep Agents hooks.json has a canonical ${event} hook that runs its argv instead; it is not written a second time.`;
 }
 
-function checksum(value: unknown): string {
-  return createHash('sha256').update(stableJson(value)).digest('hex');
-}
-
-/**
- * Track only groups actually appended by AgentsMesh. An identical user-defined
- * group isn't appended or claimed. A hand-edited group no longer matches the
- * generated checksum and is left intact.
- */
-function mergedNativeConfig(base: Json, generated: Groups): Json {
-  const previous = object(base[OWNERSHIP]) ?? {};
-  const oldGroups = object(base.hooks) ?? {};
-  const nextGroups: Json = { ...oldGroups };
-  const tracked: Record<string, string[]> = {};
-  for (const event of new Set([...Object.keys(generated), ...Object.keys(previous)])) {
-    if (!EVENTS.has(event)) continue;
-    const former = previous[event];
-    const owned = Array.isArray(former) ? [...former] : [];
-    const old = oldGroups[event];
-    if (old !== undefined && !Array.isArray(old)) continue;
-    const keep = (old ?? []).filter((group: unknown) => {
-      const index = owned.indexOf(checksum(group));
-      if (index < 0) return true;
-      owned.splice(index, 1);
-      return false;
-    });
-    const fingerprints = new Set(keep.map(checksum));
-    for (const group of generated[event] ?? []) {
-      const hash = checksum(group);
-      if (fingerprints.has(hash)) continue;
-      keep.push(group);
-      fingerprints.add(hash);
-      (tracked[event] ??= []).push(hash);
-    }
-    if (keep.length) nextGroups[event] = keep;
-    else delete nextGroups[event];
-  }
-  const result: Json = { ...base, hooks: nextGroups };
-  if (Object.keys(tracked).length) result[OWNERSHIP] = tracked;
-  else delete result[OWNERSHIP];
-  return result;
+function output(path: string, before: string | null, next: Json): GenerateResult {
+  const isSame = before !== null && isDeepStrictEqual(parseJsonObject(before), next);
+  const content = isSame ? before : JSON.stringify(next, null, 2);
+  return {
+    target: DEEPAGENTS_CLI_TARGET,
+    path,
+    content,
+    currentContent: before ?? undefined,
+    status: computeStatus(before, content),
+  };
 }
 
 export async function generateDeepagentsNativeHooks(
@@ -180,54 +80,42 @@ export async function generateDeepagentsNativeHooks(
   const generated = enabledFeatures.has('hooks')
     ? toDeepagentsNativeGroups(canonical.hooks ?? {})
     : {};
-  const existing = await readFileSafe(join(projectRoot, FILE));
-  const parsed = existing === null ? {} : readObject(existing);
-  if (Object.keys(generated).length === 0 && !object(parsed?.[OWNERSHIP])) return [];
-  // Deep Agents still runs the legacy document and reconstructs its stdin and
-  // events. A blind format rewrite switches those semantics; keep it intact.
-  if (!parsed || (parsed.hooks !== undefined && !object(parsed.hooks))) {
-    return [
-      {
-        target: DEEPAGENTS_CLI_TARGET,
-        path: FILE,
-        content: existing ?? '',
-        status: 'skipped',
-        skipReason:
-          'Deep Agents hook file is legacy or invalid. Migrate it to Hooks v2 before generating native hooks.',
-      },
-    ];
-  }
-  const content = JSON.stringify(mergedNativeConfig(parsed, generated), null, 2);
-  return [
-    {
-      target: DEEPAGENTS_CLI_TARGET,
-      path: FILE,
-      content,
-      currentContent: existing ?? undefined,
-      status: computeStatus(existing, content),
-    },
-  ];
-}
+  const [before, beforeOwnership] = await Promise.all([
+    readNonBlankFile(join(projectRoot, FILE)),
+    readFileSafe(join(projectRoot, OWNERSHIP)),
+  ]);
+  const hooksFile = { target: DEEPAGENTS_CLI_TARGET, path: FILE, before };
+  const parsed = parseJsonObject(before);
+  // A blank record says nothing about the groups that are still in the file.
+  const record = beforeOwnership?.trim() === '' ? null : parseJsonObject(beforeOwnership);
+  const isOwnList = await isOwnOldList(projectRoot, before, parsed?.hooks);
+  const ownsNothing = before === null || (record !== null && Object.keys(record).length === 0);
+  if (Object.keys(generated).length === 0 && ownsNothing && !isOwnList) return [];
 
-export async function importDeepagentsNativeHooks(
-  projectRoot: string,
-  results: ImportResult[],
-): Promise<void> {
-  const fromPath = join(projectRoot, FILE);
-  const content = await readFileSafe(fromPath);
-  if (!content) return;
-  const raw = readObject(content)?.hooks;
-  const hooks = Array.isArray(raw)
-    ? deepagentsHooksToCanonical(raw)
-    : importDeepagentsNativeGroups(raw);
-  if (Object.keys(hooks).length === 0) return;
-  const destination = join(projectRoot, AB_HOOKS);
-  await mkdirp(dirname(destination));
-  await writeFileAtomic(destination, yamlStringify(hooks));
-  results.push({
-    fromTool: DEEPAGENTS_CLI_TARGET,
-    fromPath,
-    toPath: AB_HOOKS,
-    feature: 'hooks',
-  });
+  const state = usableState(parsed, record, isOwnList);
+  if (typeof state === 'string') {
+    return skippedHookResults({
+      ...hooksFile,
+      ownershipPath: OWNERSHIP,
+      beforeOwnership,
+      reason: state,
+    });
+  }
+  const { doc } = state;
+  const base = isRecord(doc.hooks) ? doc.hooks : {};
+  const { groups, ownership, limited } = mergeOwnedHookGroups(
+    base,
+    generated,
+    state.ownership,
+    DEEPAGENTS_HOOK_RULES,
+  );
+  const notices = limited.map(limitedNotice);
+  const skipped = skippedEvents(hooksFile, 'Deep Agents', base, generated);
+  const file = {
+    ...output(FILE, before, { ...doc, hooks: groups }),
+    ...(notices.length > 0 ? { notices } : {}),
+  };
+  // Without a result for it, cleanup removes the record.
+  if (Object.keys(ownership).length === 0) return [{ ...file, isCleanup: true }, ...skipped];
+  return [file, output(OWNERSHIP, beforeOwnership, ownership), ...skipped];
 }

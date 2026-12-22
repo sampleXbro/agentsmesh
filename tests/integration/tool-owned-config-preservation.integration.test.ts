@@ -11,11 +11,9 @@
  * the user put there) and run 2 DELETED it, because the path sat in
  * `managedOutputs.files`.
  *
- * MCP note: the server SET is canonical's by design — that is how revoking a
- * server works, and it is the contract every `mcpServersJsonMerger` call site
- * already has (claude-code `.mcp.json`, copilot, goose, antigravity). What must
- * survive is every OTHER top-level key and every per-server key canonical
- * cannot express (`disabled`, `autoApprove`, `timeout`, `cwd`).
+ * MCP note: these runs have no lock, so nothing here is on record as written by
+ * agentsmesh and every foreign server survives. Revoking a recorded server is
+ * covered in `generate-owned-entries.integration.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -127,7 +125,9 @@ function mcpBase(): Json {
 
 function expectMcpGenerated(doc: Json): void {
   const servers = doc.mcpServers as Json;
-  expect(Object.keys(servers)).toEqual(['ctx']);
+  expect(Object.keys(servers).sort()).toEqual(['ctx', 'my-server']);
+  // No lock says agentsmesh wrote this one, so it is the user's.
+  expect(servers['my-server']).toEqual({ command: 'user-only' });
   expect(servers.ctx).toMatchObject({
     command: 'npx',
     args: ['-y', 'ctx'],
@@ -151,7 +151,7 @@ function mcpCase(target: string, scope: TargetLayoutScope, path: string): Case {
 const MCP_CASES: readonly Case[] = [
   mcpCase('amazon-q', 'project', '.amazonq/mcp.json'),
   mcpCase('amazon-q', 'global', '.aws/amazonq/mcp.json'),
-  mcpCase('cline', 'project', '.cline/mcp.json'),
+  mcpCase('cline', 'global', '.cline/data/settings/cline_mcp_settings.json'),
   mcpCase('codebuff', 'project', '.agents/mcp.json'),
   mcpCase('codebuff', 'global', '.agents/mcp.json'),
   mcpCase('cursor', 'project', '.cursor/mcp.json'),
@@ -174,17 +174,35 @@ const MCP_CASES: readonly Case[] = [
 ];
 
 /** `{hooks: {...}}` wrapper files: the wrapper key is agentsmesh's, the rest is not. */
-function wrappedHooksCase(target: string, scope: TargetLayoutScope, path: string): Case {
+function wrappedHooksCase(
+  target: string,
+  scope: TargetLayoutScope,
+  path: string,
+  generated: Json,
+): Case {
+  const mine = { description: 'my hooks', userKey: 'SENTINEL' };
   return {
     target,
     scope,
     feature: 'hooks',
     path,
-    base: { description: 'my hooks', userKey: 'SENTINEL', hooks: { Stale: [] } },
-    preserved: { description: 'my hooks', userKey: 'SENTINEL' },
-    generated: (doc) => expect(Object.keys(doc.hooks as Json).length).toBeGreaterThan(0),
+    base: { ...mine, hooks: { Stale: [] } },
+    preserved: mine,
+    generated: (doc) => expect(doc).toEqual({ ...mine, ...generated }),
   };
 }
+
+const COMMAND_HOOK = { type: 'command', command: 'echo canonical' };
+const GROUPED = { PreToolUse: [{ matcher: 'Bash', hooks: [COMMAND_HOOK] }] };
+const CODEX_HOOKS = { hooks: GROUPED };
+const CURSOR_HOOKS = {
+  version: 1,
+  hooks: { preToolUse: [{ ...COMMAND_HOOK, matcher: 'Bash' }] },
+};
+const TRAE_HOOKS = { version: 1, hooks: { Stale: [], ...GROUPED } };
+const WINDSURF_HOOKS = {
+  hooks: { pre_tool_use: [{ command: 'echo canonical', show_output: true }] },
+};
 
 const HOOK_CASES: readonly Case[] = [
   {
@@ -196,7 +214,10 @@ const HOOK_CASES: readonly Case[] = [
     path: '.agents/hooks.json',
     base: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
     preserved: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
-    generated: (doc) => expect(doc['agentsmesh-generated']).toBeDefined(),
+    generated: (doc) =>
+      expect(doc['agentsmesh-generated']).toEqual({
+        PreToolUse: [{ matcher: 'run_command', hooks: [COMMAND_HOOK] }],
+      }),
   },
   {
     target: 'antigravity',
@@ -205,12 +226,15 @@ const HOOK_CASES: readonly Case[] = [
     path: '.gemini/config/hooks.json',
     base: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
     preserved: { 'my-handler': { enabled: true, PreToolUse: [{ matcher: '*' }] } },
-    generated: (doc) => expect(doc['agentsmesh-generated']).toBeDefined(),
+    generated: (doc) =>
+      expect(doc['agentsmesh-generated']).toEqual({
+        PreToolUse: [{ matcher: 'run_command', hooks: [COMMAND_HOOK] }],
+      }),
   },
-  wrappedHooksCase('codex-cli', 'project', '.codex/hooks.json'),
-  wrappedHooksCase('codex-cli', 'global', '.codex/hooks.json'),
-  wrappedHooksCase('cursor', 'project', '.cursor/hooks.json'),
-  wrappedHooksCase('cursor', 'global', '.cursor/hooks.json'),
+  wrappedHooksCase('codex-cli', 'project', '.codex/hooks.json', CODEX_HOOKS),
+  wrappedHooksCase('codex-cli', 'global', '.codex/hooks.json', CODEX_HOOKS),
+  wrappedHooksCase('cursor', 'project', '.cursor/hooks.json', CURSOR_HOOKS),
+  wrappedHooksCase('cursor', 'global', '.cursor/hooks.json', CURSOR_HOOKS),
   ...(['project', 'global'] as const).map(
     (scope): Case => ({
       target: 'factory-droid',
@@ -222,20 +246,18 @@ const HOOK_CASES: readonly Case[] = [
         PostToolUse: [{ matcher: 'Execute', hooks: [{ type: 'command', command: 'echo user' }] }],
       },
       preserved: { hooksDisabled: true },
-      generated: (doc) => {
-        expect(doc.hooks).toBeUndefined();
-        expect(doc.PostToolUse).toContainEqual({
-          matcher: 'Execute',
-          hooks: [{ type: 'command', command: 'echo user' }],
-        });
-        expect(doc.PreToolUse ?? doc.PostToolUse).toBeDefined();
-      },
+      generated: (doc) =>
+        expect(doc).toEqual({
+          hooksDisabled: true,
+          PostToolUse: [{ matcher: 'Execute', hooks: [{ type: 'command', command: 'echo user' }] }],
+          ...GROUPED,
+        }),
     }),
   ),
-  wrappedHooksCase('trae', 'project', '.trae/hooks.json'),
-  wrappedHooksCase('trae', 'global', '.trae/hooks.json'),
-  wrappedHooksCase('windsurf', 'project', '.windsurf/hooks.json'),
-  wrappedHooksCase('windsurf', 'global', '.codeium/windsurf/hooks.json'),
+  wrappedHooksCase('trae', 'project', '.trae/hooks.json', TRAE_HOOKS),
+  wrappedHooksCase('trae', 'global', '.trae/hooks.json', TRAE_HOOKS),
+  wrappedHooksCase('windsurf', 'project', '.windsurf/hooks.json', WINDSURF_HOOKS),
+  wrappedHooksCase('windsurf', 'global', '.codeium/windsurf/hooks.json', WINDSURF_HOOKS),
 ];
 
 const PERMISSION_CASES: readonly Case[] = [
@@ -360,7 +382,8 @@ describe('the reported windsurf probe', () => {
 
     const doc = read('.codeium/windsurf/mcp_config.json');
     expect(doc.userKey).toBe('SENTINEL');
-    // The server set is canonical's — that is how revocation works.
-    expect(Object.keys(doc.mcpServers as Json)).toEqual(['ctx']);
+    const servers = doc.mcpServers as Json;
+    expect(Object.keys(servers).sort()).toEqual(['ctx', 'my-server']);
+    expect(servers['my-server']).toEqual({ command: 'mine' });
   });
 });

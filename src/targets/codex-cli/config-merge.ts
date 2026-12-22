@@ -12,6 +12,7 @@
  * table is left in place (Codex documents the table form).
  */
 
+import { isToml } from '../../core/generate/left-alone.js';
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
 import { CODEX_CONFIG_TOML } from './constants.js';
 
@@ -42,6 +43,7 @@ export const mergeCodexConfigToml: GeneratedOutputMerger = (
   if (resolvedPath !== CODEX_CONFIG_TOML) return null;
   const base = pending?.content ?? existing;
   if (base === null) return null;
+  if (!isToml(base)) return base;
   const preserved = stripMcpServerTables(base);
   return preserved === '' ? newContent : `${preserved}\n\n${newContent}`;
 };

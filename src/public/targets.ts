@@ -39,6 +39,7 @@ export type {
 } from '../targets/catalog/target-descriptor.js';
 
 export type { TargetCapabilities, TargetGenerators } from '../targets/catalog/target.interface.js';
+export type { OwnedEntryLedger } from '../core/generate/keyed-entry-ownership.js';
 
 function copyCapabilities(capabilities: TargetCapabilities): TargetCapabilities {
   return Object.freeze({ ...capabilities }) as TargetCapabilities;

@@ -2,6 +2,7 @@ import type { TargetPathContract } from './types.js';
 
 export const deepagentsCliContract: TargetPathContract = {
   generated: [
+    '.deepagents/.agentsmesh-hook-ownership.json',
     '.deepagents/AGENTS.md',
     '.deepagents/agents/code-reviewer/AGENTS.md',
     '.deepagents/agents/researcher/AGENTS.md',

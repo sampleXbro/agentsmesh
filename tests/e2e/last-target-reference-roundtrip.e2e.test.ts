@@ -134,7 +134,8 @@ describe('last target markdown reference round trips', () => {
     const generatedAgents = readFileSync(agentsPath, 'utf-8');
     expect(generatedAgents).toContain('./AGENTS.md');
     expect(generatedAgents).toContain('./rules/typescript.md');
-    expect(generatedAgents).toContain('./commands/review.md');
+    // The commands feature is off, so the link stays on the canonical file.
+    expect(generatedAgents).toContain('Command: ../.agentsmesh/commands/review.md.');
     expect(generatedAgents).toContain('./skills/api-gen/SKILL.md');
     expect(generatedAgents).toContain('docs/some-doc.md');
 

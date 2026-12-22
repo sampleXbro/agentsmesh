@@ -91,7 +91,6 @@ export const globalLayout: TargetLayout = {
   },
   rewriteGeneratedPath(path) {
     if (path === ANTIGRAVITY_HOOKS_FILE) return ANTIGRAVITY_GLOBAL_HOOKS_FILE;
-    if (path === ANTIGRAVITY_RULES_ROOT) return ANTIGRAVITY_GLOBAL_ROOT;
     if (path.startsWith(`${ANTIGRAVITY_RULES_DIR}/`)) {
       return ANTIGRAVITY_GLOBAL_RULES_DIR + path.slice(ANTIGRAVITY_RULES_DIR.length);
     }

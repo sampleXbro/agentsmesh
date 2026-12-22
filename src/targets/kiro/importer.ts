@@ -1,6 +1,6 @@
-import { AB_HOOKS, AB_ROOT_RULE, AB_RULES } from '../../core/canonical-paths.js';
-import { basename, join, relative } from 'node:path';
-import type { Hooks, ImportResult } from '../../core/types.js';
+import { AB_ROOT_RULE, AB_RULES } from '../../core/canonical-paths.js';
+import { basename, join } from 'node:path';
+import type { ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createImportReferenceNormalizer } from '../../core/reference/import-rewriter.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
@@ -8,21 +8,14 @@ import { importFileDirectory } from '../import/import-orchestrator.js';
 import { runDescriptorImport } from '../import/descriptor-import-runner.js';
 import { serializeImportedRuleWithFallback } from '../import/import-metadata.js';
 import { toGlobsArray } from '../import/shared-import-helpers.js';
-import {
-  mkdirp,
-  readDirRecursiveNoSymlinks,
-  readFileSafe,
-  writeFileAtomic,
-} from '../../utils/filesystem/fs.js';
-import { logger } from '../../utils/output/logger.js';
+import { readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { parseFrontmatter } from '../../utils/text/markdown.js';
-import { parseKiroHookFile, serializeCanonicalHooks } from './hook-format.js';
+import { importKiroHooks } from './hooks-import.js';
 import { importKiroAgentPermissions, importKiroGlobalPermissions } from './permissions-import.js';
 import {
   KIRO_TARGET,
   KIRO_AGENTS_MD,
   KIRO_GLOBAL_STEERING_AGENTS_MD,
-  KIRO_HOOKS_DIR,
   KIRO_STEERING_DIR,
   KIRO_SKILLS_DIR,
 } from './constants.js';
@@ -107,33 +100,6 @@ async function importNonRootRules(
   );
 }
 
-/** Kiro hooks live in `.json` files with a custom JSON schema; not declarable through the runner. */
-async function importHooks(projectRoot: string, results: ImportResult[]): Promise<void> {
-  const hooks: Hooks = {};
-  for (const absPath of await readDirRecursiveNoSymlinks(join(projectRoot, KIRO_HOOKS_DIR))) {
-    if (!absPath.endsWith('.json')) continue;
-    const file = relative(projectRoot, absPath).replaceAll('\\', '/');
-    const entries = parseKiroHookFile((await readFileSafe(absPath)) ?? '', (index) => {
-      logger.warn(
-        `Skipping ${file} hooks[${index}]: canonical hooks cannot preserve Kiro confirmation.`,
-      );
-    });
-    for (const { event, entry } of entries) {
-      (hooks[event] ??= []).push(entry);
-    }
-  }
-  if (Object.keys(hooks).length === 0) return;
-  const destPath = join(projectRoot, AB_HOOKS);
-  await mkdirp(join(projectRoot, '.agentsmesh'));
-  await writeFileAtomic(destPath, serializeCanonicalHooks(hooks));
-  results.push({
-    fromTool: KIRO_TARGET,
-    fromPath: join(projectRoot, KIRO_HOOKS_DIR),
-    toPath: AB_HOOKS,
-    feature: 'hooks',
-  });
-}
-
 export async function importFromKiro(
   projectRoot: string,
   options: { scope?: TargetLayoutScope } = {},
@@ -147,6 +113,6 @@ export async function importFromKiro(
   await importEmbeddedSkills(projectRoot, KIRO_SKILLS_DIR, KIRO_TARGET, results, normalize);
   if (scope === 'global') await importKiroGlobalPermissions(projectRoot, results);
   else await importKiroAgentPermissions(projectRoot, results);
-  await importHooks(projectRoot, results);
+  await importKiroHooks(projectRoot, results);
   return results;
 }

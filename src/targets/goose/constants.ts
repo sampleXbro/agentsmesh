@@ -4,11 +4,11 @@
  * Goose is an open-source AI coding agent by Block (goose-docs.ai).
  *
  *   - **Project config**: `.goosehints` at project root + `.agents/skills/`
- *   - **Global config**: `~/.config/goose/` (.goosehints, .gooseignore)
+ *   - **Global config**: `~/.config/goose/` (.goosehints, config.yaml, permission.yaml)
  *
  * Goose natively reads `.goosehints` (and `AGENTS.md`) for project-level
- * instructions, `.gooseignore` for file exclusion, and `.agents/skills/`
- * for skill bundles. MCP servers land in the plugin `.mcp.json` at project scope
+ * instructions and `.agents/skills/` for skill bundles. `.gooseignore` is
+ * retired and only imported. MCP servers land in the plugin `.mcp.json` at project scope
  * and in the `config.yaml` `extensions` block globally.
  * Lifecycle hooks follow the Open Plugin Specification: a `hooks/hooks.json`
  * inside a plugin dir under `.agents/plugins/<name>/` (auto-discovered in both

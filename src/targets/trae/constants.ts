@@ -56,5 +56,7 @@ export const TRAE_HOOKS_FILE = `${TRAE_DIR}/hooks.json`;
 /** International global hooks use the same path relative to home; CN is import-only. */
 export const TRAE_GLOBAL_HOOKS_FILE = '.trae/hooks.json';
 export const TRAE_LEGACY_GLOBAL_HOOKS_FILE = '.trae-cn/hooks.json';
+/** Which matcher groups in the hooks file agentsmesh wrote. */
+export const TRAE_HOOK_OWNERSHIP = `${TRAE_DIR}/.agentsmesh-hook-ownership.json`;
 
 // Canonical paths (reference only)

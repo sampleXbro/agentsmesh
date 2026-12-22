@@ -87,8 +87,8 @@ own description:
 > Think of AGENTS.md as a README for agents: a dedicated, predictable place to provide the context and instructions to help AI coding agents work on your project.
 
 There are no required fields. It is plain Markdown, and the nearest file to the edited one wins.
-That is the whole contract, and for what it covers it works: of the 33 tools AgentsMesh generates
-for, 17 read a root `AGENTS.md`, and Claude Code now makes 18.
+That is the whole contract, and for what it covers it works: many
+of the tools AgentsMesh generates for read a root `AGENTS.md`, and Claude Code now does too.
 
 Rules were always the easy part.
 
@@ -123,16 +123,9 @@ A shared directory is frequently described as settled. It is not.
 
 ## How fragmented the rest really is
 
-Measured across the 33 tools AgentsMesh supports, counting only native support:
-
-| Feature | Tools with native support |
-|---|---|
-| Rules | 33 of 33 |
-| Skills | 31 of 33 |
-| MCP servers | 27 of 33 |
-| Subagents | 21 of 33 |
-| Hooks | 18 of 33 |
-| Permissions | 11 of 33 |
+Every tool AgentsMesh supports reads rules natively, and nearly all of them read skills. After that,
+native support drops with each feature: MCP servers, then subagents, then hooks, then permissions.
+The [supported tools matrix](../../reference/supported-tools/) shows it tool by tool.
 
 Permissions are the clearest case. Claude Code has a real allow and deny model; most tools have
 something weaker, something differently shaped, or nothing at all. There is no portable way to say

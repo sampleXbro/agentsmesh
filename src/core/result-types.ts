@@ -14,6 +14,17 @@ export interface GenerateResult {
   skipReason?: string;
   /** What the user should know about this output; the output is still written. */
   notices?: string[];
+  /**
+   * After the run the file holds nothing agentsmesh wrote: only old entries were
+   * taken out, or the user's own copies do. The lock does not list it as an output.
+   */
+  isCleanup?: boolean;
+  /**
+   * Map entries this run wrote into a file the user also owns: container key
+   * (`mcpServers`) to entry names. Recorded in the lock, so a later run removes
+   * only these.
+   */
+  ownedEntries?: Record<string, string[]>;
 }
 
 /** Result of importing from a tool */

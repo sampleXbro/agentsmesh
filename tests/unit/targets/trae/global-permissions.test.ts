@@ -197,6 +197,79 @@ describe('generateTraeGlobalPermissions', () => {
     expect(results).toHaveLength(0);
   });
 
+  const guarded: Permissions = { allow: ['Edit(./src)', 'mcp__a__b'], deny: ['Bash(rm:*)'] };
+  const inProfile = (approval: unknown): unknown => ({
+    customProfiles: { defaultCustomProfile: { approval } },
+  });
+  const wrongValue = (key: string): string =>
+    `TRAE ~/.trae/permission/global.json has a ${key} value agentsmesh cannot add rules to, so canonical permissions are not written. Fix it, then generate again.`;
+
+  it.each([
+    [
+      '{ // mine\n}',
+      'TRAE ~/.trae/permission/global.json is not valid JSON, so canonical permissions are not written. Fix it, then generate again.',
+    ],
+    [{ customProfiles: [] }, wrongValue('customProfiles')],
+    [{ customProfiles: { defaultCustomProfile: 'x' } }, wrongValue('defaultCustomProfile')],
+    [inProfile([]), wrongValue('approval')],
+    [inProfile({ commandRules: [{ x: 1 }] }), wrongValue('commandRules')],
+    [inProfile({ mcpRules: 'x' }), wrongValue('mcpRules')],
+    [{ resourceAuthorization: true }, wrongValue('resourceAuthorization')],
+    [{ resourceAuthorization: { filesystem: [] } }, wrongValue('filesystem')],
+    [{ resourceAuthorization: { filesystem: { readWrite: '/a' } } }, wrongValue('readWrite')],
+  ])('reports a file it cannot add rules to: %j', async (native, skipReason) => {
+    const content = typeof native === 'string' ? native : JSON.stringify(native);
+    const projectRoot = setup({ [TRAE_GLOBAL_PERMISSIONS_FILE]: content });
+    expect(await generateTraeGlobalPermissions(canonical(guarded), projectRoot, FEATURES)).toEqual([
+      {
+        target: 'trae',
+        path: TRAE_GLOBAL_PERMISSIONS_FILE,
+        content,
+        status: 'skipped',
+        skipReason,
+      },
+    ]);
+  });
+
+  it.each([
+    ['canonical has nothing for the file', '{ broken', { allow: ['Grep'], deny: [] }],
+    ['the wrong value is one it does not write', '{"resourceAuthorization":1}', null],
+  ])('does not report when %s', async (_label, content, permissions) => {
+    const projectRoot = setup({ [TRAE_GLOBAL_PERMISSIONS_FILE]: content });
+    const results = await generateTraeGlobalPermissions(
+      canonical(permissions ?? { allow: ['Bash(ls)'], deny: [] }),
+      projectRoot,
+      FEATURES,
+    );
+    expect(results.map(({ status }) => status)).toEqual(permissions ? [] : ['updated']);
+  });
+
+  it('writes into a blank file, a null value, and keeps grants that are no text', async () => {
+    for (const [native, readWrite] of [
+      [' ', ['./src']],
+      [{ customProfiles: null, resourceAuthorization: null }, ['./src']],
+      [
+        { resourceAuthorization: { filesystem: { readWrite: ['/a', { path: '/b' }] } } },
+        ['/a', { path: '/b' }, './src'],
+      ],
+    ] as const) {
+      const content = typeof native === 'string' ? native : JSON.stringify(native);
+      const projectRoot = setup({ [TRAE_GLOBAL_PERMISSIONS_FILE]: content });
+      const [file] = await generateTraeGlobalPermissions(canonical(guarded), projectRoot, FEATURES);
+      expect(JSON.parse(file!.content)).toEqual({
+        customProfiles: {
+          defaultCustomProfile: {
+            approval: {
+              commandRules: { 'rm *': { approval: 'deny' } },
+              mcpRules: { a__b: { approval: 'allow' } },
+            },
+          },
+        },
+        resourceAuthorization: { filesystem: { readWrite } },
+      });
+    }
+  });
+
   it('emits nothing when there is nothing to write or clear', async () => {
     const projectRoot = setup();
     expect(await generateTraeGlobalPermissions(canonical(null), projectRoot, FEATURES)).toEqual([]);

@@ -42,7 +42,8 @@ import {
 import { lintRules } from './linter.js';
 import { lintHooks, lintIgnore } from './lint.js';
 import { buildOpencodeImportPaths } from '../../core/reference/import-map-builders.js';
-import { emitOpenCodeConfig, mergeOpenCodeSettings } from './scoped-settings.js';
+import { emitOpenCodeConfig } from './scoped-settings.js';
+import { mergeOpenCodeSettings } from './settings-merge.js';
 import { codeConfigPaths } from './config-format.js';
 import { capabilities, globalLayout, project } from './layout.js';
 

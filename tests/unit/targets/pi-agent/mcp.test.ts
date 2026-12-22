@@ -25,7 +25,7 @@ const canonical: CanonicalFiles = {
     mcpServers: {
       repo: { type: 'stdio', command: 'node', args: ['--version'], env: { EXAMPLE: 'value' } },
       http: {
-        type: 'url',
+        type: 'http',
         url: 'https://example.test/mcp',
         headers: { 'X-Example': 'test' },
         env: {},

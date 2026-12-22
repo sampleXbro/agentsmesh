@@ -76,7 +76,7 @@ describe('Rovo permissions diagnostics', () => {
 
   it('warns only about unrepresentable global permission rules', () => {
     const supported = makeCanonical({
-      permissions: { allow: ['Grep'], ask: [' Bash(pwd:*) '], deny: ['Bash'] },
+      permissions: { allow: ['Grep'], ask: [' Bash(pwd:*) '], deny: ['Bash(rm:*)'] },
     });
     expect(lintPermissions(supported, { scope: 'global' })).toEqual([]);
     expect(
@@ -85,7 +85,7 @@ describe('Rovo permissions diagnostics', () => {
           ...supported,
           permissions: {
             ...supported.permissions,
-            deny: ['Bash', 'Bash(git * status)', 'Read(./docs/*)'],
+            deny: ['Bash(rm:*)', 'Bash(git * status)', 'Read(./docs/*)'],
           },
         },
         { scope: 'global' },
@@ -95,5 +95,21 @@ describe('Rovo permissions diagnostics', () => {
         message: expect.stringContaining('Bash(git * status), Read(./docs/*)'),
       }),
     ]);
+  });
+
+  it('names the rules a Bash deny blocks, in global scope only', () => {
+    const canonical = makeCanonical({
+      permissions: { allow: ['Bash(pwd)', 'Read'], ask: ['Bash(git push:*)'], deny: ['Bash'] },
+    });
+    expect(lintPermissions(canonical, { scope: 'global' })).toEqual([
+      {
+        level: 'warning',
+        file: '.agentsmesh/permissions.yaml',
+        target: 'rovodev',
+        message:
+          'Rovo Dev does not get these permission rules, because a Bash deny already blocks them: Bash(pwd), Bash(git push:*).',
+      },
+    ]);
+    expect(lintPermissions(canonical, { scope: 'project' })).toHaveLength(1);
   });
 });

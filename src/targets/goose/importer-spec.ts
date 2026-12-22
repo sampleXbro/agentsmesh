@@ -5,7 +5,7 @@
  * runner (`runDescriptorImport`) walks these specs per scope:
  *   - rules  → `.goosehints` (project) / global `.goosehints`
  *   - mcp    → plugin `.mcp.json` (project) / global `config.yaml` extensions
- *   - ignore → `.gooseignore` (project) / global `.gooseignore`
+ *   - ignore → `.gooseignore` (project) / global `.gooseignore` (retired, import only)
  */
 
 import { AB_IGNORE, AB_RULES } from '../../core/canonical-paths.js';

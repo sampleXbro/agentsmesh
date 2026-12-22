@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { isRecord } from '../../utils/types/guards.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
+import { claimEntries, mergeOwnedEntries } from '../../core/generate/keyed-entry-ownership.js';
 import { writeMcpWithMerge } from '../import/mcp-merge.js';
 import { toStringArray, toStringRecord } from '../import/shared-import-helpers.js';
 import { createWarning } from '../../core/lint/shared/helpers.js';
@@ -58,33 +59,35 @@ export function lintMcp(canonical: CanonicalFiles): LintDiagnostic[] {
   });
 }
 
-export const mergePiMcp: GeneratedOutputMerger = (existing, pending, incoming, path) => {
+/** Keeps the user's extra keys, but never carries OAuth or headers to a changed endpoint. */
+function mergePiServer(before: unknown, after: unknown): Record<string, unknown> {
+  const current = record(before);
+  const server = record(after);
+  const sameEndpoint =
+    typeof server.url === 'string'
+      ? current.url === server.url
+      : current.command === server.command &&
+        JSON.stringify(toStringArray(current.args)) === JSON.stringify(server.args);
+  if (sameEndpoint) return { ...current, ...server };
+  return typeof current.enabled === 'boolean' ? { enabled: current.enabled, ...server } : server;
+}
+
+export const mergePiMcp: GeneratedOutputMerger = (existing, pending, incoming, path, ledger) => {
   if (path !== PI_AGENT_MCP_FILE && path !== PI_AGENT_GLOBAL_MCP_FILE) return null;
+  const servers = decode(incoming)?.mcpServers;
   const raw = pending?.content ?? existing;
-  if (!raw?.trim()) return null;
-  const base = decode(raw);
-  if (!base) return raw;
-  const next = decode(incoming);
-  if (!next) return raw;
-  // Names not in the projection may be hand-maintained. Leave them in the
-  // sidecar, and do not carry OAuth/headers to a changed endpoint.
-  const servers = { ...record(base.mcpServers) };
-  for (const [name, value] of Object.entries(record(next.mcpServers))) {
-    const current = record(servers[name]);
-    const server = record(value);
-    const sameEndpoint =
-      typeof server.url === 'string'
-        ? current.url === server.url
-        : current.command === server.command &&
-          JSON.stringify(toStringArray(current.args)) === JSON.stringify(server.args);
-    const preserved = sameEndpoint
-      ? current
-      : typeof current.enabled === 'boolean'
-        ? { enabled: current.enabled }
-        : {};
-    servers[name] = { ...preserved, ...server };
-  }
-  return JSON.stringify({ ...base, mcpServers: servers }, null, 2);
+  if (!isRecord(servers)) return raw ?? incoming;
+  const base = raw?.trim() ? decode(raw) : {};
+  claimEntries(ledger, 'mcpServers', servers, base === null ? 'left-alone' : 'merged');
+  if (!raw?.trim()) return incoming;
+  if (base === null) return raw;
+  const merged = mergeOwnedEntries(
+    record(base.mcpServers),
+    servers,
+    ledger?.previous('mcpServers'),
+    mergePiServer,
+  );
+  return JSON.stringify({ ...base, mcpServers: merged }, null, 2);
 };
 
 export async function importPiMcp(
@@ -104,7 +107,7 @@ export async function importPiMcp(
       imported.push([
         name,
         {
-          type: 'url',
+          type: 'http',
           url: server.url,
           headers: toStringRecord(server.headers),
           env: {},

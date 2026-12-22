@@ -80,4 +80,4 @@ export function generateMcp(canonical: CanonicalFiles): TraeOutput[] {
 
 export const generateIgnore = ignoreOutput(TRAE_IGNORE);
 
-export { generateTraeHooks as generateHooks } from './hooks.js';
+export { generateTraeHooks as generateHooks } from './hooks-format.js';

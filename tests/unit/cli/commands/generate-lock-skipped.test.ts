@@ -23,7 +23,7 @@ interface Run {
 
 function run({ outputs = {}, skipped = {}, leftOut }: Run): Promise<boolean> {
   return writeLockFile(
-    { canonicalDir, configDir },
+    { canonicalDir, configDir, rootBase: configDir },
     [],
     outputs,
     leftOut !== undefined,

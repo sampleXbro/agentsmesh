@@ -27,11 +27,7 @@ import {
   WINDSURF_MCP_EXAMPLE_FILE,
   WINDSURF_MCP_CONFIG_FILE,
 } from '../../../src/targets/windsurf/constants.js';
-import {
-  parseKiroHookFile,
-  generateKiroHooks,
-  serializeCanonicalHooks,
-} from '../../../src/targets/kiro/hook-format.js';
+import { parseKiroHookFile, generateKiroHooks } from '../../../src/targets/kiro/hook-format.js';
 import type { ImportResult, Hooks } from '../../../src/core/types.js';
 
 let TEST_DIR: string;
@@ -554,26 +550,26 @@ describe('importWindsurfMcp — candidate fallback', () => {
 // ---------------------------------------------------------------------------
 
 describe('parseKiroHookFile — guard branches', () => {
-  it('returns no entries for invalid JSON', () => {
-    expect(parseKiroHookFile('{not json')).toEqual([]);
+  it('returns null for invalid JSON', () => {
+    expect(parseKiroHookFile('{not json')).toBeNull();
   });
 
-  it('returns no entries for non-object JSON value', () => {
-    expect(parseKiroHookFile('"a string"')).toEqual([]);
-    expect(parseKiroHookFile('null')).toEqual([]);
-    expect(parseKiroHookFile('42')).toEqual([]);
+  it('returns null for non-object JSON value', () => {
+    expect(parseKiroHookFile('"a string"')).toBeNull();
+    expect(parseKiroHookFile('null')).toBeNull();
+    expect(parseKiroHookFile('42')).toBeNull();
   });
 
-  it('returns no entries for array JSON value', () => {
-    expect(parseKiroHookFile('[1,2,3]')).toEqual([]);
+  it('returns null for array JSON value', () => {
+    expect(parseKiroHookFile('[1,2,3]')).toBeNull();
   });
 
-  it('returns no entries when hooks array is missing', () => {
-    expect(parseKiroHookFile(JSON.stringify({ version: 'v1' }))).toEqual([]);
+  it('returns null when hooks array is missing', () => {
+    expect(parseKiroHookFile(JSON.stringify({ version: 'v1' }))).toBeNull();
   });
 
   it('returns no entries when hooks array is empty', () => {
-    expect(parseKiroHookFile(JSON.stringify({ version: 'v1', hooks: [] }))).toEqual([]);
+    expect(parseKiroHookFile(JSON.stringify({ version: 'v1', hooks: [] }))?.entries).toEqual([]);
   });
 
   it('returns no entries when hooks[0].trigger is not a string', () => {
@@ -583,7 +579,7 @@ describe('parseKiroHookFile — guard branches', () => {
           version: 'v1',
           hooks: [{ trigger: 42, action: { type: 'command', command: 'x' } }],
         }),
-      ),
+      )?.entries,
     ).toEqual([]);
   });
 
@@ -594,7 +590,7 @@ describe('parseKiroHookFile — guard branches', () => {
           version: 'v1',
           hooks: [{ trigger: 'UnknownEvent', action: { type: 'command', command: 'x' } }],
         }),
-      ),
+      )?.entries,
     ).toEqual([]);
   });
 
@@ -605,7 +601,7 @@ describe('parseKiroHookFile — guard branches', () => {
           version: 'v1',
           hooks: [{ trigger: 'PreToolUse', matcher: 'write', action: { type: 'agent' } }],
         }),
-      ),
+      )?.entries,
     ).toEqual([]);
   });
 
@@ -616,7 +612,7 @@ describe('parseKiroHookFile — guard branches', () => {
           version: 'v1',
           hooks: [{ trigger: 'PreToolUse', matcher: 'write', action: { type: 'command' } }],
         }),
-      ),
+      )?.entries,
     ).toEqual([]);
   });
 
@@ -629,7 +625,7 @@ describe('parseKiroHookFile — guard branches', () => {
             { trigger: 'PreToolUse', matcher: 'write', action: { type: 'unknown', command: 'x' } },
           ],
         }),
-      ),
+      )?.entries,
     ).toEqual([]);
   });
 
@@ -640,7 +636,7 @@ describe('parseKiroHookFile — guard branches', () => {
         hooks: [{ trigger: 'Stop', action: { type: 'command', command: 'cleanup' } }],
       }),
     );
-    expect(result).toEqual([
+    expect(result?.entries).toEqual([
       {
         event: 'Stop',
         entry: { matcher: '*', command: 'cleanup', type: 'command' },
@@ -657,9 +653,9 @@ describe('parseKiroHookFile — guard branches', () => {
         ],
       }),
     );
-    expect(result[0]?.event).toBe('PreToolUse');
-    expect(result[0]?.entry.type).toBe('prompt');
-    expect(result[0]?.entry.matcher).toBe('Write');
+    expect(result?.entries[0]?.event).toBe('PreToolUse');
+    expect(result?.entries[0]?.entry.type).toBe('prompt');
+    expect(result?.entries[0]?.entry.matcher).toBe('Write');
   });
 
   it('parses command action into command-type canonical entry', () => {
@@ -671,10 +667,10 @@ describe('parseKiroHookFile — guard branches', () => {
         ],
       }),
     );
-    expect(result[0]?.event).toBe('PostToolUse');
-    expect(result[0]?.entry.type).toBe('command');
-    expect(result[0]?.entry.command).toBe('fmt');
-    expect(result[0]?.entry.matcher).toBe('Edit');
+    expect(result?.entries[0]?.event).toBe('PostToolUse');
+    expect(result?.entries[0]?.entry.type).toBe('command');
+    expect(result?.entries[0]?.entry.command).toBe('fmt');
+    expect(result?.entries[0]?.entry.matcher).toBe('Edit');
   });
 });
 
@@ -735,14 +731,5 @@ describe('generateKiroHooks — branches', () => {
     expect(out).toHaveLength(1);
     const parsed = JSON.parse(out[0]!.content) as { hooks: Array<{ matcher?: string }> };
     expect(parsed.hooks[0]).not.toHaveProperty('matcher');
-  });
-
-  it('serializeCanonicalHooks returns trimmed YAML', () => {
-    const hooks: Hooks = {
-      PreToolUse: [{ matcher: 'Write', command: 'echo hi', type: 'command' }],
-    };
-    const yaml = serializeCanonicalHooks(hooks);
-    expect(yaml.endsWith('\n')).toBe(false);
-    expect(yaml).toContain('PreToolUse');
   });
 });

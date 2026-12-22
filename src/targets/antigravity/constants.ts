@@ -24,12 +24,19 @@ export const ANTIGRAVITY_IGNORE_FILE = '.antigravityignore';
 export const ANTIGRAVITY_HOOKS_FILE = `${ANTIGRAVITY_DIR}/hooks.json`;
 export const ANTIGRAVITY_GLOBAL_HOOKS_FILE = '.gemini/config/hooks.json';
 
-// The config variant is native to Antigravity and avoids writing the same file
-// as Gemini CLI when both targets are enabled globally.
-export const ANTIGRAVITY_GLOBAL_ROOT = '.gemini/config/GEMINI.md';
-export const ANTIGRAVITY_GLOBAL_ROOT_LEGACY = '.gemini/GEMINI.md';
 export const ANTIGRAVITY_GLOBAL_SKILLS_DIR = '.gemini/config/skills';
 export const ANTIGRAVITY_GLOBAL_RULES_DIR = '.gemini/config/rules';
+/** The IDE does not load `.gemini/config/GEMINI.md`; the App, the CLI and the IDE all load this folder. */
+export const ANTIGRAVITY_GLOBAL_ROOT = `${ANTIGRAVITY_GLOBAL_RULES_DIR}/general.md`;
+export const ANTIGRAVITY_GLOBAL_CONFIG_ROOT = '.gemini/config/GEMINI.md';
+/** Gemini CLI's own root file, which Antigravity also loads. */
+export const ANTIGRAVITY_GLOBAL_SHARED_ROOT = '.gemini/GEMINI.md';
+/** Every root agentsmesh reads, in order. Only the first is written. */
+export const ANTIGRAVITY_GLOBAL_ROOTS = [
+  ANTIGRAVITY_GLOBAL_ROOT,
+  ANTIGRAVITY_GLOBAL_CONFIG_ROOT,
+  ANTIGRAVITY_GLOBAL_SHARED_ROOT,
+] as const;
 export const ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR = '.gemini/config/global_workflows';
 export const ANTIGRAVITY_GLOBAL_WORKFLOWS_DIR_LEGACY = '.gemini/antigravity/global_workflows';
 /** Global subagents, one directory per agent holding `agent.md`. */

@@ -455,25 +455,25 @@ describe('generateMcp (opencode)', () => {
     expect(parsed.mcp.remote.headers).toEqual({ Authorization: 'Bearer token' });
   });
 
-  it('includes description when present', () => {
+  // https://opencode.ai/config.json: additionalProperties is false and has no `description`.
+  it('mcp entry has no description key', () => {
+    const description = 'For people only';
     const canonical = makeCanonical({
       mcp: {
         mcpServers: {
-          fs: {
-            type: 'stdio',
-            command: 'node',
-            args: ['fs.js'],
-            env: {},
-            description: 'Filesystem server',
-          },
+          fs: { type: 'stdio', command: 'node', args: ['fs.js'], env: {}, description },
+          web: { type: 'http', url: 'https://x.test/mcp', headers: {}, env: {}, description },
         },
       },
     });
     const results = generateMcp(canonical);
-    const parsed = JSON.parse(results[0].content) as {
-      mcp: Record<string, Record<string, unknown>>;
-    };
-    expect(parsed.mcp.fs.description).toBe('Filesystem server');
+    expect(results).toHaveLength(1);
+    expect(JSON.parse(results[0].content)).toEqual({
+      mcp: {
+        fs: { type: 'local', command: ['node', 'fs.js'] },
+        web: { type: 'remote', url: 'https://x.test/mcp' },
+      },
+    });
   });
 
   it('returns empty array when mcp is null', () => {

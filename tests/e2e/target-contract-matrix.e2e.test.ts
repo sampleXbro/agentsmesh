@@ -284,7 +284,7 @@ describe('target contract matrix', () => {
       expect(read(dir, '.cline/hooks/PostToolUse.cjs')).toContain(
         '"command":"prettier --write $FILE_PATH"',
       );
-      expect(read(dir, '.cline/mcp.json')).toContain('"mcpServers"');
+      expect(existsSync(join(dir, '.cline/mcp.json'))).toBe(false);
     }
   });
 

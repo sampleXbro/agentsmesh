@@ -7,7 +7,10 @@
  */
 
 import { sep } from 'node:path';
+import type { ValidatedConfig } from '../../config/core/schema.js';
+import type { TargetLayoutScope } from '../../targets/catalog/target-descriptor.js';
 import type { CanonicalFiles } from '../types.js';
+import { buildOutputSourceMap } from './output-source-map.js';
 
 const PACK_MARKERS: readonly string[] = [
   `${sep}.agentsmesh${sep}packs${sep}`,
@@ -36,6 +39,27 @@ export function buildPackOriginatedKeys(canonical: CanonicalFiles): ReadonlySet<
     if (isUnderPacks(skill.source)) keys.add(`skills/${skill.name}`);
   }
   return keys;
+}
+
+/** Generated files of `targets` that come from a pack, wherever each target puts them. */
+export function buildPackOutputPaths(
+  canonical: CanonicalFiles,
+  config: ValidatedConfig,
+  targets: readonly string[],
+  scope: TargetLayoutScope,
+): ReadonlySet<string> {
+  const fromPacks: CanonicalFiles = {
+    ...canonical,
+    rules: canonical.rules.filter(({ source }) => isUnderPacks(source)),
+    commands: canonical.commands.filter(({ source }) => isUnderPacks(source)),
+    agents: canonical.agents.filter(({ source }) => isUnderPacks(source)),
+    skills: canonical.skills.filter(({ source }) => isUnderPacks(source)),
+  };
+  return new Set(
+    targets.flatMap((target) => [
+      ...buildOutputSourceMap(target, fromPacks, config, scope, targets).keys(),
+    ]),
+  );
 }
 
 function ruleNameFromSource(source: string): string {

@@ -1,13 +1,12 @@
-/**
- * Cline MCP server mapping helpers — converts Cline MCP settings to canonical format.
- */
+/** Maps MCP servers between Cline's settings files and the canonical format. */
 
 import { AB_MCP } from '../../core/canonical-paths.js';
 import { join } from 'node:path';
 import type { ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import type { McpServer } from '../../core/types.js';
-import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
+import { readFileSafe } from '../../utils/filesystem/fs.js';
+import { writeMcpWithMerge } from '../import/mcp-merge.js';
 import {
   CLINE_TARGET,
   CLINE_MCP_SETTINGS,
@@ -22,6 +21,21 @@ function toStringRecord(raw: unknown): Record<string, string> {
   return Object.fromEntries(
     Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
   );
+}
+
+/** Cline requires the exact camel-case name for Streamable HTTP. */
+function clineTransport(canonicalType: string): string {
+  return canonicalType === 'sse' ? 'sse' : 'streamableHttp';
+}
+
+export function mapCanonicalServerToCline(server: McpServer): Record<string, unknown> {
+  const description = server.description === undefined ? {} : { description: server.description };
+  if ('url' in server) {
+    const { url, headers } = server;
+    return { ...description, type: clineTransport(server.type), url, headers };
+  }
+  const { command, args, env } = server;
+  return { ...description, type: 'stdio', command, args, env };
 }
 
 export function mapClineServerToCanonical(raw: unknown): McpServer | null {
@@ -47,13 +61,11 @@ export function mapClineServerToCanonical(raw: unknown): McpServer | null {
     };
   }
 
-  // URL/HTTP/SSE servers carry a `url` and no `command`. Without this branch a
-  // generate -> re-import round-trip through Cline silently drops every remote
-  // MCP server (cline's generator emits canonical url servers verbatim).
+  // Cline reads a url server without a type as SSE.
   if (typeof obj.url === 'string') {
     return {
       ...(description !== undefined && { description }),
-      type: (transport ?? transportType ?? 'sse') === 'sse' ? 'sse' : 'url',
+      type: (transport ?? transportType ?? 'sse') === 'sse' ? 'sse' : 'http',
       url: obj.url,
       headers: toStringRecord(obj.headers),
       env,
@@ -68,9 +80,7 @@ export async function importClineMcp(
   results: ImportResult[],
   scope: TargetLayoutScope = 'project',
 ): Promise<void> {
-  // Primary path first, then legacy filenames (including the old
-  // agentsmesh-generated `.cline/cline_mcp_settings.json` name) as fallbacks
-  // so existing repos still import correctly after the filename fix.
+  // Cline reads no project file; these are the names earlier agentsmesh versions wrote.
   const candidates =
     scope === 'global'
       ? [CLINE_GLOBAL_MCP_SETTINGS]
@@ -110,8 +120,7 @@ export async function importClineMcp(
       if (server) mcpServers[n] = server;
     }
     if (Object.keys(mcpServers).length > 0) {
-      await mkdirp(join(projectRoot, '.agentsmesh'));
-      await writeFileAtomic(join(projectRoot, AB_MCP), JSON.stringify({ mcpServers }, null, 2));
+      await writeMcpWithMerge(projectRoot, AB_MCP, mcpServers);
       results.push({
         fromTool: CLINE_TARGET,
         fromPath: sourcePath,

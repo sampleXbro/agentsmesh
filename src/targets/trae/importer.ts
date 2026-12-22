@@ -20,7 +20,7 @@ import {
   TRAE_GLOBAL_SKILLS_DIR,
 } from './constants.js';
 import { descriptor } from './index.js';
-import { importTraeNativeHooks } from './hooks.js';
+import { importTraeNativeHooks } from './hooks-import.js';
 
 type Normalize = (content: string, sourceFile: string, destinationFile: string) => string;
 

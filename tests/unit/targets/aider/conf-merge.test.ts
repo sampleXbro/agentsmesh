@@ -99,6 +99,16 @@ describe('mergeAiderConf', () => {
     expect(mergeAiderConf('read: [broken', READ)).toBe('read: [broken');
   });
 
+  it('writes below a file of comments, and gives that file back when its keys go', () => {
+    const comments = '# model: sonnet\n# read: NOTES.md\n';
+    const filled = mergeAiderConf(comments, FULL);
+
+    expect(filled.startsWith(`${comments}\nread:\n`)).toBe(true);
+    expect(mergeAiderConf(filled, FULL)).toBe(filled);
+    expect(mergeAiderConf(filled, '')).toBe(comments);
+    expect(mergeAiderConf(comments, '')).toBe(comments);
+  });
+
   it('ignores a projection that is not a YAML map', () => {
     expect(parseYaml(mergeAiderConf('model: gpt-4o\n', 'plain scalar'))).toEqual({
       model: 'gpt-4o',

@@ -3,12 +3,14 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { runMatrix } from '../../../../src/cli/commands/matrix.js';
+import { resetRegistry } from '../../../../src/targets/catalog/registry.js';
 
-const TEST_DIR = join(tmpdir(), 'am-matrix-cmd-test');
+const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-matrix-cmd-'));
 
 function setupProject(): void {
   mkdirSync(TEST_DIR, { recursive: true });
@@ -35,7 +37,9 @@ description: "Project rules"
 beforeEach(() => setupProject());
 afterEach(() => {
   vi.unstubAllEnvs();
+  resetRegistry();
   rmSync(TEST_DIR, { recursive: true, force: true });
+  rmSync(`${TEST_DIR}-workspace`, { recursive: true, force: true });
 });
 
 describe('runMatrix', () => {
@@ -69,8 +73,58 @@ describe('runMatrix', () => {
 
   it('rejects unknown targets instead of printing an empty column', async () => {
     await expect(runMatrix({ targets: 'cursor,typo' }, TEST_DIR)).rejects.toThrow(
-      'Unknown target(s) in --targets: typo',
+      new Error('Unknown target(s) in --targets: typo. Available: claude-code, cursor'),
     );
+  });
+
+  it('rejects a real target that this project does not use', async () => {
+    await expect(runMatrix({ targets: 'windsurf' }, TEST_DIR)).rejects.toThrow(
+      new Error('Unknown target(s) in --targets: windsurf. Available: claude-code, cursor'),
+    );
+  });
+
+  it('shows every configured target when --targets has no value', async () => {
+    const all = await runMatrix({}, TEST_DIR);
+    expect(all.data.targets).toEqual(['claude-code', 'cursor']);
+    expect(await runMatrix({ targets: '' }, TEST_DIR)).toEqual(all);
+    expect(await runMatrix({ targets: true }, TEST_DIR)).toEqual(all);
+  });
+
+  describe('with a plugin target', () => {
+    beforeEach(() => {
+      const plugin = join(TEST_DIR, 'plugin');
+      cpSync(join(process.cwd(), 'tests/fixtures/plugins/rich-plugin'), plugin, {
+        recursive: true,
+      });
+      writeFileSync(
+        join(TEST_DIR, 'agentsmesh.yaml'),
+        `version: 1
+targets: [claude-code]
+features: [rules]
+plugins:
+  - id: rich-plugin
+    source: ${pathToFileURL(join(plugin, 'index.js')).href}
+pluginTargets: [rich-plugin]
+`,
+      );
+    });
+
+    it('lists it after the builtin targets', async () => {
+      const { data } = await runMatrix({}, TEST_DIR);
+      expect(data.targets).toEqual(['claude-code', 'rich-plugin']);
+      expect(data.features).toEqual([
+        { name: 'rules', support: { 'claude-code': 'native', 'rich-plugin': 'native' } },
+      ]);
+    });
+
+    it('accepts its id in --targets and offers it for a wrong one', async () => {
+      const { data } = await runMatrix({ targets: 'rich-plugin' }, TEST_DIR);
+      expect(data.targets).toEqual(['rich-plugin']);
+      expect(data.features).toEqual([{ name: 'rules', support: { 'rich-plugin': 'native' } }]);
+      await expect(runMatrix({ targets: 'typo' }, TEST_DIR)).rejects.toThrow(
+        new Error('Unknown target(s) in --targets: typo. Available: claude-code, rich-plugin'),
+      );
+    });
   });
 
   it('returns empty features when features list is empty', async () => {

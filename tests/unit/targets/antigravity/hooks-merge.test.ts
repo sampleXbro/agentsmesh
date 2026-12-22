@@ -9,24 +9,26 @@ import {
   ANTIGRAVITY_MCP_CONFIG,
 } from '../../../../src/targets/antigravity/constants.js';
 
-const OWNED = { PreToolUse: [{ matcher: 'run_command', hooks: [] }] };
+const OWNED = {
+  PreToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: 'echo a' }] }],
+};
 const GENERATED = JSON.stringify({ 'agentsmesh-generated': OWNED });
 
 describe('mergeAntigravityHooksContent', () => {
-  it('keeps the user handlers and replaces the generated event keys', () => {
+  it('replaces its own group and removes only the entries the new content sets to null', () => {
     const base = JSON.stringify({
       'my-hook': { enabled: true, PreToolUse: [{ matcher: '*' }] },
       PreToolUse: [{ matcher: 'stale', hooks: [] }],
-      PostToolUse: [{ matcher: 'gone', hooks: [] }],
+      PostToolUse: [{ matcher: 'not ours', hooks: [] }],
+      'agentsmesh-generated': { Stop: [{ type: 'command', command: 'echo gone' }] },
     });
+    const patch = JSON.stringify({ PreToolUse: null, 'agentsmesh-generated': OWNED });
 
-    const merged = JSON.parse(mergeAntigravityHooksContent(base, GENERATED)!);
-
-    expect(merged['my-hook']).toEqual({ enabled: true, PreToolUse: [{ matcher: '*' }] });
-    expect(merged['agentsmesh-generated']).toEqual(OWNED);
-    expect(merged.PreToolUse).toBeUndefined();
-    // Revocation: an event the run no longer emits is dropped.
-    expect(merged.PostToolUse).toBeUndefined();
+    expect(JSON.parse(mergeAntigravityHooksContent(base, patch)!)).toEqual({
+      'my-hook': { enabled: true, PreToolUse: [{ matcher: '*' }] },
+      PostToolUse: [{ matcher: 'not ours', hooks: [] }],
+      'agentsmesh-generated': OWNED,
+    });
   });
 
   it('preserves disabled flags and revokes an owned group without touching disabled foreign groups', () => {

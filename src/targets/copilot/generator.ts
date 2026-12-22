@@ -17,6 +17,7 @@ import {
   COPILOT_INSTRUCTIONS_DIR,
   COPILOT_SKILLS_DIR,
   COPILOT_AGENTS_DIR,
+  COPILOT_DEFAULT_APPLY_TO_MARKER,
 } from './constants.js';
 import { commandPromptPath, serializeCommandPrompt } from './command-prompt.js';
 
@@ -49,11 +50,14 @@ export function generateRules(
   for (const rule of canonical.rules) {
     if (rule.root) continue;
     if (rule.targets.length > 0 && !rule.targets.includes('copilot')) continue;
-    if (rule.globs.length === 0 && ctx?.scope !== 'global') continue;
+    const isScoped = rule.globs.length > 0;
+    // Every global file is loaded, so a manual rule there would become always-on.
+    if (ctx?.scope === 'global' ? rule.trigger === 'manual' : !isScoped) continue;
     const slug = ruleSlug(rule.source);
     const frontmatter: Record<string, unknown> = {
       description: rule.description || undefined,
-      applyTo: rule.globs.length > 0 ? rule.globs.join(',') : '**',
+      applyTo: isScoped ? rule.globs.join(',') : '**',
+      [COPILOT_DEFAULT_APPLY_TO_MARKER]: isScoped ? undefined : true,
     };
     Object.keys(frontmatter).forEach((k) => {
       if (frontmatter[k] === undefined) delete frontmatter[k];

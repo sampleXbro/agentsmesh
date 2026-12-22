@@ -3,12 +3,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
-import {
-  TRAE_HOOK_OWNERSHIP,
-  emitTraeNativeHooks,
-  generateTraeHooks,
-} from '../../../../src/targets/trae/hooks.js';
-import { TRAE_HOOKS_FILE } from '../../../../src/targets/trae/constants.js';
+import { TRAE_HOOK_OWNERSHIP, TRAE_HOOKS_FILE } from '../../../../src/targets/trae/constants.js';
+import { generateTraeHooks } from '../../../../src/targets/trae/hooks-format.js';
+import { emitTraeNativeHooks } from '../../../../src/targets/trae/hooks.js';
 
 const enabled = new Set(['hooks']);
 const disabled = new Set<string>();
@@ -55,7 +52,7 @@ describe('TRAE native hook files', () => {
         ],
         Stop: [
           { matcher: 'Write', command: 'echo wrong matcher' },
-          { matcher: '*', command: 'echo stopped' },
+          { matcher: '*', command: 'echo stopped', timeout: 1.5 },
         ],
         SessionStart: undefined,
         UnknownEvent: [{ matcher: '*', command: 'echo unknown' }],
@@ -66,7 +63,7 @@ describe('TRAE native hook files', () => {
       hooks: {
         PreToolUse: [nested],
         Notification: [{ hooks: [{ type: 'command', command: 'echo notification' }] }],
-        Stop: [{ hooks: [{ type: 'command', command: 'echo stopped' }] }],
+        Stop: [{ hooks: [{ type: 'command', command: 'echo stopped', timeout: 2 }] }],
       },
     });
   });
@@ -101,8 +98,8 @@ describe('TRAE native hook files', () => {
     });
     for (const file of output) await put(file.path, file.content);
     const revoked = await emitTraeNativeHooks(canonical, root, disabled);
+    expect(revoked.map((file) => file.path)).toEqual([TRAE_HOOKS_FILE]);
     expect(JSON.parse(revoked[0]!.content).hooks.PreToolUse).toEqual([user]);
-    expect(JSON.parse(revoked[1]!.content)).toEqual({});
   });
 
   it.each([
@@ -110,16 +107,6 @@ describe('TRAE native hook files', () => {
     ['non-object document', '[]'],
     ['future document', JSON.stringify({ version: 2 })],
     ['non-object hook collection', JSON.stringify({ hooks: [] })],
-    [
-      'different flat rule',
-      JSON.stringify({ hooks: { Stop: [{ command: 'echo old', type: 'command' }] } }),
-    ],
-    [
-      'flat rule with metadata',
-      JSON.stringify({
-        hooks: { Stop: [{ command: 'echo old', type: 'command', enabled: false }] },
-      }),
-    ],
   ])('does not replace a %s', async (_title, original) => {
     await put(TRAE_HOOKS_FILE, original);
     const output = await emitTraeNativeHooks(canonical, root, enabled);

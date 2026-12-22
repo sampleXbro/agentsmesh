@@ -41,6 +41,9 @@ describe('skipped_outputs map', () => {
     const previous = { 'cline.cjs': CLINE, '.factory/hooks.json': FACTORY };
     expect(nextSkippedOutputs(previous, {}, ['cline'])).toEqual({ 'cline.cjs': CLINE });
     expect(nextSkippedOutputs(previous, {}, [])).toBeUndefined();
+    expect(
+      nextSkippedOutputs(previous, {}, ['cline'], { 'cline.cjs': 'sha256:1' }),
+    ).toBeUndefined();
     expect(nextSkippedOutputs(undefined, { 'a.json': FACTORY }, [])).toEqual({ 'a.json': FACTORY });
   });
 });

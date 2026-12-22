@@ -1,5 +1,6 @@
 import { normalizeTextPayload } from '../../utils/filesystem/fs-text-encoding.js';
 import type { GenerateResult } from '../types.js';
+import { unionOwnedEntries } from './keyed-entry-ownership.js';
 import {
   mergedEmbeddedRulesResult,
   richerAgentsResult,
@@ -21,7 +22,14 @@ function statusRank(status: GenerateResult['status']): number {
 
 function mergeDuplicateMetadata(preferred: GenerateResult, other: GenerateResult): GenerateResult {
   const notices = [...new Set([...(preferred.notices ?? []), ...(other.notices ?? [])])];
-  const merged = notices.length > 0 ? { ...preferred, notices } : preferred;
+  const ownedEntries = unionOwnedEntries(preferred.ownedEntries, other.ownedEntries);
+  const { isCleanup, ...rest } = preferred;
+  const merged = {
+    ...rest,
+    ...(isCleanup && other.isCleanup ? { isCleanup } : {}),
+    ...(notices.length > 0 ? { notices } : {}),
+    ...(ownedEntries ? { ownedEntries } : {}),
+  };
   if (statusRank(other.status) <= statusRank(preferred.status)) return merged;
   return {
     ...merged,

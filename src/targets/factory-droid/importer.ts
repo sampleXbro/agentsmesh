@@ -7,7 +7,7 @@
  *   - `.factory/droids/`   — native droid definitions → canonical agents
  *   - `.factory/skills/`   — skill bundles
  *   - `.factory/mcp.json`  — MCP servers
- *   - `.factory/hooks.json` `hooks` key — wrapped command hooks → canonical hooks.yaml
+ *   - `.factory/hooks.json` — command hooks, keyed by event → canonical hooks.yaml
  *   - `.factory/settings.json` — commandAllowlist/commandDenylist → canonical permissions.yaml
  */
 
@@ -18,9 +18,10 @@ import type { ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { beginImport } from '../import/descriptor-import-runner.js';
-import { importFactoryNativeHooks } from './hooks.js';
+import { importFactoryNativeHooks } from './hooks-import.js';
 import { readFileSafe, writeFileAtomic, mkdirp } from '../../utils/filesystem/fs.js';
 import { importFactoryDroidMcp } from './mcp-import.js';
+import { parseSettings } from './settings-file.js';
 import {
   FACTORY_DROID_TARGET,
   FACTORY_DROID_SKILLS_DIR,
@@ -36,16 +37,8 @@ async function importFactoryDroidPermissions(
   results: ImportResult[],
 ): Promise<void> {
   const settingsPath = join(projectRoot, FACTORY_DROID_SETTINGS_FILE);
-  const content = await readFileSafe(settingsPath);
-  if (!content) return;
-  let parsed: Record<string, unknown>;
-  try {
-    const p: unknown = JSON.parse(content);
-    if (p === null || typeof p !== 'object' || Array.isArray(p)) return;
-    parsed = p as Record<string, unknown>;
-  } catch {
-    return;
-  }
+  const parsed = parseSettings(await readFileSafe(settingsPath));
+  if (parsed === null) return;
   const allow = Array.isArray(parsed.commandAllowlist)
     ? (parsed.commandAllowlist as unknown[]).filter((s): s is string => typeof s === 'string')
     : [];

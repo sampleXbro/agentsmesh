@@ -16,7 +16,7 @@ import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { createImportReferenceNormalizer } from '../../core/reference/import-rewriter.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { runDescriptorImport } from '../import/descriptor-import-runner.js';
-import { importDeepagentsNativeHooks } from './native-hooks.js';
+import { importDeepagentsNativeHooks } from './native-hooks-import.js';
 import { importDeepagentsCliGlobalPermissions } from './global-permissions.js';
 import {
   DEEPAGENTS_CLI_TARGET,

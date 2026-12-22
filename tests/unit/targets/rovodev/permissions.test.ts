@@ -1,13 +1,7 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { parse, stringify } from 'yaml';
-import type { ImportResult } from '../../../../src/core/types.js';
-import { ROVODEV_GLOBAL_CONFIG_FILE } from '../../../../src/targets/rovodev/constants.js';
 import { describe, it, expect } from 'vitest';
 import {
+  blockedRovoRules,
   buildToolPermissions,
-  importRovoPermissions,
   parseRovoPermissions,
 } from '../../../../src/targets/rovodev/permissions.js';
 
@@ -27,12 +21,12 @@ describe('Rovo Dev toolPermissions', () => {
   it('uses a sibling Bash section and escapes exact and boundary-safe prefix commands', () => {
     const parsed = buildToolPermissions({
       allow: ['Bash(test.v1 --list)'],
-      deny: ['Bash', 'Bash(git push:*)'],
-      ask: ['Bash(git status:*)'],
+      deny: ['Bash(git push:*)'],
+      ask: ['Bash', 'Bash(git status:*)'],
     });
     expect(parsed).toEqual({
       bash: {
-        default: 'deny',
+        default: 'ask',
         commands: [
           { command: String.raw`^git push(?:\s+.*)?$`, permission: 'deny' },
           { command: String.raw`^git status(?:\s+.*)?$`, permission: 'ask' },
@@ -42,12 +36,60 @@ describe('Rovo Dev toolPermissions', () => {
     });
     expect(parseRovoPermissions(parsed)).toEqual({
       allow: ['Bash(test.v1 --list)'],
-      deny: ['Bash', 'Bash(git push:*)'],
-      ask: ['Bash(git status:*)'],
+      deny: ['Bash(git push:*)'],
+      ask: ['Bash', 'Bash(git status:*)'],
     });
     const deny = new RegExp(String.raw`^git push(?:\s+.*)?$`);
     expect(deny.test('git push --dry-run')).toBe(true);
     expect(deny.test('git pushing')).toBe(false);
+  });
+
+  it.each([{ allow: ['Bash(pwd)', 'Bash(git status:*)'] }, { ask: ['Bash(pwd)'] }])(
+    'lets deny: [Bash] win over a scoped rule: %j',
+    (scoped) => {
+      const permissions = { ...scoped, deny: ['Bash', 'Bash(git push:*)'] };
+      expect(buildToolPermissions(permissions)).toEqual({
+        bash: {
+          default: 'deny',
+          commands: [{ command: String.raw`^git push(?:\s+.*)?$`, permission: 'deny' }],
+        },
+      });
+      expect(blockedRovoRules(permissions)).toEqual(Object.values(scoped).flat());
+    },
+  );
+
+  it('drops a rule that a scoped Bash deny covers, and keeps the ones it does not', () => {
+    const permissions = {
+      allow: ['Bash(git push origin)', 'Bash(git push:*)', 'Bash(git pushing)', 'Bash(git:*)'],
+      ask: ['Bash(git push --tags:*)', 'Bash(npm test:*)'],
+      deny: ['Bash(git push:*)', 'Bash(npm test)'],
+    };
+    expect(buildToolPermissions(permissions)).toEqual({
+      bash: {
+        commands: [
+          { command: String.raw`^git push(?:\s+.*)?$`, permission: 'deny' },
+          { command: '^npm test$', permission: 'deny' },
+          { command: String.raw`^npm test(?:\s+.*)?$`, permission: 'ask' },
+          { command: '^git pushing$', permission: 'allow' },
+          { command: String.raw`^git(?:\s+.*)?$`, permission: 'allow' },
+        ],
+      },
+    });
+    expect(blockedRovoRules(permissions)).toEqual([
+      'Bash(git push origin)',
+      'Bash(git push:*)',
+      'Bash(git push --tags:*)',
+    ]);
+  });
+
+  it('keeps the strictest decision when a rule is listed twice', () => {
+    expect(
+      buildToolPermissions({
+        allow: ['Read', 'Bash', 'Bash(pwd)'],
+        ask: ['open_files', 'Bash(pwd)'],
+        deny: ['Bash'],
+      }),
+    ).toEqual({ tools: { open_files: 'ask' }, bash: { default: 'deny' } });
   });
 
   it('imports native exact commands but does not invent canonical equivalents for arbitrary regex', () => {
@@ -63,22 +105,6 @@ describe('Rovo Dev toolPermissions', () => {
       }),
     ).toEqual({ allow: ['Read', 'Bash(pwd)'], ask: ['Grep'], deny: [] });
   });
-});
-
-describe('Rovo permissions import preserves user policy', () => {
-  async function withProject(run: (root: string) => Promise<void>): Promise<void> {
-    const root = await mkdtemp(join(tmpdir(), 'am-rovo-permissions-'));
-    try {
-      await run(root);
-    } finally {
-      await rm(root, { force: true, recursive: true });
-    }
-  }
-
-  async function seed(path: string, text: string): Promise<void> {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, text);
-  }
 
   it('ignores malformed native decisions but imports exact supported entries', () => {
     expect(parseRovoPermissions(null)).toBeNull();
@@ -100,65 +126,5 @@ describe('Rovo permissions import preserves user policy', () => {
         },
       }),
     ).toEqual({ allow: [], ask: ['create_file', 'Bash'], deny: ['Grep', 'Bash(pwd)'] });
-  });
-
-  it('merges supported native decisions without losing canonical settings and unrelated policies', async () => {
-    await withProject(async (root) => {
-      const source = join(root, ROVODEV_GLOBAL_CONFIG_FILE);
-      const dest = join(root, '.agentsmesh/permissions.yaml');
-      await seed(
-        source,
-        stringify({
-          toolPermissions: {
-            tools: { open_files: 'allow', grep: 'ask', create_file: 'deny' },
-            bash: { default: 'deny', commands: [{ command: 'pwd', permission: 'ask' }] },
-          },
-        }),
-      );
-      await seed(dest, stringify({ allow: ['Fetch'], deny: ['Read'], ask: [3], owner: 'team' }));
-      const result: ImportResult[] = [];
-      await importRovoPermissions(root, result);
-      expect(parse(await readFile(dest, 'utf8'))).toEqual({
-        allow: ['Fetch'],
-        ask: ['Grep', 'Bash(pwd)'],
-        deny: ['Read', 'create_file', 'Bash'],
-        owner: 'team',
-      });
-      expect(result).toEqual([
-        {
-          fromTool: 'rovodev',
-          fromPath: source,
-          toPath: '.agentsmesh/permissions.yaml',
-          feature: 'permissions',
-        },
-      ]);
-    });
-  });
-
-  it.each([undefined, '[', 'false', 'toolPermissions: true'])(
-    'does not generate canonical permissions from missing or invalid settings (%s)',
-    async (raw) => {
-      await withProject(async (root) => {
-        if (raw !== undefined) await seed(join(root, ROVODEV_GLOBAL_CONFIG_FILE), raw);
-        const result: ImportResult[] = [];
-        await importRovoPermissions(root, result);
-        expect(result).toEqual([]);
-        await expect(readFile(join(root, '.agentsmesh/permissions.yaml'))).rejects.toMatchObject({
-          code: 'ENOENT',
-        });
-      });
-    },
-  );
-
-  it('does not replace malformed canonical YAML', async () => {
-    await withProject(async (root) => {
-      const dest = join(root, '.agentsmesh/permissions.yaml');
-      await seed(join(root, ROVODEV_GLOBAL_CONFIG_FILE), 'toolPermissions: {tools: {grep: ask}}');
-      await seed(dest, 'allow: [');
-      const result: ImportResult[] = [];
-      await importRovoPermissions(root, result);
-      expect(result).toEqual([]);
-      expect(await readFile(dest, 'utf8')).toBe('allow: [');
-    });
   });
 });

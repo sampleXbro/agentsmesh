@@ -39,7 +39,8 @@ describe('generator evidence for both scopes, including targets with no global l
           expect(cell.level).toBe(level);
           if (level === 'none') expect(cell.evidence).toBe('none');
           if (level === 'native' || level === 'embedded') expect(cell.evidence).toBe('output');
-          if (level === 'partial') expect(['output', 'warning']).toContain(cell.evidence);
+          if (level === 'partial')
+            expect(cell.evidence).toBe(cell.paths.length > 0 ? 'output' : 'warning');
         },
       );
     }
@@ -53,7 +54,10 @@ describe('generator evidence for both scopes, including targets with no global l
       verdict: 'rejected',
       paths: ['.claudeignore'],
     });
-    expect(matrices.global.hooks!['deepagents-cli']!.paths).toContain('.deepagents/hooks.json');
+    expect(matrices.global.hooks!['deepagents-cli']!.paths).toEqual([
+      '.deepagents/hooks.json',
+      '.deepagents/.agentsmesh-hook-ownership.json',
+    ]);
   });
 });
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { join } from 'node:path';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { parse as parseYaml } from 'yaml';
 import { importFromFactoryDroid } from '../../../../src/targets/factory-droid/importer.js';
 
 function setupFixture(files: Record<string, string>): string {
@@ -53,7 +54,6 @@ describe('importFromFactoryDroid', () => {
     expect(commandResult).toBeDefined();
     expect(commandResult!.toPath).toBe('.agentsmesh/commands/review.md');
 
-    const { readFileSync } = await import('node:fs');
     const written = readFileSync(join(projectRoot, '.agentsmesh/commands/review.md'), 'utf-8');
     expect(written).toContain('description: Review code changes');
     expect(written).toContain('Run a code review.');
@@ -90,7 +90,6 @@ describe('importFromFactoryDroid', () => {
     expect(agentResult!.fromTool).toBe('factory-droid');
     expect(agentResult!.toPath).toBe('.agentsmesh/agents/code-reviewer.md');
 
-    const { readFileSync } = await import('node:fs');
     const written = readFileSync(join(projectRoot, '.agentsmesh/agents/code-reviewer.md'), 'utf-8');
     expect(written).toContain('name: code-reviewer');
     expect(written).toContain('description: Code review specialist');
@@ -136,15 +135,19 @@ describe('importFromFactoryDroid', () => {
 
     const results = await importFromFactoryDroid(projectRoot);
 
-    const hooksResult = results.find((r) => r.feature === 'hooks');
-    expect(hooksResult).toBeDefined();
-    expect(hooksResult!.fromTool).toBe('factory-droid');
-    expect(hooksResult!.toPath).toBe('.agentsmesh/hooks.yaml');
-
-    const { readFileSync } = await import('node:fs');
-    const written = readFileSync(join(projectRoot, '.agentsmesh/hooks.yaml'), 'utf-8');
-    expect(written).toContain('PostToolUse');
-    expect(written).toContain('prettier --write $FILE_PATH');
+    expect(results).toEqual([
+      {
+        fromTool: 'factory-droid',
+        fromPath: join(projectRoot, '.factory/hooks.json'),
+        toPath: '.agentsmesh/hooks.yaml',
+        feature: 'hooks',
+      },
+    ]);
+    expect(parseYaml(readFileSync(join(projectRoot, '.agentsmesh/hooks.yaml'), 'utf-8'))).toEqual({
+      PostToolUse: [
+        { matcher: 'Write|Edit', type: 'command', command: 'prettier --write $FILE_PATH' },
+      ],
+    });
 
     rmSync(projectRoot, { recursive: true, force: true });
   });
@@ -158,8 +161,17 @@ describe('importFromFactoryDroid', () => {
       }),
     });
 
-    const results = await importFromFactoryDroid(projectRoot);
-    expect(results.find((r) => r.feature === 'hooks')).toBeDefined();
+    expect(await importFromFactoryDroid(projectRoot)).toEqual([
+      {
+        fromTool: 'factory-droid',
+        fromPath: join(projectRoot, '.factory/settings.json'),
+        toPath: '.agentsmesh/hooks.yaml',
+        feature: 'hooks',
+      },
+    ]);
+    expect(parseYaml(readFileSync(join(projectRoot, '.agentsmesh/hooks.yaml'), 'utf-8'))).toEqual({
+      PostToolUse: [{ matcher: '*', type: 'command', command: 'x' }],
+    });
 
     rmSync(projectRoot, { recursive: true, force: true });
   });
@@ -171,8 +183,17 @@ describe('importFromFactoryDroid', () => {
       }),
     });
 
-    const results = await importFromFactoryDroid(projectRoot);
-    expect(results.find((r) => r.feature === 'hooks')).toBeDefined();
+    expect(await importFromFactoryDroid(projectRoot)).toEqual([
+      {
+        fromTool: 'factory-droid',
+        fromPath: join(projectRoot, '.factory/hooks.json'),
+        toPath: '.agentsmesh/hooks.yaml',
+        feature: 'hooks',
+      },
+    ]);
+    expect(parseYaml(readFileSync(join(projectRoot, '.agentsmesh/hooks.yaml'), 'utf-8'))).toEqual({
+      PostToolUse: [{ matcher: '*', type: 'command', command: 'x' }],
+    });
 
     rmSync(projectRoot, { recursive: true, force: true });
   });
@@ -196,7 +217,6 @@ describe('importFromFactoryDroid', () => {
     expect(permResult!.fromTool).toBe('factory-droid');
     expect(permResult!.toPath).toBe('.agentsmesh/permissions.yaml');
 
-    const { readFileSync } = await import('node:fs');
     const written = readFileSync(join(projectRoot, '.agentsmesh/permissions.yaml'), 'utf-8');
     expect(written).toContain('allow');
     expect(written).toContain('Bash(npm run test)');

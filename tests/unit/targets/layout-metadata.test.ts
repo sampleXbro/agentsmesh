@@ -95,7 +95,7 @@ describe('target layout metadata', () => {
     const layout = getTargetLayout('antigravity', 'global');
     expect(layout).toEqual(
       expect.objectContaining({
-        rootInstructionPath: '.gemini/config/GEMINI.md',
+        rootInstructionPath: '.gemini/config/rules/general.md',
         skillDir: '.gemini/config/skills',
         managedOutputs: {
           dirs: [
@@ -104,7 +104,7 @@ describe('target layout metadata', () => {
             '.gemini/config/skills',
             '.gemini/config/global_workflows',
           ],
-          files: ['.gemini/config/GEMINI.md'],
+          files: ['.gemini/config/rules/general.md'],
           coOwnedFiles: ['.gemini/config/mcp_config.json', '.gemini/config/hooks.json'],
         },
         paths: expect.objectContaining({

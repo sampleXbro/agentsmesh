@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { AB_HOOKS } from '../../../../src/core/canonical-paths.js';
 import type { ImportResult } from '../../../../src/core/types.js';
-import { importTraeNativeHooks } from '../../../../src/targets/trae/hooks.js';
+import { importTraeNativeHooks } from '../../../../src/targets/trae/hooks-import.js';
 import {
   TRAE_HOOKS_FILE,
   TRAE_LEGACY_GLOBAL_HOOKS_FILE,
@@ -74,6 +74,17 @@ describe('TRAE hook import', () => {
     expect(parseYaml(await readFile(join(root, AB_HOOKS), 'utf8'))).toEqual({
       SessionStart: [{ matcher: '*', type: 'command', command: 'echo old session' }],
       PreToolUse: [{ matcher: 'Read', ...nested.hooks[0] }],
+    });
+  });
+
+  it('imports a handler without a type as a command, like TRAE runs it', async () => {
+    await put(TRAE_HOOKS_FILE, {
+      version: 1,
+      hooks: { PreToolUse: [{ matcher: 'Read', hooks: [{ command: 'echo untyped' }] }] },
+    });
+    await importTraeNativeHooks(root, [], 'project');
+    expect(parseYaml(await readFile(join(root, AB_HOOKS), 'utf8'))).toEqual({
+      PreToolUse: [{ matcher: 'Read', type: 'command', command: 'echo untyped' }],
     });
   });
 

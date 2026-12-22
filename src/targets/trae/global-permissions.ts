@@ -17,10 +17,15 @@ import { AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import { stringList } from '../import/yaml-import-helpers.js';
 import { dirname, join } from 'node:path';
 import { Document, isMap, parseDocument } from 'yaml';
-import type { CanonicalFiles, GenerateResult, ImportResult } from '../../core/types.js';
+import type {
+  CanonicalFiles,
+  GenerateResult,
+  ImportResult,
+  Permissions,
+} from '../../core/types.js';
 import { mkdirp, readFileSafe, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
-import { serializeTraePermissions } from './permissions-file.js';
+import { blockedReason, serializeTraePermissions } from './permissions-file.js';
 import { mapsToTraeKey, traeToPermissions, type TraeList } from './permissions-format.js';
 import { TRAE_TARGET, TRAE_GLOBAL_PERMISSIONS_FILE } from './constants.js';
 
@@ -36,13 +41,17 @@ export async function generateTraeGlobalPermissions(
   if (!enabledFeatures.has('permissions')) return [];
 
   const existing = await readFileSafe(join(projectRoot, TRAE_GLOBAL_PERMISSIONS_FILE));
+  const file = { target: TRAE_TARGET, path: TRAE_GLOBAL_PERMISSIONS_FILE };
+  const skipReason = blockedReason(canonical.permissions, existing);
+  if (skipReason !== null) {
+    return [{ ...file, content: existing ?? '', status: 'skipped', skipReason }];
+  }
   const content = serializeTraePermissions(canonical.permissions, existing);
   if (content === null) return [];
 
   return [
     {
-      target: TRAE_TARGET,
-      path: TRAE_GLOBAL_PERMISSIONS_FILE,
+      ...file,
       content,
       currentContent: existing ?? undefined,
       status: computeStatus(existing, content),
@@ -79,11 +88,24 @@ function foldedIntoReadWrite(pattern: string, aligned: readonly string[]): boole
   return aligned.includes(`Edit(${tail}`) || aligned.includes(`Write(${tail}`);
 }
 
-/** Replace what Trae expresses; keep canonical entries it cannot represent. */
-function mergeList(existing: readonly string[], imported: string[], list: TraeList): string[] {
-  const aligned = imported.map((pattern) => alignSpelling(existing, pattern));
+/**
+ * Replace what Trae expresses; keep canonical entries it cannot represent. A
+ * `deny` or `ask` rule the file does not mention at all stays too: older
+ * versions did not write every rule there, and import must not weaken policy.
+ */
+function mergeList(
+  existing: readonly string[],
+  permissions: Required<Permissions>,
+  list: TraeList,
+): string[] {
+  const aligned = permissions[list].map((pattern) => alignSpelling(existing, pattern));
+  const isMentioned = (pattern: string): boolean =>
+    LISTS.some((name) => permissions[name].includes(pattern));
   const preserved = existing.filter(
-    (pattern) => !mapsToTraeKey(pattern, list) || foldedIntoReadWrite(pattern, aligned),
+    (pattern) =>
+      !mapsToTraeKey(pattern, list) ||
+      foldedIntoReadWrite(pattern, aligned) ||
+      (list !== 'allow' && !isMentioned(pattern)),
   );
   return [...aligned, ...preserved.filter((pattern) => !aligned.includes(pattern))];
 }
@@ -115,7 +137,7 @@ export async function importTraeGlobalPermissions(
   const doc = canonicalDocument(await readFileSafe(destPath));
   const existing = doc.toJS() as Record<string, unknown>;
   for (const list of LISTS) {
-    const merged = mergeList(stringList(existing[list]), permissions[list], list);
+    const merged = mergeList(stringList(existing[list]), permissions, list);
     // `allow`/`deny` are the canonical schema's own keys, so they are always
     // written; `ask` is optional and is only written when it already means
     // something, so import never invents an empty list.

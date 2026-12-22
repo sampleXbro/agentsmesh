@@ -1,60 +1,56 @@
 /** Update only the Kilo-owned settings paths, without erasing JSONC comments. */
-import { isDeepStrictEqual } from 'node:util';
-import { applyEdits, modify } from 'jsonc-parser';
 import type { GeneratedOutputMerger } from '../catalog/target-descriptor.js';
+import { draftJsonc } from '../../utils/text/jsonc-draft.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
 import { isRecord } from '../../utils/types/guards.js';
 import {
   CANONICAL_MCP_SERVER_KEYS,
   mcpServersJsonMerger,
 } from '../../core/generate/mcp-servers-merge.js';
-import { parseKiloConfig } from './mcp-format.js';
-import { KILO_CODE_MCP_FILE, KILO_CONFIG_FILE, KILO_GLOBAL_CONFIG_FILE } from './constants.js';
+import { claimEntries } from '../../core/generate/keyed-entry-ownership.js';
+import {
+  assertMcpMap,
+  overlayInstructions,
+  overlayMcp,
+  overlayPermission,
+} from '../opencode/config-overlay.js';
+import { kiloConfigPaths } from './config-paths.js';
+import { KILO_CODE_MCP_FILE } from './constants.js';
 
-const FORMATTING = { formattingOptions: { insertSpaces: true, tabSize: 2 } };
-const CANONICAL_KEYS = ['type', 'command', 'environment', 'url', 'headers'] as const;
+const SERVER_FIELDS = ['type', 'command', 'environment', 'url', 'headers'];
 
 export const mergeKiloConfig: GeneratedOutputMerger = (
   existing,
   pending,
   newContent,
   resolvedPath,
+  ledger,
 ) => {
-  if (resolvedPath !== KILO_CONFIG_FILE && resolvedPath !== KILO_GLOBAL_CONFIG_FILE) return null;
-  const initial = pending?.content ?? existing;
-  if (initial === null) return newContent;
-  const old = parseKiloConfig(initial);
-  const overlay = parseKiloConfig(newContent);
-  if (!old || !overlay) return initial;
-  let output = initial;
-  function set(path: string[], value: unknown, previous: unknown): void {
-    if (!isDeepStrictEqual(value, previous)) {
-      output = applyEdits(output, modify(output, path, value, FORMATTING));
-    }
+  if (![...kiloConfigPaths('project'), ...kiloConfigPaths('global')].includes(resolvedPath)) {
+    return null;
   }
+  const base = pending?.content ?? existing;
+  const before = base === null ? {} : parseJsoncObject(base);
+  const { mcp, permission, instructions } = parseJsoncObject(newContent) ?? {};
+  if (isRecord(mcp)) assertMcpMap(resolvedPath, before?.mcp, mcp);
+  if (isRecord(mcp)) claimEntries(ledger, 'mcp', mcp, before ? 'merged' : 'left-alone');
+  if (isRecord(permission)) {
+    claimEntries(ledger, 'permission', permission, before ? 'merged' : 'left-alone');
+  }
+  if (base === null) return newContent;
+  if (!before) return base;
 
-  for (const key of ['permission', 'instructions']) {
-    if (overlay[key] !== undefined) set([key], overlay[key], old[key]);
+  const draft = draftJsonc(base);
+  if (isRecord(permission)) {
+    overlayPermission(draft, before.permission, permission, ledger?.previous('permission'));
   }
-
-  if (isRecord(overlay.mcp) && (old.mcp === undefined || isRecord(old.mcp))) {
-    const current = isRecord(old.mcp) ? old.mcp : {};
-    for (const [name, server] of Object.entries(overlay.mcp)) {
-      if (!name || name === '__proto__' || name === 'constructor' || name === 'prototype') continue;
-      if (!isRecord(server)) continue;
-      const previous = current[name];
-      if (!isRecord(previous)) {
-        // Other native fields (including enabled:false) remain user-owned.
-        set(['mcp', name], server, previous);
-        continue;
-      }
-      for (const key of CANONICAL_KEYS) set(['mcp', name, key], server[key], previous[key]);
-      if ('oauth' in previous && (previous.type !== server.type || previous.url !== server.url)) {
-        // Never carry old OAuth credentials to a different endpoint.
-        set(['mcp', name, 'oauth'], undefined, previous.oauth);
-      }
-    }
+  if (Array.isArray(instructions)) {
+    overlayInstructions(draft, before.instructions, instructions.map(String));
   }
-  return output;
+  if (isRecord(mcp)) {
+    overlayMcp(draft, before.mcp, mcp, SERVER_FIELDS, ledger?.previous('mcp'));
+  }
+  return draft.text();
 };
 
 /** Old Kilo store is not generated; retain its co-owned cleanup protection. */

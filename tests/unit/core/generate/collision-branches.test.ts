@@ -129,3 +129,24 @@ describe('refreshResultStatus — branches', () => {
     expect(refreshResultStatus(r).status).toBe('updated');
   });
 });
+
+describe('two targets on one path, one of them only cleaning it', () => {
+  const file = (target: string, isCleanup?: true): GenerateResult => ({
+    target,
+    path: 'shared.json',
+    content: '{}',
+    status: 'updated',
+    ...(isCleanup ? { isCleanup } : {}),
+  });
+
+  it.each([
+    ['the first', [file('a', true), file('b')], undefined],
+    ['the second', [file('a'), file('b', true)], undefined],
+    ['both', [file('a', true), file('b', true)], true],
+  ])('counts as a cleanup only when both are: %s', (_name, results, expected) => {
+    const merged = resolveOutputCollisions(results);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.isCleanup).toBe(expected);
+  });
+});

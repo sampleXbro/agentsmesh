@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { useTempProject } from '../../../helpers/temp-project.js';
 import type { CanonicalFiles, Hooks } from '../../../../src/core/types.js';
-import {
-  generateHooks,
-  importAntigravityHooks,
-  lintHooks,
-  keepHookRevocation,
-} from '../../../../src/targets/antigravity/hooks-format.js';
+import { generateHooks, lintHooks } from '../../../../src/targets/antigravity/hooks-format.js';
+import { importAntigravityHooks } from '../../../../src/targets/antigravity/hooks-import.js';
+import { finishAntigravityHooks } from '../../../../src/targets/antigravity/hooks-finish.js';
 import { generateHooks as generateClaudeHooks } from '../../../../src/targets/claude-code/generator.js';
 import {
   ANTIGRAVITY_GLOBAL_HOOKS_FILE,
@@ -36,7 +33,7 @@ describe('Antigravity tool matcher portability', () => {
       ['^read_.*|edit_file', '^read_.*|edit_file'],
       ['(Read|Edit)|Write', '(Read|Edit)|Write'],
       ['read_file|', 'read_file|'],
-      ['*', undefined],
+      ['*', '*'],
     ] as const;
     const entries = cases.map(([matcher]) => ({
       type: 'command' as const,
@@ -75,6 +72,8 @@ describe('Antigravity tool matcher portability', () => {
       Stop: [{ ...handler, matcher: 'read_file' }],
     });
 
+    // An import keeps canonical hooks Antigravity cannot hold, such as this scoped Stop hook.
+    project.write('.agentsmesh/hooks.yaml', '');
     project.write(
       ANTIGRAVITY_HOOKS_FILE,
       JSON.stringify({
@@ -119,10 +118,14 @@ describe('Antigravity tool matcher portability', () => {
       },
     };
     expect(lintHooks(empty)).toEqual([]);
-    const warnings = lintHooks(canonical).map((w) => w.message);
-    for (const event of ['SessionStart', 'Stop', 'PostToolUse', 'Unknown']) {
-      expect(warnings.some((w) => w.includes(event))).toBe(true);
-    }
+    expect(lintHooks(canonical)).toEqual(
+      ['SessionStart', 'Stop', 'PostToolUse', 'Unknown'].map((event) => ({
+        level: 'warning',
+        file: '.agentsmesh/hooks.yaml',
+        target: 'antigravity',
+        message: `Antigravity cannot represent one or more ${event} hooks (unsupported event, prompt action, or matcher on an unfiltered event).`,
+      })),
+    );
     const group = JSON.parse(generateHooks(canonical)[0]!.content)['agentsmesh-generated'];
     expect(group).toEqual({
       SessionStart: [{ type: 'command', command }],
@@ -130,13 +133,34 @@ describe('Antigravity tool matcher portability', () => {
       PreToolUse: [{ matcher: 'read_file', hooks: [{ type: 'command', command }] }],
     });
   });
+
+  it('names every hook whose timeout is rounded, in one warning', () => {
+    const hooks: Hooks = {
+      PreToolUse: [
+        { matcher: 'Bash', command: 'echo a', timeout: 1.5 },
+        { matcher: 'Bash', command: 'echo exact', timeout: 2 },
+      ],
+      Stop: [
+        { matcher: '*', command: 'echo b', timeout: 0.2 },
+        { matcher: 'Read', command: 'echo dropped', timeout: 0.5 },
+      ],
+    };
+    expect(lintHooks({ ...empty, hooks }).map(({ message }) => message)).toEqual([
+      'Antigravity cannot represent one or more Stop hooks (unsupported event, prompt action, or matcher on an unfiltered event).',
+      'Antigravity takes hook timeouts in whole seconds, so these are rounded up: PreToolUse "echo a" (1.5 to 2), Stop "echo b" (0.2 to 1).',
+    ]);
+  });
+
   it('only revokes a previously generated group in the selected scope', async () => {
-    const check = () => keepHookRevocation(project.root(), empty, []);
+    const check = (): ReturnType<typeof finishAntigravityHooks> =>
+      finishAntigravityHooks(project.root(), empty, []);
     expect(await check()).toEqual([]);
     project.write(ANTIGRAVITY_HOOKS_FILE, '{"manual":{}}');
     expect(await check()).toEqual([]);
     project.write(ANTIGRAVITY_HOOKS_FILE, '{"agentsmesh-generated":{}}');
-    expect(await check()).toEqual([{ path: ANTIGRAVITY_HOOKS_FILE, content: '{}' }]);
-    expect(await keepHookRevocation(project.root(), empty, [], 'global')).toEqual([]);
+    expect(await check()).toEqual([
+      { path: ANTIGRAVITY_HOOKS_FILE, content: '{}', isCleanup: true },
+    ]);
+    expect(await finishAntigravityHooks(project.root(), empty, [], 'global')).toEqual([]);
   });
 });

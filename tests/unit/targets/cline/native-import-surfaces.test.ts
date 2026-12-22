@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { AB_HOOKS, AB_IGNORE } from '../../../../src/core/canonical-paths.js';
 import type { ImportResult } from '../../../../src/core/types.js';
+import { parseAgents } from '../../../../src/canonical/features/agents.js';
+import { generateAgents } from '../../../../src/targets/cline/agent-generator.js';
 import { importClineAgents } from '../../../../src/targets/cline/agent-importer.js';
 import {
   CLINE_GLOBAL_AGENTS_MD,
@@ -242,5 +244,113 @@ describe('Cline native and historical agent formats', () => {
     );
     expect(metadataOnly.frontmatter.name).toBe('metadata-only');
     expect(metadataOnly.body.trim()).toBe('');
+  });
+
+  async function importReviewer(native: string[], canonical?: string[]): Promise<unknown> {
+    const document = (lines: string[]): string =>
+      ['---', ...lines, '---', 'Review.', ''].join('\n');
+    if (canonical) await write('.agentsmesh/agents/reviewer.md', document(canonical));
+    await write('.cline/agents/reviewer.yaml', document(native));
+    const results: ImportResult[] = [];
+    await importClineAgents(root, results, (source) => source);
+    expect(results).toEqual([
+      {
+        fromTool: 'cline',
+        fromPath: join(root, '.cline/agents/reviewer.yaml'),
+        toPath: '.agentsmesh/agents/reviewer.md',
+        feature: 'agents',
+      },
+    ]);
+    const file = await readFile(join(root, '.agentsmesh/agents/reviewer.md'), 'utf8');
+    return parseFrontmatter(file).frontmatter;
+  }
+
+  it('reads Cline tool ids and maxIterations as canonical tools and maxTurns', async () => {
+    const native = [
+      'name: reviewer',
+      'description: Reviews code',
+      'tools: [read_files, editor, ask_question]',
+      'maxIterations: 7',
+      'x-agentsmesh-max-turns: 3',
+    ];
+    expect(await importReviewer(native)).toEqual({
+      name: 'reviewer',
+      description: 'Reviews code',
+      tools: ['Read', 'Edit', 'Write', 'ask_question'],
+      maxTurns: 7,
+    });
+  });
+
+  it('uses the stored canonical tools only while they match the native list', async () => {
+    const stored = 'x-agentsmesh-tools: [Read, Edit, Glob]';
+    const head = ['name: reviewer', 'description: Reviews code', stored];
+    expect(await importReviewer([...head, 'tools: [read_files, editor, apply_patch]'])).toEqual({
+      name: 'reviewer',
+      description: 'Reviews code',
+      tools: ['Read', 'Edit', 'Glob'],
+    });
+    expect(await importReviewer([...head, 'tools: [read_files]'])).toEqual({
+      name: 'reviewer',
+      description: 'Reviews code',
+      tools: ['Read'],
+    });
+  });
+
+  it('reads the canonical names an older version wrote', async () => {
+    const native = [
+      'name: reviewer',
+      'description: Reviews code',
+      'tools: [Read, Glob]',
+      'x-agentsmesh-max-turns: 3',
+    ];
+    expect(await importReviewer(native)).toEqual({
+      name: 'reviewer',
+      description: 'Reviews code',
+      tools: ['Read', 'Glob'],
+      maxTurns: 3,
+    });
+  });
+
+  // Cline needs a description, so generation writes the name when there is none.
+  it('a description equal to the agent name is not imported when the canonical description is empty', async () => {
+    const native = ['name: reviewer', 'description: reviewer'];
+    const empty = { name: 'reviewer', description: '', tools: [] };
+    expect(await importReviewer(native)).toEqual(empty);
+    expect(await importReviewer(native, ['name: reviewer', "description: ''"])).toEqual(empty);
+  });
+
+  it('round-trips an agent through the native file', async () => {
+    const agent = {
+      source: join(root, '.agentsmesh/agents/reviewer.md'),
+      name: 'reviewer',
+      description: '',
+      tools: ['Read', 'Edit', 'Glob', 'Bash(git *)'],
+      disallowedTools: ['WebFetch'],
+      model: 'sonnet',
+      permissionMode: 'ask',
+      maxTurns: 9,
+      mcpServers: ['docs'],
+      hooks: {},
+      skills: ['qa'],
+      memory: 'notes.md',
+      outputStyle: false,
+      body: 'Review.',
+    };
+    const outputs = generateAgents({
+      rules: [],
+      commands: [],
+      agents: [agent],
+      skills: [],
+      mcp: null,
+      permissions: null,
+      hooks: null,
+      ignore: [],
+    });
+    expect(outputs.map(({ path }) => path)).toEqual(['.cline/agents/reviewer.yaml']);
+    await write(outputs[0]!.path, outputs[0]!.content);
+
+    await importClineAgents(root, [], (source) => source);
+
+    expect(await parseAgents(join(root, '.agentsmesh/agents'))).toEqual([agent]);
   });
 });

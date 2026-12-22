@@ -631,7 +631,7 @@ describe('generate: full canonical → all agents produce all supported outputs'
     expect(parsed.hooks).toBeDefined();
   });
 
-  it('Cline generates rules + AGENTS.md + skills + mcp + ignore', async () => {
+  it('Cline generates rules + AGENTS.md + skills + ignore, but no project mcp', async () => {
     const results = await generate({
       config: allFeaturesConfig(['cline']),
       canonical,
@@ -641,7 +641,6 @@ describe('generate: full canonical → all agents produce all supported outputs'
     expect(paths).toEqual([
       '.cline/agents/reviewer.yaml',
       '.cline/hooks/PostToolUse.cjs',
-      '.cline/mcp.json',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
       '.clineignore',
@@ -782,7 +781,6 @@ describe('generate: full canonical → all agents produce all supported outputs'
       '.claudeignore',
       '.cline/agents/reviewer.yaml',
       '.cline/hooks/PostToolUse.cjs',
-      '.cline/mcp.json',
       '.cline/rules/typescript.md',
       '.cline/skills/qa/SKILL.md',
       '.clineignore',

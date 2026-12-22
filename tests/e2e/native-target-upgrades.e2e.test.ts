@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse as yamlParse } from 'yaml';
 import { parseFrontmatter } from '../../src/utils/text/markdown.js';
-import { parseOpenCodeConfig } from '../../src/targets/opencode/config-format.js';
+import { parseJsoncObject } from '../../src/utils/text/jsonc-object.js';
+import { appendAgentsmeshRootInstructionParagraph } from '../../src/targets/projection/root-instruction-paragraph.js';
 import { runCli } from './helpers/run-cli.js';
 import { useGlobalEnv } from './helpers/global-roundtrip-setup.js';
 
@@ -11,6 +20,13 @@ function write(root: string, relative: string, body: string): void {
   const full = join(root, relative);
   mkdirSync(dirname(full), { recursive: true });
   writeFileSync(full, body);
+}
+
+function filesUnder(root: string): string[] {
+  return (readdirSync(root, { recursive: true }) as string[])
+    .filter((file) => statSync(join(root, file)).isFile())
+    .map((file) => file.replaceAll('\\', '/'))
+    .sort();
 }
 
 describe('native integration fixtures, through the packaged CLI', () => {
@@ -38,14 +54,21 @@ describe('native integration fixtures, through the packaged CLI', () => {
     );
     const generated = await runCli('generate --global', projectDir);
     expect(generated.exitCode, generated.stdout + generated.stderr).toBe(0);
-    for (const file of [
-      'rules/testing.md',
-      'commands/demo.md',
+    const native = join(homeDir, '.config/opencode');
+    expect(filesUnder(native)).toEqual([
+      'AGENTS.md',
       'agents/helper.md',
+      'commands/demo.md',
+      'opencode.json',
+      'rules/testing.md',
       'skills/example/SKILL.md',
-    ]) {
-      expect(readFileSync(join(homeDir, '.config/opencode', file), 'utf8')).not.toBe('');
-    }
+    ]);
+    const nativeBody = (file: string): string =>
+      parseFrontmatter(readFileSync(join(native, file), 'utf8')).body.trim();
+    expect(nativeBody('rules/testing.md')).toBe('Write tests');
+    expect(nativeBody('commands/demo.md')).toBe('Demonstrate the change');
+    expect(nativeBody('agents/helper.md')).toBe('Help review the diff');
+    expect(nativeBody('skills/example/SKILL.md')).toBe('Explain the change');
     const settings = JSON.parse(
       readFileSync(join(homeDir, '.config/opencode/opencode.json'), 'utf8'),
     );
@@ -54,14 +77,12 @@ describe('native integration fixtures, through the packaged CLI', () => {
     rmSync(canonicalDir, { recursive: true, force: true });
     const imported = await runCli('import --global --from opencode', projectDir);
     expect(imported.exitCode, imported.stdout + imported.stderr).toBe(0);
-    for (const file of [
-      'rules/testing.md',
-      'commands/demo.md',
-      'agents/helper.md',
-      'skills/example/SKILL.md',
-    ]) {
-      expect(readFileSync(join(canonicalDir, file), 'utf8')).not.toBe('');
-    }
+    const canonicalBody = (file: string): string =>
+      parseFrontmatter(readFileSync(join(canonicalDir, file), 'utf8')).body.trim();
+    expect(canonicalBody('rules/testing.md')).toBe('Write tests');
+    expect(canonicalBody('commands/demo.md')).toBe('Demonstrate the change');
+    expect(canonicalBody('agents/helper.md')).toBe('Help review the diff');
+    expect(canonicalBody('skills/example/SKILL.md')).toBe('Explain the change');
   });
 
   it('preserves scoped Copilot globs and declares remote MCP in native CLI and VS Code formats', async () => {
@@ -231,9 +252,10 @@ describe('native integration fixtures, through the packaged CLI', () => {
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     const config = readFileSync(join(projectDir, 'kilo.jsonc'), 'utf8');
     expect(config).toContain('// Keep operator note');
-    expect(config).toContain('https://new.example.test/mcp');
-    expect(config).toContain('"enabled":');
-    expect(config).toContain('"server.js"');
+    expect(parseJsoncObject(config)?.mcp).toEqual({
+      disabled: { enabled: false, type: 'remote', url: 'https://new.example.test/mcp' },
+      local: { type: 'local', command: ['node', 'server.js'] },
+    });
     rmSync(join(projectDir, '.agentsmesh'), { recursive: true, force: true });
     result = await runCli('import --from kilo-code', projectDir);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -333,9 +355,9 @@ describe('native integration fixtures, through the packaged CLI', () => {
     expect(yamlParse(readFileSync(join(canonicalDir, 'permissions.yaml'), 'utf8')).ask).toEqual([
       'mcp__docs__read',
     ]);
-    expect(
-      yamlParse(readFileSync(join(canonicalDir, 'hooks.yaml'), 'utf8')).PostToolUse[0].matcher,
-    ).toBe('Write');
+    expect(yamlParse(readFileSync(join(canonicalDir, 'hooks.yaml'), 'utf8'))).toEqual({
+      PostToolUse: [{ matcher: 'Write', type: 'command', command: 'echo fixture' }],
+    });
   });
   it('uses native Goose agent discovery and does not advertise retired ignores', async () => {
     const { homeDir, canonicalDir, projectDir } = env;
@@ -350,11 +372,8 @@ describe('native integration fixtures, through the packaged CLI', () => {
       '---\ndescription: Code reviewer\nmodel: gpt-5.5\n---\nReview the diff.\n',
     );
     write(canonicalDir, 'ignore', '.env\n');
-    write(
-      homeDir,
-      '.agents/agents/shadow.md',
-      '---\nname: reviewer\n---\nLower-priority native alias.\n',
-    );
+    const shadow = '---\nname: reviewer\n---\nLower-priority native alias.\n';
+    write(homeDir, '.agents/agents/shadow.md', shadow);
     const generated = await runCli('generate --global', projectDir);
     expect(generated.exitCode, generated.stdout + generated.stderr).toBe(0);
     const output = readFileSync(join(homeDir, '.goose/agents/reviewer.md'), 'utf8');
@@ -363,13 +382,22 @@ describe('native integration fixtures, through the packaged CLI', () => {
       description: 'Code reviewer',
       model: 'gpt-5.5',
     });
-    expect(() => readFileSync(join(homeDir, '.config/goose/.gooseignore'), 'utf8')).toThrow();
+    expect(existsSync(join(homeDir, '.config/goose/.gooseignore'))).toBe(false);
+    expect(readFileSync(join(homeDir, '.agents/agents/shadow.md'), 'utf8')).toBe(shadow);
     rmSync(canonicalDir, { recursive: true, force: true });
     const imported = await runCli('import --global --from goose', projectDir);
     expect(imported.exitCode, imported.stdout + imported.stderr).toBe(0);
-    expect(readFileSync(join(canonicalDir, 'agents/reviewer.md'), 'utf8')).toContain(
-      'Review the diff.',
+    expect(filesUnder(join(canonicalDir, 'agents'))).toEqual(['reviewer.md']);
+    const reviewer = parseFrontmatter(
+      readFileSync(join(canonicalDir, 'agents/reviewer.md'), 'utf8'),
     );
+    expect(reviewer.body.trim()).toBe('Review the diff.');
+    expect(reviewer.frontmatter).toEqual({
+      name: 'reviewer',
+      description: 'Code reviewer',
+      model: 'gpt-5.5',
+      tools: [],
+    });
   });
   it('wires Aider home rules from any working directory and revokes only its own reference', async () => {
     const { homeDir, canonicalDir, projectDir } = env;
@@ -381,12 +409,14 @@ describe('native integration fixtures, through the packaged CLI', () => {
     const config = readFileSync(join(homeDir, '.aider.conf.yml'), 'utf8');
     expect(yamlParse(config).read).toEqual(['notes.md', '~/CONVENTIONS.md']);
     expect(config).toContain('# keep');
-    expect(readFileSync(join(homeDir, 'CONVENTIONS.md'), 'utf8')).toContain('fixture style');
+    expect(readFileSync(join(homeDir, 'CONVENTIONS.md'), 'utf8').trim()).toBe(
+      appendAgentsmeshRootInstructionParagraph('Use the fixture style.').trim(),
+    );
     write(canonicalDir, 'agentsmesh.yaml', 'version: 1\ntargets: [aider]\nfeatures: [ignore]\n');
     result = await runCli('generate --global', projectDir);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     const revoked = readFileSync(join(homeDir, '.aider.conf.yml'), 'utf8');
-    expect(yamlParse(revoked)).toMatchObject({ model: 'fixture-model', read: ['notes.md'] });
+    expect(yamlParse(revoked)).toEqual({ model: 'fixture-model', read: ['notes.md'] });
     expect(revoked).toContain('# keep');
   });
 
@@ -454,16 +484,27 @@ describe('native integration fixtures, through the packaged CLI', () => {
     expect(existsSync(join(homeDir, '.config/opencode/opencode.json'))).toBe(false);
     const generated = readFileSync(join(homeDir, '.config/opencode/opencode.jsonc'), 'utf8');
     expect(generated).toContain('// Keep user policy');
-    expect(generated).not.toContain('"permission":');
-    expect(parseOpenCodeConfig(generated)?.mcp).toMatchObject({
-      servers: { disabled: { disabled: true, oauth: false, url: 'https://new.example.test' } },
+    expect(parseJsoncObject(generated)).toEqual({
+      permissions: [{ action: 'shell', resource: 'git push *', effect: 'deny' }],
+      mcp: {
+        servers: {
+          disabled: {
+            type: 'remote',
+            disabled: true,
+            oauth: false,
+            url: 'https://new.example.test',
+          },
+          local: { type: 'local', command: ['node', 'server.js'] },
+        },
+      },
     });
     rmSync(canonicalDir, { recursive: true, force: true });
     result = await runCli('import --global --from opencode', projectDir);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     const canonical = JSON.parse(readFileSync(join(canonicalDir, 'mcp.json'), 'utf8'));
-    expect(canonical.mcpServers.local).toMatchObject({ type: 'stdio', command: 'node' });
-    expect(canonical.mcpServers).not.toHaveProperty('disabled');
+    expect(canonical.mcpServers).toEqual({
+      local: { type: 'stdio', command: 'node', args: ['server.js'], env: {} },
+    });
   });
 
   it('updates one existing nested OpenCode config and preserves both when layers conflict', async () => {
@@ -503,7 +544,7 @@ describe('native integration fixtures, through the packaged CLI', () => {
     const before = readFileSync(nested, 'utf8');
     expect(before).toContain('// Keep this layer');
     expect(before).toContain('// Keep this note too');
-    expect(parseOpenCodeConfig(before)).toMatchObject({
+    expect(parseJsoncObject(before)).toEqual({
       instructions: ['docs/local.md', '.opencode/rules/*.md'],
       mcp: { servers: { docs: { type: 'remote', url: 'https://docs.example.test' } } },
     });

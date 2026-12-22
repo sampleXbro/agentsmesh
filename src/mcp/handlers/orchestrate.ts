@@ -2,6 +2,7 @@ import type { McpContext } from '../context.js';
 import { loadProjectContext, lint as engineLint, diff as engineDiff } from '../../public/index.js';
 import { runCheck } from '../../cli/commands/check.js';
 import { runGenerate } from '../../cli/commands/generate.js';
+import { skippedFields } from '../../cli/generate-data.js';
 import { keptWarning } from '../../cli/renderers/generate.js';
 import { outputWarnings } from '../../cli/renderers/skipped-outputs.js';
 import { unmanagedSettingsMessage } from '../../canonical/load/unmanaged-settings.js';
@@ -137,11 +138,15 @@ async function diff(ctx: McpContext, input: { targets?: string[] }): Promise<Dif
       projectRoot: pctx.projectRoot,
       scope: pctx.scope,
       targetFilter,
+      ownedEntries: pctx.ownedEntries,
     });
+    const notWritten = skippedFields(result.results);
     return {
       willCreate: result.summary.new,
       willModify: result.summary.updated,
       willDelete: result.summary.deleted,
+      warnings: outputWarnings(pctx.scope, notWritten),
+      skipped: notWritten.skipped ?? [],
     };
   } catch (e) {
     wrapEngineError(e);

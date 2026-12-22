@@ -78,7 +78,10 @@ function sourceMapCacheKey(target: string, activeTargets: readonly string[] | un
 }
 
 /** Paths that will exist after this generate run (outputs plus ancestor dirs). */
-export function collectPlannedPaths(projectRoot: string, results: GenerateResult[]): Set<string> {
+export function collectPlannedPaths(
+  projectRoot: string,
+  results: readonly Pick<GenerateResult, 'path'>[],
+): Set<string> {
   // Match the link rebaser: pick the path API from the projectRoot format so
   // that synthetic POSIX projectRoots in unit tests, and Windows-native
   // projectRoots in real runs, both produce keys that match the validator's
@@ -112,6 +115,7 @@ function artifactCacheKey(
   return via === result.target ? result.target : `${result.target}~via~${via}`;
 }
 
+/** `leftOutOutputs`: files on disk of enabled targets this run does not generate for. */
 export function rewriteGeneratedReferences(
   results: GenerateResult[],
   canonical: CanonicalFiles,
@@ -120,8 +124,12 @@ export function rewriteGeneratedReferences(
   scope: TargetLayoutScope = 'project',
   activeTargets?: readonly string[],
   skipPaths?: ReadonlySet<string>,
+  leftOutOutputs: readonly string[] = [],
 ): GenerateResult[] {
-  const plannedPaths = collectPlannedPaths(projectRoot, results);
+  const plannedPaths = collectPlannedPaths(projectRoot, [
+    ...results,
+    ...leftOutOutputs.map((path) => ({ path })),
+  ]);
   const artifactCache = new Map<string, Map<string, string>>();
   const sourceCache = new Map<string, Map<string, string>>();
 
@@ -164,7 +172,12 @@ export function rewriteGeneratedReferences(
       projectRoot,
       sourceFile,
       destinationFile: pathApi(projectRoot).join(projectRoot, result.path),
-      translatePath: (absolutePath) => artifactMap.get(absolutePath) ?? absolutePath,
+      // Not every canonical file gets an output (a feature is off, a target leaves an
+      // agent out). A link to such a file keeps pointing at the canonical one.
+      translatePath: (absolutePath) => {
+        const output = artifactMap.get(absolutePath);
+        return output !== undefined && plannedPaths.has(output) ? output : absolutePath;
+      },
       pathExists: (absolutePath) => plannedPaths.has(absolutePath) || existsSync(absolutePath),
       explicitCurrentDirLinks: true,
       rewriteBarePathTokens: true,

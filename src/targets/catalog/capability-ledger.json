@@ -1478,18 +1478,20 @@
       "feature": "rules",
       "scope": "global",
       "maxAchievable": "native",
-      "path": ".gemini/config/GEMINI.md",
+      "path": ".gemini/config/rules/general.md",
       "ext": ".md",
       "format": "md-frontmatter",
       "fingerprint": {
         "topLevelKeys": [],
-        "requiredFrontmatter": [],
+        "requiredFrontmatter": [
+          "trigger"
+        ],
         "keyChecks": []
       },
       "source": [
         "https://antigravity.google/docs/rules/"
       ],
-      "verifiedAt": "2026-12-17",
+      "verifiedAt": "2026-12-22",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2551,9 +2553,11 @@
         ]
       },
       "source": [
-        "https://docs.cline.bot/mcp/mcp-overview"
+        "https://docs.cline.bot/mcp/mcp-overview",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/mcp/config-loader.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts"
       ],
-      "verifiedAt": "2026-12-17",
+      "verifiedAt": "2026-12-22",
       "verdict": "confirmed",
       "rejectionReason": null
     },
@@ -2561,23 +2565,22 @@
       "target": "cline",
       "feature": "mcp",
       "scope": "project",
-      "maxAchievable": "native",
-      "path": ".cline/mcp.json",
-      "ext": ".json",
-      "format": "json",
+      "maxAchievable": "none",
+      "path": "",
+      "ext": "",
+      "format": "text",
       "fingerprint": {
-        "topLevelKeys": [
-          "mcpServers"
-        ],
+        "topLevelKeys": [],
         "requiredFrontmatter": [],
         "keyChecks": []
       },
       "source": [
-        "https://docs.cline.bot/cli/cli-reference"
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/extensions/mcp/config-loader.ts",
+        "https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/shared/src/storage/paths.ts"
       ],
-      "verifiedAt": "2026-07-16",
-      "verdict": "confirmed",
-      "rejectionReason": null
+      "verifiedAt": "2026-12-22",
+      "verdict": "rejected",
+      "rejectionReason": "WRONG-PATH: Cline reads MCP servers only from ~/.cline/data/settings/cline_mcp_settings.json (or CLINE_MCP_SETTINGS_PATH); its loader has no project file."
     },
     {
       "target": "cline",
@@ -11288,10 +11291,9 @@
         "keyChecks": []
       },
       "source": [
-        "https://github.com/MorningStar0709/trae-agent-enhancements",
-        "https://docs.trae.ai/ide/agent"
+        "https://docs.trae.ai/ide/subagents"
       ],
-      "verifiedAt": "2026-07-17",
+      "verifiedAt": "2026-12-22",
       "verdict": "confirmed",
       "rejectionReason": null
     },

@@ -17,6 +17,7 @@ import type { CanonicalFiles, GenerateResult } from '../../core/types.js';
 import type { ScopeExtrasFn } from '../catalog/target-descriptor.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
 import { computeStatus } from '../../core/generate/feature-loop.js';
+import { reportUnreadable } from '../../core/generate/left-alone.js';
 import { serializeKimiConfig, type KimiOwnedConfig } from './config-toml.js';
 import { buildKimiHookEntries } from './hooks-format.js';
 import { buildKimiPermissionRules } from './permissions-format.js';
@@ -53,7 +54,12 @@ export const kimiCodeScopeExtras: ScopeExtrasFn = async (
 
   const existing = await readFileSafe(join(projectRoot, KIMI_CODE_GLOBAL_CONFIG_FILE));
   const content = serializeKimiConfig(existing, owned);
-  if (content === null) return [];
+  if (content === null) {
+    const hasEntries = (owned.hooks?.length ?? 0) + (owned.permissionRules?.length ?? 0) > 0;
+    return hasEntries
+      ? reportUnreadable(KIMI_CODE_TARGET, KIMI_CODE_GLOBAL_CONFIG_FILE, existing)
+      : [];
+  }
 
   const result: GenerateResult = {
     target: KIMI_CODE_TARGET,

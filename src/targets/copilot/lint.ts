@@ -2,13 +2,20 @@
  * Copilot-specific lint hooks.
  */
 
-import type { CanonicalFiles, LintDiagnostic } from '../../core/types.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import type { CanonicalFiles, LintDiagnostic, McpServer } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import {
   createWarning,
   createUnsupportedHookWarning,
   unsupportedHookEventNames,
 } from '../../core/lint/shared/helpers.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
+import { isRecord } from '../../utils/types/guards.js';
+import { COPILOT_PROJECT_CLI_MCP, COPILOT_ROOT_MCP, COPILOT_TARGET } from './constants.js';
+import { importCopilotMcpEntries } from './global-mcp.js';
 import { CANONICAL_TO_COPILOT } from './hook-format.js';
 
 /**
@@ -69,4 +76,38 @@ export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
     );
   }
   return diagnostics;
+}
+
+/** Server name -> its settings, or undefined for one that is switched off or not usable. */
+function readServers(root: string, file: string): Map<string, McpServer | undefined> {
+  let text: string;
+  try {
+    text = readFileSync(join(root, file), 'utf8');
+  } catch {
+    return new Map();
+  }
+  const raw = parseJsoncObject(text)?.mcpServers;
+  if (!isRecord(raw)) return new Map();
+  const usable = importCopilotMcpEntries(raw);
+  return new Map(Object.keys(raw).map((name) => [name, usable[name]]));
+}
+
+/**
+ * Copilot CLI lets root `.mcp.json` win over `.github/mcp.json` (docs.github.com,
+ * "Adding MCP servers for GitHub Copilot CLI"). Other targets write the same
+ * servers to the root file, so only different settings are worth a warning.
+ */
+export function lintShadowedMcpServers(projectRoot: string): LintDiagnostic[] {
+  const winning = readServers(projectRoot, COPILOT_ROOT_MCP);
+  const shadowed = [...readServers(projectRoot, COPILOT_PROJECT_CLI_MCP)]
+    .filter(([name, server]) => winning.has(name) && !isDeepStrictEqual(winning.get(name), server))
+    .map(([name]) => name);
+  if (shadowed.length === 0) return [];
+  return [
+    createWarning(
+      COPILOT_ROOT_MCP,
+      COPILOT_TARGET,
+      `These MCP servers are also in ${COPILOT_PROJECT_CLI_MCP}, with other settings: ${shadowed.join(', ')}. Copilot CLI uses the ones in ${COPILOT_ROOT_MCP}. Remove them there, or make both the same.`,
+    ),
+  ];
 }

@@ -217,9 +217,13 @@ ship it
 
     await runGenerate({ global: true }, TEST_DIR, { printMatrix: false });
 
-    expect(readFileSync(join(TEST_DIR, '.gemini', 'config', 'GEMINI.md'), 'utf-8')).toContain(
-      '# Global Antigravity',
+    const rootRule = readFileSync(
+      join(TEST_DIR, '.gemini', 'config', 'rules', 'general.md'),
+      'utf-8',
     );
+    expect(rootRule).toContain('trigger: always_on');
+    expect(rootRule).toContain('# Global Antigravity');
+    expect(existsSync(join(TEST_DIR, '.gemini', 'config', 'GEMINI.md'))).toBe(false);
     const scopedRule = readFileSync(
       join(TEST_DIR, '.gemini', 'config', 'rules', 'typescript.md'),
       'utf-8',

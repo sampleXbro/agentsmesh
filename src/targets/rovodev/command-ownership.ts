@@ -1,108 +1,138 @@
-/** Per-entry receipts in YAML comments, never native Rovo config fields. */
-import { createHash } from 'node:crypto';
-import { isMap, isScalar, isSeq, type Document, isAlias } from 'yaml';
+/** `bash.commands`: an ordered rule list shared with the user. */
+
+import { isAlias, isMap, isScalar, isSeq, YAMLSeq, type Document } from 'yaml';
+import { LeaveFileAloneError } from '../../core/generate/left-alone.js';
 import { isRecord } from '../../utils/types/guards.js';
 import { logger } from '../../utils/output/logger.js';
+import { BASH_PATH, ensureMap, valueAt, type RovoConfig } from './config-document.js';
+import { isStricter } from './decisions.js';
+import { dropReceipt, isOwnedDecision, writeOwnedDecision } from './receipts.js';
 
-const PATH = ['toolPermissions', 'bash', 'commands'];
-export const ROVO_COMMAND_RECEIPT = ' agentsmesh:rovo-command:v1:';
+const PATH = [...BASH_PATH, 'commands'];
 
-function receipt(command: string, permission: string): string {
+interface CommandRule {
+  readonly command: string;
+  readonly permission: string;
+}
+
+function isCommandRule(entry: unknown): entry is CommandRule {
   return (
-    ROVO_COMMAND_RECEIPT +
-    createHash('sha256')
-      .update(JSON.stringify([command, permission]))
-      .digest('hex')
+    isRecord(entry) && typeof entry.command === 'string' && typeof entry.permission === 'string'
   );
 }
 
-function unchangedOwned(node: unknown): boolean {
-  if (!isMap(node) || node.items.length !== 2 || node.anchor || node.comment || node.commentBefore)
+function resolve(doc: Document, node: unknown): unknown {
+  return isAlias(node) ? node.resolve(doc) : node;
+}
+
+/** What an entry says, seen through aliases. */
+function readRule(doc: Document, item: unknown): { command: unknown; permission: unknown } {
+  const map = resolve(doc, item);
+  const field = (key: string): unknown => {
+    const node = isMap(map) ? resolve(doc, map.get(key, true)) : undefined;
+    return isScalar(node) ? node.value : undefined;
+  };
+  return { command: field('command'), permission: field('permission') };
+}
+
+/** The entry is still exactly what agentsmesh wrote, with nothing added. */
+function isOwnedRule(item: unknown): boolean {
+  if (!isMap(item) || item.items.length !== 2 || item.anchor || item.comment || item.commentBefore)
     return false;
-  const command = node.get('command', true);
-  const permission = node.get('permission', true);
+  const command = item.get('command', true);
   return (
     isScalar(command) &&
     typeof command.value === 'string' &&
     !command.anchor &&
     !command.comment &&
     !command.commentBefore &&
-    isScalar(permission) &&
-    typeof permission.value === 'string' &&
-    !permission.anchor &&
-    !permission.commentBefore &&
-    permission.comment === receipt(command.value, permission.value)
+    isOwnedDecision(item.get('permission', true), 'command', command.value)
   );
 }
 
-export function mergeBashCommands(
-  doc: Document,
-  incoming: unknown,
-  defaultDeny: boolean,
-  restrictive: (old: unknown, next: unknown) => unknown,
-): void {
-  const prior = doc.getIn(PATH, true);
-  const desired = (Array.isArray(incoming) ? incoming : []).filter(
-    (entry): entry is { command: string; permission: string } =>
-      isRecord(entry) && typeof entry.command === 'string' && typeof entry.permission === 'string',
+function tightenUserRule(doc: Document, item: unknown, next: string): void {
+  if (!isStricter(next, readRule(doc, item).permission)) return;
+  const permission = isMap(item) ? item.get('permission', true) : undefined;
+  if (
+    !isMap(item) ||
+    item.anchor ||
+    isAlias(permission) ||
+    (isScalar(permission) && permission.anchor)
+  )
+    throw new LeaveFileAloneError(
+      'Review the aliased Rovo command rule before changing its permission in .rovodev/config.yml.',
+    );
+  item.set('permission', next);
+}
+
+function writeOwnedRule(item: unknown, { command, permission }: CommandRule): void {
+  const decision = isMap(item) ? item.get('permission', true) : undefined;
+  if (isScalar(decision)) writeOwnedDecision(decision, 'command', command, permission);
+}
+
+/** The list to edit, or a new one when the file has none. */
+function openCommands({ doc, values }: RovoConfig): YAMLSeq {
+  const node = doc.getIn(PATH, true);
+  if (isSeq(node)) return node;
+  const current = valueAt(values, PATH) ?? undefined;
+  if (current === undefined) return new YAMLSeq(doc.schema);
+  const inherited = node === undefined ? doc.createNode(current) : undefined;
+  if (isSeq(inherited)) return inherited;
+  // Never turn an alias or an unknown structure into an empty list.
+  throw new LeaveFileAloneError(
+    'Cannot safely reconcile non-list Rovo bash.commands; review .rovodev/config.yml.',
   );
-  // Don't turn an alias/unknown user structure into an empty list.
-  if (prior !== undefined && !isSeq(prior)) {
-    if (desired.length || defaultDeny) {
-      throw new Error(
-        'Cannot safely reconcile non-list Rovo bash.commands; review .rovodev/config.yml.',
-      );
-    }
+}
+
+/**
+ * Put a rule where no looser rule stands before it. Rovo Dev does not document which
+ * of two matching rules wins, so a deny must not depend on it. User entries never move.
+ */
+function placeRule(doc: Document, list: YAMLSeq, rule: CommandRule): void {
+  const looser = list.items.findIndex((item) =>
+    isStricter(rule.permission, readRule(doc, item).permission),
+  );
+  const limit = looser === -1 ? list.items.length : looser;
+  const isSame = (item: unknown): boolean => readRule(doc, item).command === rule.command;
+  const own = list.items.findIndex((item) => isOwnedRule(item) && isSame(item));
+  const userIsStricter = list.items.some(
+    (item) => isSame(item) && isStricter(readRule(doc, item).permission, rule.permission),
+  );
+  if (userIsStricter) {
+    if (own !== -1) list.items.splice(own, 1);
     return;
   }
-  if (!isSeq(prior) && !desired.length) return;
-  const seq = isSeq(prior) ? prior : doc.createNode([]);
-  const requested = new Map<unknown, string>(
-    desired.map(({ command, permission }) => [command, permission]),
-  );
-  const matched = new Set<unknown>();
+  if (list.items.slice(0, limit).some(isSame)) return;
+  const [item] = own === -1 ? [doc.createNode(rule)] : list.items.splice(own, 1);
+  writeOwnedRule(item, rule);
+  list.items.splice(limit, 0, item);
+}
+
+export function mergeBashCommands(
+  config: RovoConfig,
+  incoming: unknown,
+  defaultDeny: boolean,
+): void {
+  const { doc } = config;
+  const desired = (Array.isArray(incoming) ? incoming : []).filter(isCommandRule);
+  if (desired.length === 0 && !defaultDeny && !isSeq(doc.getIn(PATH, true))) return;
+  const list = openCommands(config);
+  const before = list.items.length;
+  const requested = new Map(desired.map(({ command, permission }) => [command, permission]));
   let unmanagedExceptions = false;
-  // Do not reorder retained rules. Only obsolete entries with intact receipts
-  // are removed. A native collision is never marked, even if its value matches.
-  seq.items = seq.items.filter((item: unknown) => {
-    const native = isAlias(item) ? item.resolve(doc) : item;
-    if (!isMap(native)) return true;
-    const pattern = native.get('command', true);
-    const resolved = isAlias(pattern) ? pattern.resolve(doc) : pattern;
-    const command = isScalar(resolved) ? resolved.value : undefined;
-    const next = requested.get(command);
-    const permission = native.get('permission', true);
-    if (unchangedOwned(item) && isScalar(permission)) {
+  list.items = list.items.filter((item: unknown) => {
+    const { command, permission } = readRule(doc, item);
+    const next = typeof command === 'string' ? requested.get(command) : undefined;
+    if (isOwnedRule(item)) {
       if (next === undefined) return false;
-      permission.value = next;
-      permission.comment = receipt(String(command), next);
-    } else {
-      if (
-        isScalar(permission) &&
-        typeof permission.comment === 'string' &&
-        /^ agentsmesh:rovo-command:v1:[0-9a-f]{64}$/.test(permission.comment)
-      ) {
-        // Edited pattern, decision, or extra fields: ownership has passed to the user.
-        permission.comment = null;
-      }
-      const value = isAlias(permission) ? permission.resolve(doc) : permission;
-      const decision = isScalar(value) ? value.value : undefined;
-      if (next === undefined && defaultDeny && decision !== 'deny') unmanagedExceptions = true;
-      if (next !== undefined && restrictive(decision, next) !== decision) {
-        if (
-          isAlias(item) ||
-          isAlias(permission) ||
-          native.anchor ||
-          (isScalar(permission) && permission.anchor)
-        ) {
-          throw new Error(
-            'Review the aliased Rovo command rule before changing its permission in .rovodev/config.yml.',
-          );
-        }
-        native.set('permission', next);
-      }
+      writeOwnedRule(item, { command: String(command), permission: next });
+      return true;
     }
-    matched.add(command);
+    if (isMap(item)) dropReceipt(item.get('permission', true));
+    if (next !== undefined) tightenUserRule(doc, item, next);
+    else if (defaultDeny && isMap(resolve(doc, item)) && permission !== 'deny') {
+      unmanagedExceptions = true;
+    }
     return true;
   });
   if (unmanagedExceptions) {
@@ -110,13 +140,11 @@ export function mergeBashCommands(
       'Rovo bash.default is deny, but unmanaged command exceptions remain in .rovodev/config.yml. Review them; older projections cannot be distinguished from user rules.',
     );
   }
-  for (const entry of desired) {
-    if (matched.has(entry.command)) continue;
-    const owned = doc.createNode(entry);
-    const permission = owned.get('permission', true);
-    if (isScalar(permission)) permission.comment = receipt(entry.command, entry.permission);
-    seq.items.push(owned);
+  for (const rule of desired) placeRule(doc, list, rule);
+  if (list.items.length === 0) {
+    if (before > 0) doc.deleteIn(PATH);
+  } else if (desired.length > 0) {
+    ensureMap(config, BASH_PATH);
+    doc.setIn(PATH, list);
   }
-  if (seq.items.length) doc.setIn(PATH, seq);
-  else doc.deleteIn(PATH);
 }

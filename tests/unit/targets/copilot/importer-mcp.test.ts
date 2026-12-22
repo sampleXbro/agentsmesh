@@ -64,7 +64,7 @@ describe('importFromCopilot — MCP', () => {
       readFileSync(join(TEST_DIR, '.agentsmesh', 'mcp.json'), 'utf-8'),
     ) as { mcpServers: Record<string, { url?: string; type?: string }> };
     expect(canonical.mcpServers.remote!.url).toBe('https://example.com/mcp');
-    expect(canonical.mcpServers.remote!.type).toBe('url');
+    expect(canonical.mcpServers.remote!.type).toBe('http');
   });
 
   it('does not produce an mcp result when no .vscode/mcp.json exists', async () => {

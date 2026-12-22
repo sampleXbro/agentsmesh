@@ -57,7 +57,11 @@ function warns(cell: LedgerCell, files: CanonicalFiles): boolean {
   return diagnostics?.some((d) => d.level === 'warning' && d.target === cell.target) ?? false;
 }
 
-type Output = Pick<GenerateResult, 'path' | 'content'>;
+type Output = Pick<GenerateResult, 'path' | 'content'> & Partial<Pick<GenerateResult, 'status'>>;
+
+/** A skipped result was never written, so it proves nothing. */
+const written = (outputs: readonly Output[]): Output[] =>
+  outputs.filter((item) => item.status !== 'skipped');
 
 export function observeCell(
   cell: LedgerCell,
@@ -67,8 +71,8 @@ export function observeCell(
   files: CanonicalFiles,
 ): ObservedCell {
   const key = `${cell.target}/${cell.feature}/${cell.scope}`;
-  const previous = new Map(omitted.map((item) => [item.path, item.content]));
-  const changed = full.filter(
+  const previous = new Map(written(omitted).map((item) => [item.path, item.content]));
+  const changed = written(full).filter(
     (item) => item.content.trim() && previous.get(item.path) !== item.content,
   );
   const paths = changed.map((item) => item.path);
@@ -106,6 +110,7 @@ export async function observeSupportMatrices() {
   const makeMatrix = (): ObservedMatrix =>
     Object.fromEntries(CAPABILITY_FEATURES.map((f) => [f, {}]));
   const matrices = { project: makeMatrix(), global: makeMatrix() };
+  // Every run shares this empty root: `generate` only reads it, so parallel runs cannot clash.
   const root = await mkdtemp(join(tmpdir(), 'am-matrix-'));
   try {
     await Promise.all(

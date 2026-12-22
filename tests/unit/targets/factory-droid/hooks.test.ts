@@ -4,12 +4,10 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import type { CanonicalFiles, Hooks, ImportResult } from '../../../../src/core/types.js';
-import {
-  emitFactoryNativeHooks,
-  FACTORY_DROID_HOOK_OWNERSHIP,
-  generateFactoryHooks,
-  importFactoryNativeHooks,
-} from '../../../../src/targets/factory-droid/hooks.js';
+import { FACTORY_DROID_HOOK_OWNERSHIP } from '../../../../src/targets/factory-droid/constants.js';
+import { generateFactoryHooks } from '../../../../src/targets/factory-droid/hooks-format.js';
+import { importFactoryNativeHooks } from '../../../../src/targets/factory-droid/hooks-import.js';
+import { emitFactoryNativeHooks } from '../../../../src/targets/factory-droid/hooks.js';
 import { lintHooks } from '../../../../src/targets/factory-droid/lint.js';
 
 const hookFile = '.factory/hooks.json';
@@ -54,7 +52,7 @@ function generate(root: string, hooks: Hooks | null): ReturnType<typeof emitFact
 }
 
 describe('Factory native hook projection and discovery', () => {
-  it('keeps bounded integer timeouts, omits unsupported matchers, and diagnoses dropped handlers', () => {
+  it('writes whole-second timeouts, omits unsupported matchers, and diagnoses dropped handlers', () => {
     const input = canonical({
       Stop: [stopHook, { matcher: 'OnlyThisTool', command: 'echo ignored' }],
       Notification: [
@@ -64,11 +62,17 @@ describe('Factory native hook projection and discovery', () => {
         { matcher: '*', command: 'echo fourth', timeout: 2147483 },
       ],
     });
+    const warning = { level: 'warning', file: '.agentsmesh/hooks.yaml', target: 'factory-droid' };
     expect(lintHooks(input)).toEqual([
-      expect.objectContaining({
-        target: 'factory-droid',
-        message: expect.stringContaining('Stop'),
-      }),
+      {
+        ...warning,
+        message: 'Factory does not support these hook events, handlers or matchers: Stop.',
+      },
+      {
+        ...warning,
+        message:
+          'Factory Droid takes hook timeouts in whole seconds, so these are rounded up: Notification "echo third" (0.5 to 1).',
+      },
     ]);
     const [file] = generateFactoryHooks(input);
     expect(JSON.parse(file!.content)).toEqual({
@@ -76,7 +80,7 @@ describe('Factory native hook projection and discovery', () => {
       Notification: [
         { matcher: '*', hooks: [native('echo first')] },
         { matcher: '*', hooks: [native('echo second')] },
-        { matcher: '*', hooks: [native('echo third')] },
+        { matcher: '*', hooks: [{ ...native('echo third'), timeout: 1 }] },
         { matcher: '*', hooks: [{ ...native('echo fourth'), timeout: 2147483 }] },
       ],
     });
@@ -149,7 +153,6 @@ describe('Factory native hook projection and discovery', () => {
   it('does not shadow a user event from settings.json when no standalone event exists', async () => {
     await fixture(async (root, seed) => {
       await seed(settings, { hooks: { Stop: [{ hooks: [native('echo keep')] }] } });
-      expect(await generate(root, { Stop: [stopHook] })).toEqual([]);
       const result = await generate(root, {
         Stop: [stopHook],
         SessionEnd: [{ matcher: '*', command: 'echo session' }],
@@ -157,6 +160,11 @@ describe('Factory native hook projection and discovery', () => {
       expect(JSON.parse(result[0]!.content)).toEqual({
         SessionEnd: [{ matcher: '*', hooks: [native('echo session')] }],
       });
+      expect(result.map(({ path, status }) => [path, status])).toEqual([
+        [hookFile, 'created'],
+        [owner, 'created'],
+        [settings, 'skipped'],
+      ]);
     });
   });
 

@@ -9,6 +9,8 @@ import { parseFrontmatter } from '../../utils/text/markdown.js';
 import { serializeImportedAgentWithFallback } from '../import/import-metadata.js';
 import { CLINE_TARGET, CLINE_AGENTS_DIR, CLINE_AGENTS_FILE } from './constants.js';
 import { importFileDirectory } from '../import/import-orchestrator.js';
+import { assertAllowsSomeTool } from '../import/shared-import-helpers.js';
+import { toCanonicalTools, toClineTools } from './tool-names.js';
 
 type Normalize = (content: string, sourceFile: string, destinationFile: string) => string;
 
@@ -23,32 +25,44 @@ const EXTENSION_KEYS: Record<string, string> = {
   'x-agentsmesh-memory': 'memory',
 };
 
+/** Cline takes a list or a comma-separated string. */
+function readList(value: unknown): string[] | undefined {
+  if (typeof value !== 'string' && !Array.isArray(value)) return undefined;
+  const items: unknown[] = typeof value === 'string' ? value.split(',') : value;
+  return items
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/** The stored canonical list counts only while the native list still matches it. */
+function readTools(entry: Record<string, unknown>): string[] | undefined {
+  const native = readList(entry.tools);
+  const stored = readList(entry['x-agentsmesh-tools']);
+  if (native && stored && toClineTools(stored).join() === native.join()) return stored;
+  return native && toCanonicalTools(native);
+}
+
+/** Generation writes the name when there is no description, because Cline needs one. */
+function readDescription({ name, description }: Record<string, unknown>): string | undefined {
+  if (typeof description !== 'string') return undefined;
+  return typeof name === 'string' && description.trim() === name.trim() ? undefined : description;
+}
+
 function toCanonicalFrontmatter(entry: Record<string, unknown>): Record<string, unknown> {
   const canonicalFrontmatter: Record<string, unknown> = {
     name: entry.name,
-    description: typeof entry.description === 'string' ? entry.description : undefined,
+    description: readDescription(entry),
     model: typeof entry.modelId === 'string' ? entry.modelId : entry.model,
-    maxTurns: entry.maxIterations,
-    skills:
-      typeof entry.skills === 'string'
-        ? entry.skills
-            .split(',')
-            .map((skill) => skill.trim())
-            .filter(Boolean)
-        : entry.skills,
-    tools:
-      typeof entry.tools === 'string'
-        ? entry.tools
-            .split(',')
-            .map((tool) => tool.trim())
-            .filter(Boolean)
-        : entry.tools,
+    skills: readList(entry.skills),
+    tools: readTools(entry),
   };
   for (const [extensionKey, canonicalKey] of Object.entries(EXTENSION_KEYS)) {
     if (Object.prototype.hasOwnProperty.call(entry, extensionKey)) {
       canonicalFrontmatter[canonicalKey] = entry[extensionKey];
     }
   }
+  if (entry.maxIterations !== undefined) canonicalFrontmatter.maxTurns = entry.maxIterations;
   Object.keys(canonicalFrontmatter).forEach((key) => {
     if (canonicalFrontmatter[key] === undefined) delete canonicalFrontmatter[key];
   });
@@ -56,7 +70,7 @@ function toCanonicalFrontmatter(entry: Record<string, unknown>): Record<string, 
 }
 
 /**
- * Primary: import from `.cline/agents.yaml` combined file (CLI-documented surface).
+ * Import the combined `.cline/agents.yaml` of earlier versions.
  *
  * @returns true if the file existed and contained agents; false otherwise
  */
@@ -105,11 +119,7 @@ async function importClineAgentsYaml(
   return true;
 }
 
-/**
- * Fallback: import from `.cline/agents/<name>.md` directory of Markdown files.
- * Used only when `.cline/agents.yaml` is absent (backward compatibility with
- * the undocumented per-file directory layout).
- */
+/** Import `.cline/agents/`: native YAML files, or the `.md` files of older versions. */
 async function importClineAgentsDirectory(
   projectRoot: string,
   results: ImportResult[],
@@ -137,6 +147,7 @@ async function importClineAgentsDirectory(
           !frontmatter.description.trim())
       )
         return null;
+      if (native) assertAllowsSomeTool(readTools(frontmatter));
       return {
         destPath,
         toPath: `${AB_AGENTS}/${name}`,
@@ -153,8 +164,8 @@ async function importClineAgentsDirectory(
 }
 
 /**
- * Import Cline agents: tries the primary `.cline/agents.yaml` first; falls
- * back to the legacy `.cline/agents/<name>.md` directory format when absent.
+ * Import Cline agents: older formats first (`.cline/agents.yaml`, else `.md` files),
+ * then the native YAML files, so the native one wins.
  *
  * @param projectRoot - Project root directory
  * @param results - Import results accumulator
@@ -169,6 +180,5 @@ export async function importClineAgents(
   if (!found) {
     await importClineAgentsDirectory(projectRoot, results, normalize, false);
   }
-  // Current native definitions take precedence over any legacy artifact with the same name.
   await importClineAgentsDirectory(projectRoot, results, normalize, true);
 }

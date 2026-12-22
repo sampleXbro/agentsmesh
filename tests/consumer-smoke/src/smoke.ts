@@ -89,6 +89,7 @@ import type {
   ExtraRuleOutputContext,
   ExtraRuleOutputResolver,
   GeneratedOutputMerger,
+  OwnedEntryLedger,
   TargetCapabilities,
   TargetGenerators,
   AddLessonInput,
@@ -350,6 +351,7 @@ function exerciseTargetTypes(
   _extraRuleContext: ExtraRuleOutputContext,
   _extraRuleResolver: ExtraRuleOutputResolver,
   _outputMerger: GeneratedOutputMerger,
+  _ownedEntryLedger: OwnedEntryLedger,
   _capabilities: TargetCapabilities,
   _generators: TargetGenerators,
 ): void {

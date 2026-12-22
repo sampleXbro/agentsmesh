@@ -55,6 +55,7 @@ export interface ImportData {
 }
 
 export interface DiffData {
+  scope: 'project' | 'global';
   files: Array<{ path: string; target: string; status: 'created' | 'updated' | 'deleted' }>;
   patches: Array<{ path: string; patch: string }>;
   summary: { created: number; updated: number; unchanged: number; deleted: number };
@@ -262,6 +263,7 @@ export interface TargetData {
 }
 
 export interface ConvertData {
+  scope: 'project' | 'global';
   from: string;
   to: string;
   mode: 'convert' | 'dry-run';

@@ -4,21 +4,14 @@
  * returns a structured report.
  */
 
-import { join } from 'node:path';
-import {
-  buildChecksums,
-  buildExtendChecksums,
-  detectLockedFeatureViolations,
-  readLock,
-} from '../../config/core/lock.js';
+import { buildChecksums, buildExtendChecksums, readLock } from '../../config/core/lock.js';
 import { resolveExtendPaths } from '../../config/resolve/resolver.js';
+import { detectLockedFeatureViolations } from '../../config/core/lock-features.js';
 import { diffOutputChecksums } from '../../config/core/lock-outputs.js';
 import {
   findStaleGeneratedOutputs,
   findUntrackedManagedDirFiles,
 } from '../generate/stale-cleanup.js';
-import { hasConflictMarkers } from '../../lessons/conflict-markers.js';
-import { readFileSafe } from '../../utils/filesystem/fs.js';
 import type { CheckLockSyncOptions, LockSyncReport } from './lock-sync-types.js';
 
 export type { CheckLockSyncOptions, LockSyncReport } from './lock-sync-types.js';
@@ -35,13 +28,11 @@ export async function checkLockSync(opts: CheckLockSyncOptions): Promise<LockSyn
   const { config, configDir, canonicalDir, rootBase, scope = 'project' } = opts;
 
   const lock = await readLock(canonicalDir);
-  if (lock === null) {
-    // A lock git left conflicted cannot be read, but it is not a missing one.
-    const text = await readFileSafe(join(canonicalDir, '.lock'));
+  if (lock === null || lock.conflicted === true) {
     return {
       inSync: false,
       hasLock: false,
-      lockConflict: text !== null && hasConflictMarkers(text),
+      lockConflict: lock?.conflicted === true,
       canonicalDrift: false,
       outputDrift: false,
       modified: [],

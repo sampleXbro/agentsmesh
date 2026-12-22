@@ -50,6 +50,28 @@ describe('MCP handlers and a skipped output', () => {
     expect([out.skipped, out.warnings]).toEqual([[], []]);
   });
 
+  it('diff returns it like generate does, and writes nothing', async () => {
+    const out = await orchestrateHandlers.diff(ctx(), {});
+
+    expect(out).toEqual({
+      willCreate: 0,
+      willModify: 0,
+      willDelete: 0,
+      warnings: [`Skipped ${PATH} (factory-droid): ${out.skipped[0]?.reason}`],
+      skipped: [SKIPPED],
+    });
+    const generated = await orchestrateHandlers.generate(ctx(), {});
+    expect([out.skipped, out.warnings]).toEqual([generated.skipped, generated.warnings]);
+  });
+
+  it('diff returns empty lists when nothing would be skipped', async () => {
+    rmSync(join(root, PATH));
+
+    const out = await orchestrateHandlers.diff(ctx(), {});
+
+    expect([out.willCreate, out.skipped, out.warnings]).toEqual([2, [], []]);
+  });
+
   it('check reports it as drift', async () => {
     await orchestrateHandlers.generate(ctx(), {});
 

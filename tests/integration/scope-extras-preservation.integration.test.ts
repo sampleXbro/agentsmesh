@@ -118,7 +118,7 @@ describe('scopeExtras output never replaces a user-co-owned config wholesale', (
           $schema: 'https://example.invalid/copilot.json',
           mcpServers: {
             ctx: { command: 'npx', args: ['-y', 'ctx'], tools: ['search'], enabled: false },
-            gone: { command: 'old' },
+            mine: { command: 'user-only' },
           },
         },
         null,
@@ -142,7 +142,7 @@ describe('scopeExtras output never replaces a user-co-owned config wholesale', (
     expect(servers.ctx!.tools).toEqual(['search']);
     expect(servers.ctx!.enabled).toBe(false);
     expect(servers.ctx!.command).toBe('npx');
-    expect(servers.gone).toBeUndefined();
+    expect(servers.mine).toEqual({ command: 'user-only' });
   });
 
   it('continue ~/.continue/config.yaml keeps models, apiKey and the assistant name', async () => {

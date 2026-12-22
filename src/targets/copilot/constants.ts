@@ -39,6 +39,11 @@ export const COPILOT_GLOBAL_AGENTS_MD = '.copilot/AGENTS.md';
 export const COPILOT_GLOBAL_MCP = '.copilot/mcp-config.json';
 export const COPILOT_GLOBAL_INSTRUCTIONS_DIR = '.copilot/instructions';
 export const COPILOT_PROJECT_CLI_MCP = '.github/mcp.json';
+/** Copilot CLI reads this file too, and its servers win over `.github/mcp.json`. */
+export const COPILOT_ROOT_MCP = '.mcp.json';
+
+/** Says that agentsmesh added `applyTo: '**'`, because the canonical rule has no globs. */
+export const COPILOT_DEFAULT_APPLY_TO_MARKER = 'x-agentsmesh-applyTo-default';
 
 /** User-level hooks directory (Copilot CLI). Same `{version, hooks}` schema
  * as the project `.github/hooks/` directory. */

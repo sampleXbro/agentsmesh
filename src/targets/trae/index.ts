@@ -13,7 +13,6 @@ import { importFromTrae } from './importer.js';
 import { mergeTraeOutput } from './merge.js';
 import { lintRules } from './linter.js';
 import { lintHooks, lintIgnore, lintPermissions } from './lint.js';
-import { TRAE_HOOK_OWNERSHIP } from './hooks.js';
 import { traeScopeExtras } from './scope-extras.js';
 import { buildTraeImportPaths } from '../../core/reference/import-map-builders.js';
 import { traeImporterSpec } from './importer-spec.js';
@@ -29,6 +28,7 @@ import {
   TRAE_MCP_FILE,
   TRAE_IGNORE,
   TRAE_HOOKS_FILE,
+  TRAE_HOOK_OWNERSHIP,
   TRAE_GLOBAL_HOOKS_FILE,
   TRAE_LEGACY_GLOBAL_HOOKS_FILE,
   TRAE_GLOBAL_RULES_DIR,

@@ -33,6 +33,12 @@ afterEach(async () => {
 });
 
 describe('writeMcpWithMerge branches', () => {
+  it('keeps the servers of a canonical file with comments', async () => {
+    await writeFile(dest(), '{ // ours\n "mcpServers": { "a": { "command": "a" }, }, }', 'utf8');
+    await writeMcpWithMerge(projectRoot, REL_PATH, { docs: { command: 'npx', args: [] } });
+    expect(Object.keys((await readDest()).mcpServers)).toEqual(['a', 'docs']);
+  });
+
   it('writes mcp.json from scratch when destination is missing', async () => {
     await writeMcpWithMerge(projectRoot, REL_PATH, {
       docs: { command: 'npx', args: ['-y', 'x'] },

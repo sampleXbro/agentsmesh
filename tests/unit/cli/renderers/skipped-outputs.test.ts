@@ -73,11 +73,18 @@ describe('skipped outputs on screen', () => {
   it('diff and convert name the skip when nothing else would change', () => {
     renderDiff({
       exitCode: 0,
-      data: { files: [], patches: [], summary: { ...NO_COUNTS, deleted: 0 }, skipped: SKIPPED },
+      data: {
+        scope: 'project',
+        files: [],
+        patches: [],
+        summary: { ...NO_COUNTS, deleted: 0 },
+        skipped: SKIPPED,
+      },
     });
     renderConvert({
       exitCode: 0,
       data: {
+        scope: 'project',
         from: 'cursor',
         to: 'factory-droid',
         mode: 'convert',

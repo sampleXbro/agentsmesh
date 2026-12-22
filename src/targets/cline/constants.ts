@@ -3,6 +3,7 @@
 export const CLINE_TARGET = 'cline';
 export const CLINE_RULES_DIR = '.cline/rules';
 export const CLINE_IGNORE = '.clineignore';
+/** Written by earlier versions; Cline itself reads only the global settings file. */
 export const CLINE_MCP_SETTINGS = '.cline/mcp.json';
 export const CLINE_GLOBAL_MCP_SETTINGS = '.cline/data/settings/cline_mcp_settings.json';
 export const CLINE_MCP_SETTINGS_LEGACY = '.cline/mcp_settings.json';
@@ -13,9 +14,9 @@ export const CLINE_SKILLS_DIR = '.cline/skills';
 export const CLINE_GLOBAL_SKILLS_DIR = '.cline/skills';
 export const CLINE_GLOBAL_SKILLS_DIR_LEGACY = '.cline/data/settings/skills';
 
-/** Agents file — combined YAML (CLI-documented surface: docs.cline.bot/cli/cli-reference) */
+/** Combined YAML of earlier versions, import only. */
 export const CLINE_AGENTS_FILE = '.cline/agents.yaml';
-/** @deprecated Per-agent `.md` directory; kept for backward-compatible import fallback. */
+/** One YAML file per agent; older versions wrote `.md` files here. */
 export const CLINE_AGENTS_DIR = '.cline/agents';
 
 /** Workflows directory (.clinerules/workflows/*.md → canonical commands) — not covered by CLI docs, unchanged */

@@ -15,6 +15,7 @@ import {
 import { toGlobsArray } from '../import/shared-import-helpers.js';
 import type { ImportEntryMapper } from '../catalog/import-descriptor.js';
 import { parseCommandPromptFrontmatter } from './command-prompt.js';
+import { COPILOT_DEFAULT_APPLY_TO_MARKER } from './constants.js';
 
 /** Legacy `.github/copilot/*.instructions.md` rules: `globs` field, strip `.instructions` suffix. */
 export const copilotLegacyRuleMapper: ImportEntryMapper = async ({
@@ -52,13 +53,15 @@ export const copilotNewRuleMapper: ImportEntryMapper = async ({
     : relativePath;
   const destPath = join(destDir, destFileName);
   const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
+  const isDefaultScope =
+    frontmatter[COPILOT_DEFAULT_APPLY_TO_MARKER] === true && frontmatter.applyTo === '**';
   const globs = toCommaSeparatedGlobs(
     frontmatter.applyTo !== undefined ? frontmatter.applyTo : frontmatter.globs,
   );
   const canonicalFm = pruneUndefined({
     root: false,
     description: typeof frontmatter.description === 'string' ? frontmatter.description : undefined,
-    globs: globs.length > 0 ? globs : undefined,
+    globs: isDefaultScope ? [] : globs.length > 0 ? globs : undefined,
   });
   return {
     destPath,

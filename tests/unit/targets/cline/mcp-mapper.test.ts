@@ -6,7 +6,9 @@ import {
   importClineMcp,
   mapClineServerToCanonical,
 } from '../../../../src/targets/cline/mcp-mapper.js';
+import { generateMcp } from '../../../../src/targets/cline/generator.js';
 import type { ImportResult } from '../../../../src/core/result-types.js';
+import type { CanonicalFiles, McpServer } from '../../../../src/core/types.js';
 
 describe('cline MCP mapper', () => {
   const tempDirs: string[] = [];
@@ -51,7 +53,7 @@ describe('cline MCP mapper', () => {
         description: 'Remote',
       }),
     ).toEqual({
-      type: 'url',
+      type: 'http',
       url: 'https://mcp.example.com',
       headers: { Authorization: 'Bearer x' },
       env: { TOKEN: 'abc' },
@@ -197,5 +199,98 @@ describe('cline MCP mapper', () => {
     ]);
     const mcp = readFileSync(join(dir, '.agentsmesh', 'mcp.json'), 'utf-8');
     expect(mcp).toContain('"context7"');
+  });
+
+  function readCanonical(dir: string): unknown {
+    return JSON.parse(readFileSync(join(dir, '.agentsmesh', 'mcp.json'), 'utf-8'));
+  }
+
+  function writeJson(dir: string, path: string, value: unknown): void {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), JSON.stringify(value));
+  }
+
+  it('a url server round-trips type and description', async () => {
+    const mcpServers: Record<string, McpServer> = {
+      docs: {
+        description: 'Product docs',
+        type: 'url',
+        url: 'https://mcp.example.com/mcp',
+        headers: { Authorization: 'Bearer ${TOKEN}' },
+        env: {},
+      },
+      events: {
+        description: 'Live events',
+        type: 'sse',
+        url: 'https://mcp.example.com/sse',
+        headers: {},
+        env: {},
+      },
+      loose: { type: 'http', url: 'https://mcp.example.com/http', headers: {}, env: {} },
+    };
+    const canonical: CanonicalFiles = {
+      rules: [],
+      commands: [],
+      agents: [],
+      skills: [],
+      mcp: { mcpServers },
+      permissions: null,
+      hooks: null,
+      ignore: [],
+    };
+    const dir = createTempDir();
+    writeJson(dir, '.agentsmesh/mcp.json', { mcpServers });
+    const outputs = generateMcp(canonical, {
+      capability: { level: 'native' },
+      scope: 'global',
+    });
+    expect(outputs).toHaveLength(1);
+    writeJson(dir, outputs[0]!.path, JSON.parse(outputs[0]!.content));
+
+    const results: ImportResult[] = [];
+    await importClineMcp(dir, results, 'global');
+
+    expect(results).toEqual([
+      {
+        fromTool: 'cline',
+        fromPath: join(dir, '.cline/data/settings/cline_mcp_settings.json'),
+        toPath: '.agentsmesh/mcp.json',
+        feature: 'mcp',
+      },
+    ]);
+    expect(readCanonical(dir)).toEqual({ mcpServers });
+  });
+
+  it('takes the native type when it is another transport than the canonical one', async () => {
+    const dir = createTempDir();
+    const url = 'https://mcp.example.com';
+    writeJson(dir, '.agentsmesh/mcp.json', {
+      mcpServers: { docs: { type: 'sse', url, headers: {}, env: {} } },
+    });
+    writeJson(dir, '.cline/data/settings/cline_mcp_settings.json', {
+      mcpServers: { docs: { type: 'streamableHttp', url } },
+    });
+
+    await importClineMcp(dir, [], 'global');
+
+    expect(readCanonical(dir)).toEqual({
+      mcpServers: { docs: { type: 'http', url, headers: {}, env: {} } },
+    });
+  });
+
+  // An old project file must not wipe the servers canonical holds now.
+  it('adds servers of an existing project file to the canonical ones', async () => {
+    const dir = createTempDir();
+    const kept = { type: 'stdio', command: 'kept', args: [], env: {} };
+    writeJson(dir, '.agentsmesh/mcp.json', {
+      mcpServers: { kept, shared: { type: 'stdio', command: 'old', args: [], env: {} } },
+    });
+    writeJson(dir, '.cline/mcp.json', { mcpServers: { shared: { command: 'new' } } });
+
+    await importClineMcp(dir, []);
+
+    expect(readCanonical(dir)).toEqual({
+      mcpServers: { kept, shared: { type: 'stdio', command: 'new', args: [], env: {} } },
+    });
   });
 });

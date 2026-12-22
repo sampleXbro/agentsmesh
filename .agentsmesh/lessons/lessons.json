@@ -2303,6 +2303,21 @@
         "t-kw-ef1e743a"
       ]
     },
+    "generation-cleanup-to-find-outputs-an-upgrade": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "03786435"
+      ],
+      "rule": "To find outputs an upgrade leaves behind or deletes, run the released version and then the new version in the same folder for every target and scope, and compare the old lock's outputs with what is still on disk. Guessing moved paths from the diff missed .gooseignore and never showed that ~/.config/goose/config.yaml was deleted.",
+      "status": "active",
+      "topics": [
+        "generation-cleanup"
+      ],
+      "triggers": [
+        "t-glob-a9a4fad0",
+        "t-kw-3ea13d1d"
+      ]
+    },
     "generation-cleanup-when-a-sweep-deletes-lock": {
       "createdAt": "2026-11-25",
       "evidence": [],
@@ -2351,14 +2366,12 @@
       ],
       "rationale": "factory-droid generator emits Claude Code bare shape (no \"hooks\" wrapper) which Factory Droid cannot read; importer for hooks is missing entirely, so round-trip drops hooks.",
       "rule": "Factory Droid hooks.json wraps event names under a top-level \"hooks\" key ({ \"hooks\": { \"PreToolUse\": [{matcher, hooks:[{type,command}]}] } }) per docs.factory.ai, exactly like codex-cli — NOT the bare top-level Claude Code shape. The factory-droid generateHooks must JSON.stringify({ hooks }, …) (replace buildClaudeHooksObjectFromCanonical's bare output), and its importer must read parsed.hooks (model importCodexHooks, not importClaudeHooksJson).",
-      "status": "active",
+      "status": "superseded",
+      "supersededBy": "targets-factory-droid-s-standalone-factory",
       "topics": [
         "generation-collision-source-maps"
       ],
-      "triggers": [
-        "t-glob-cc00a64d",
-        "t-glob-c8eff4c3"
-      ]
+      "triggers": []
     },
     "generation-collision-source-maps-feature-generators-that-share-one": {
       "createdAt": "2026-06-14",
@@ -2753,6 +2766,22 @@
         "t-glob-8c8ae089"
       ]
     },
+    "generation-safety-a-generator-or-scopeextras-hook": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "03786435"
+      ],
+      "rule": "A generator or scopeExtras hook must return an unchanged file as a result with status 'unchanged', never []: planRemovedOutputs treats a locked path that nothing emitted as removed and deletes it. generateGooseGlobalMcp returned [] when content === existing, so the second plain generate --global in v0.44.0 deleted the user's whole ~/.config/goose/config.yaml. Test every merged output with two generate runs in a row.",
+      "status": "active",
+      "topics": [
+        "generation-safety"
+      ],
+      "triggers": [
+        "t-glob-3851162d",
+        "t-glob-44a7d953",
+        "t-glob-6134670b"
+      ]
+    },
     "generation-safety-a-key-scoped-merger-must": {
       "createdAt": "2026-09-03",
       "evidence": [
@@ -2920,6 +2949,40 @@
         "t-glob-5f37a5af"
       ]
     },
+    "generation-safety-when-a-merge-hands-the": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 second review",
+        "finding A6"
+      ],
+      "rule": "When a merge hands the user's shared file back unchanged, tell 'up to date' from 'could not read it': an unparsable or commented file must end as status 'skipped' with a reason (src/core/generate/left-alone.ts), never as 'unchanged', or canonical deny rules are silently missing in the tool.",
+      "status": "active",
+      "topics": [
+        "generation-safety"
+      ],
+      "triggers": [
+        "t-glob-4d599650",
+        "t-glob-28625577",
+        "t-kw-7ca02f35"
+      ]
+    },
+    "generation-safety-when-a-merger-can-read": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 independent review",
+        "N4"
+      ],
+      "rule": "When a merger can read the user's file but not edit it safely, throw LeaveFileAloneError (src/core/generate/left-alone.ts): the file is then reported as skipped and the other targets still run. A plain Error stops generate for every tool because of one unusual user rule.",
+      "status": "active",
+      "topics": [
+        "generation-safety"
+      ],
+      "triggers": [
+        "t-glob-9aba4496",
+        "t-glob-7e95936f",
+        "t-kw-0fb9df69"
+      ]
+    },
     "generation-safety-when-a-target-has-project": {
       "createdAt": "2026-09-03",
       "evidence": [],
@@ -2991,6 +3054,21 @@
       "triggers": [
         "t-glob-d458a5b8",
         "t-kw-55efcf0f"
+      ]
+    },
+    "generation-safety-when-the-text-of-a": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 Cline dispatcher upgrade"
+      ],
+      "rule": "When the text of a generated script changes between versions, treat an on-disk file whose hash equals the lock entry as ours and replace it. Comparing only with the new text makes every upgrade look like a user edit and skips the file.",
+      "status": "active",
+      "topics": [
+        "generation-safety"
+      ],
+      "triggers": [
+        "t-glob-5109e106",
+        "t-glob-9bd7c000"
       ]
     },
     "generation-safety-when-writing-an-invariant-test": {
@@ -4607,6 +4685,21 @@
         "t-kw-137b00f8"
       ]
     },
+    "install-import-pickers-when-a-tool-resolves-one": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "03786435"
+      ],
+      "rule": "When a tool resolves one name from several folders, import the highest-priority folder first and skip names already taken. Writing lowest first and overwriting is wrong: serializeImportedAgentWithFallback fills missing fields from the file already on disk, so a shadowed copy leaks its model into the agent the tool uses, and the import report lists the same file once per folder.",
+      "status": "active",
+      "topics": [
+        "install-import-pickers"
+      ],
+      "triggers": [
+        "t-glob-4a92dbab",
+        "t-glob-8ce9966b"
+      ]
+    },
     "install-import-pickers-when-an-install-merges-into": {
       "createdAt": "2026-11-05",
       "evidence": [
@@ -4674,14 +4767,12 @@
         "https://kilo.ai/docs/customize/custom-rules"
       ],
       "rule": "For kilo-code, current Kilo v7 (Kilo/OpenCode CLI) reads MCP under the `mcp` key inside `kilo.jsonc` (project `kilo.jsonc` or `.kilo/kilo.jsonc`; global `~/.config/kilo/kilo.jsonc`) and reads `.kilo/rules/*.md` only when listed under the `instructions` key — `.kilo/mcp.json` + `mcpServers` wrapper and auto-loaded `.kilo/rules` are LEGACY (`.kilocode/`); generating to the new `.kilo/` layout without writing `mcp`/`instructions` keys produces files current Kilo will not load.",
-      "status": "active",
+      "status": "superseded",
+      "supersededBy": "kilo-code-kilo-code-loads-project-kilo",
       "topics": [
         "kilo-code-config-surface"
       ],
-      "triggers": [
-        "t-glob-7e7851c6",
-        "t-kw-c65f9220"
-      ]
+      "triggers": []
     },
     "kilo-code-for-kilo-code-global-agents": {
       "createdAt": "2026-07-12",
@@ -4689,6 +4780,21 @@
         "kilo.ai/docs/customize/custom-subagents vs custom-modes"
       ],
       "rule": "For kilo-code global agents, trust the dedicated custom-subagents.md doc page (plural ~/.config/kilo/agents/, stated 3x incl. Configuration Precedence) over custom-modes.md's singular ~/.config/kilo/agent/ (also stated 3x) — kilo.ai's own docs self-contradict on this path; custom-subagents.md is the newer CLI-focused page and is more authoritative.",
+      "status": "active",
+      "topics": [
+        "kilo-code"
+      ],
+      "triggers": [
+        "t-glob-497f5415"
+      ]
+    },
+    "kilo-code-kilo-code-loads-project-kilo": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "Kilo-Org/kilocode rules-migrator.ts",
+        "mcp-migrator.ts 2026-12-22"
+      ],
+      "rule": "Kilo Code loads project .kilo/rules/*.md and .kilo/mcp.json by itself (rules-migrator.ts and mcp-migrator.ts in Kilo-Org/kilocode, packages/opencode/src/kilocode). So project rules need no instructions entry, and a leftover .kilo/mcp.json keeps starting removed servers. Global rules in ~/.config/kilo/rules do need the instructions key. Write MCP to the mcp key of the one Kilo config file the user has, and take the file order from Kilo's loader source.",
       "status": "active",
       "topics": [
         "kilo-code"
@@ -7520,19 +7626,36 @@
         "t-glob-b31c4e39"
       ]
     },
+    "lock-file-format-readlock-returns-a-recovered-lock": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 second review",
+        "findings S1 and S2"
+      ],
+      "rule": "readLock returns a recovered lock for a .agentsmesh/.lock with git conflict markers: conflicted: true, the records of both sides, and EMPTY checksums. Check lock.conflicted before comparing checksums, never write the lock before generation succeeded (a failed or filtered run then turns check green), and in check hints send canonical and output drift to plain 'agentsmesh generate'.",
+      "status": "active",
+      "topics": [
+        "lock-file-format"
+      ],
+      "triggers": [
+        "t-glob-e6cc94f4",
+        "t-glob-7ff4a2cb",
+        "t-glob-ebc9f5cd",
+        "t-kw-6fadc597"
+      ]
+    },
     "lock-file-format-readlock-returns-null-for-a": {
       "createdAt": "2026-09-23",
       "evidence": [
         "579a6c5e"
       ],
       "rule": "readLock returns null for a .agentsmesh/.lock with git conflict markers, so code that branches on 'no lock' must check hasConflictMarkers first — else check says 'Not initialized' instead of 'run agentsmesh merge'. In check hints, send canonical and output drift to plain 'agentsmesh generate' (merge only rewrites checksums and would hide the drift); keep '--force' for locked features only.",
-      "status": "active",
+      "status": "superseded",
+      "supersededBy": "lock-file-format-readlock-returns-a-recovered-lock",
       "topics": [
         "lock-file-format"
       ],
       "triggers": [
-        "t-glob-7159dc4e",
-        "t-glob-780c3ec8",
         "t-glob-e6cc94f4"
       ]
     },
@@ -7917,6 +8040,38 @@
       ],
       "triggers": [
         "t-glob-d044343b"
+      ]
+    },
+    "reference-rewriting-the-generated-link-check-must": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153",
+        "generate --check on this repo"
+      ],
+      "rule": "The generated-link check must learn which outputs come from a pack from the output-to-source map (buildPackOutputPaths), never from folder names: a new native folder such as .rovodev/subagents was not in the table, so a pack author's broken link stopped generate. tests/integration/generate-pack-broken-links.integration.test.ts covers every builtin target and scope.",
+      "status": "active",
+      "topics": [
+        "reference-rewriting"
+      ],
+      "triggers": [
+        "t-glob-57f53a8b",
+        "t-glob-c3d4a7ac",
+        "t-kw-b18934a0"
+      ]
+    },
+    "reference-rewriting-when-a-generator-can-leave": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "tests/integration/generate-links-to-missing-outputs.integration.test.ts"
+      ],
+      "rule": "When a generator can leave out an output (an agent with no usable tools, a feature the target lacks), the reference rewriter must keep the canonical link: rewrite only to paths planned in this run. Otherwise generate fails with 'broken local links' for a config the user cannot fix.",
+      "status": "active",
+      "topics": [
+        "reference-rewriting"
+      ],
+      "triggers": [
+        "t-glob-0f48b5c8",
+        "t-kw-1df216a5"
       ]
     },
     "reference-rewriting-when-a-target-generates-multiple": {
@@ -8774,6 +8929,38 @@
         "t-glob-d6f354f2"
       ]
     },
+    "stale-cleanup-after-a-change-to-cleanup": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 second review",
+        "finding S5"
+      ],
+      "rule": "After a change to cleanup or revocation of shared files, run tests/integration/generate-settled-after-removal.integration.test.ts: it removes all canonical settings for every builtin target in both scopes and expects the second run to leave .agentsmesh/.lock alone. A result that only takes old entries out needs isCleanup: true; a one-target test missed 37 of 66 cases.",
+      "status": "active",
+      "topics": [
+        "stale-cleanup"
+      ],
+      "triggers": [
+        "t-glob-51a05a00",
+        "t-glob-6a5f1de6",
+        "t-kw-cba09fb7"
+      ]
+    },
+    "stale-cleanup-an-unedited-file-its-hash": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 owned_entries review"
+      ],
+      "rule": "An unedited file (its hash equals the lock) can still hold the user's own entries when a merger wrote it. Delete by lock hash only files agentsmesh owns completely; for co-owned files remove single recorded entries.",
+      "status": "active",
+      "topics": [
+        "stale-cleanup"
+      ],
+      "triggers": [
+        "t-glob-6134670b",
+        "t-glob-5109e106"
+      ]
+    },
     "stale-cleanup-do-not-pass-the-lock": {
       "createdAt": "2026-09-04",
       "evidence": [],
@@ -9018,7 +9205,8 @@
         "https://kilo.ai/docs/customize/custom-subagents"
       ],
       "rule": "For kilo-code, the new-layout `.kilo/rules/*.md` files are NOT auto-loaded by Kilo Code — each must be registered under the `instructions` array in `kilo.jsonc` (only legacy `.kilocode/rules/` auto-loads). Generating standalone `.kilo/rules/<slug>.md` without writing an `instructions` entry leaves additionalRules silently inert. Also: kilo global commands/agents live at `~/.config/kilo/commands|agents` (NOT `~/.kilo/`), global skills live at `~/.kilo/skills`, and MCP belongs in `kilo.jsonc` top-level `mcp` key (not `.kilo/mcp.json` `mcpServers`).",
-      "status": "active",
+      "status": "superseded",
+      "supersededBy": "kilo-code-kilo-code-loads-project-kilo",
       "topics": [
         "target-capabilities"
       ],
@@ -9857,6 +10045,23 @@
         "t-glob-89d4cc66"
       ]
     },
+    "targets-a-path-in-the-lock": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 independent review",
+        "N1"
+      ],
+      "rule": "A path in the lock outputs proves that agentsmesh wrote the file, not which entries it held. Before an import deletes a canonical entry, prove that this entry was installed (ownership record, or an unchanged hooks.yaml since the last run plus a changed native file); without proof keep it, or a skipped or switched-off hook in one tool deletes the guard for every tool.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-c018abb8",
+        "t-glob-76825a08",
+        "t-kw-4a805608"
+      ]
+    },
     "targets-a-target-declaring-additionalrules-embed": {
       "createdAt": "2026-09-01",
       "evidence": [],
@@ -9882,6 +10087,23 @@
       "triggers": [
         "t-glob-6af95f98",
         "t-glob-593e3d22"
+      ]
+    },
+    "targets-before-a-tool-s-own": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 second review",
+        "hook findings"
+      ],
+      "rule": "Before a tool's own hook counts as a copy of a canonical hook, check in the tool's docs that it runs on every call: a flat entry, a missing type, a commandRegex, a disabled group or a confirmation makes it run never or only sometimes, and then the canonical guard must still be written or reported.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-00d775c8",
+        "t-glob-c060be54",
+        "t-kw-ee08ffb4"
       ]
     },
     "targets-check-a-target-s-rule": {
@@ -9910,6 +10132,36 @@
       ],
       "triggers": [
         "t-glob-0c53fb31"
+      ]
+    },
+    "targets-do-not-read-the-presence": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "tests/unit/core/linter-scope.test.ts"
+      ],
+      "rule": "Do not read the presence of a general descriptor hook as proof of one ability: postProcessHookOutputs being set made lint stay silent about hook scripts for targets that copy none. Add a named flag (copiesHookScripts) for the ability instead.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-1d903e64",
+        "t-glob-d458a5b8"
+      ]
+    },
+    "targets-factory-droid-s-standalone-factory": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "docs.factory.com/harness/hooks",
+        "PR 153"
+      ],
+      "rule": "Factory Droid's standalone .factory/hooks.json holds event names at the top level (no hooks wrapper key), next to disable controls and the user's own groups. Merge by group and keep a record of the groups agentsmesh wrote; still read the older wrapped shape on import.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-7156a545"
       ]
     },
     "targets-gemini-cli-hook-matchers-are": {
@@ -9949,6 +10201,24 @@
       ],
       "triggers": [
         "t-glob-7346acca"
+      ]
+    },
+    "targets-in-opencode-and-kilo-code": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 independent review",
+        "N2 and N3"
+      ],
+      "rule": "In OpenCode and Kilo Code the LAST permission rule that matches wins, so key order is behaviour: compare permission maps with their order (never isDeepStrictEqual), put a new wildcard before the rules it matches, and move a generated rule behind any wildcard that matches it. A test must swap the ignore patterns and add '*' after a deny.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-122530f7",
+        "t-glob-25fddb95",
+        "t-glob-290f3d87",
+        "t-kw-59ad18d9"
       ]
     },
     "targets-never-invent-a-stricter-validator": {
@@ -10070,6 +10340,22 @@
         "t-kw-e0f0d755"
       ]
     },
+    "targets-when-a-tool-merges-several": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153 Kilo/OpenCode config paths"
+      ],
+      "rule": "When a tool merges several config files, take the order from its loader source and use one shared path list for generate, import, ownership and detection. Separate lists drift: Kilo output went to a second file while import read a third.",
+      "status": "active",
+      "topics": [
+        "targets"
+      ],
+      "triggers": [
+        "t-glob-6315fce8",
+        "t-glob-7216b959",
+        "t-kw-9f6b766b"
+      ]
+    },
     "targets-when-importing-a-target-surface": {
       "createdAt": "2026-09-01",
       "evidence": [],
@@ -10182,6 +10468,21 @@
       "triggers": [
         "t-cmd-0905ac21",
         "t-kw-46ac26be"
+      ]
+    },
+    "test-execution-give-every-run-of-the": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "03786435"
+      ],
+      "rule": "Give every run of the commit hook its own new TMPDIR (mktemp -d). Several tests use a fixed folder name under os.tmpdir() (am-e2e-watch), so files left by a killed run make the next run fail with a false regression.",
+      "status": "active",
+      "topics": [
+        "test-execution"
+      ],
+      "triggers": [
+        "t-glob-4aa5f646",
+        "t-cmd-7c1c43ea"
       ]
     },
     "test-execution-place-agentsmesh-src-unit-tests": {
@@ -11012,6 +11313,21 @@
         "t-glob-91e8e620",
         "t-glob-4c29ad88",
         "t-cmd-b344d784"
+      ]
+    },
+    "verification-before-a-commit-whose-hook": {
+      "createdAt": "2026-12-22",
+      "evidence": [
+        "PR 153: two commit attempts lost to coverage-floor and no-useless-assignment"
+      ],
+      "rule": "Before a commit whose hook takes 15 minutes, run its cheap steps on the staged files first: tsc, knip, eslint and prettier on the output of git diff --cached --name-only --diff-filter=d, plus a scoped coverage run for every new source file. lint-staged runs LAST in pnpm precommit, so one unused assignment or one uncovered function throws away a fully green test run.",
+      "status": "active",
+      "topics": [
+        "verification"
+      ],
+      "triggers": [
+        "t-cmd-7c1c43ea",
+        "t-kw-a34180a6"
       ]
     },
     "verification-never-pipe-verification-commands-pnpm": {
@@ -12948,6 +13264,10 @@
       "kind": "file_glob",
       "pattern": "src/targets/qwen-code/**"
     },
+    "t-glob-00d775c8": {
+      "kind": "file_glob",
+      "pattern": "src/core/generate/native-handlers.ts"
+    },
     "t-glob-00ddf156": {
       "kind": "file_glob",
       "pattern": "src/lessons/command-class.ts"
@@ -13084,6 +13404,10 @@
       "kind": "file_glob",
       "pattern": "tests/unit/**/*.test.ts"
     },
+    "t-glob-122530f7": {
+      "kind": "file_glob",
+      "pattern": "src/targets/opencode/config-overlay.ts"
+    },
     "t-glob-12b9dee9": {
       "kind": "file_glob",
       "pattern": "src/targets/catalog/registry.ts"
@@ -13176,6 +13500,10 @@
       "kind": "file_glob",
       "pattern": "tests/contract/target-contract.matrix.test.ts"
     },
+    "t-glob-1d903e64": {
+      "kind": "file_glob",
+      "pattern": "src/core/lint/linter.ts"
+    },
     "t-glob-1f849af2": {
       "kind": "file_glob",
       "pattern": "src/lessons/lessons-lock.ts"
@@ -13236,6 +13564,10 @@
       "kind": "file_glob",
       "pattern": "src/install/**/*.ts"
     },
+    "t-glob-25fddb95": {
+      "kind": "file_glob",
+      "pattern": "src/utils/text/jsonc-draft.ts"
+    },
     "t-glob-2841b685": {
       "kind": "file_glob",
       "pattern": "src/core/generate/*-owned-keys.ts"
@@ -13244,9 +13576,17 @@
       "kind": "file_glob",
       "pattern": "src/public/*.ts"
     },
+    "t-glob-28625577": {
+      "kind": "file_glob",
+      "pattern": "src/core/generate/*merge*.ts"
+    },
     "t-glob-2902047e": {
       "kind": "file_glob",
       "pattern": "src/lessons/add-helpers.ts"
+    },
+    "t-glob-290f3d87": {
+      "kind": "file_glob",
+      "pattern": "src/targets/kilo-code/merge.ts"
     },
     "t-glob-29371cdf": {
       "kind": "file_glob",
@@ -13440,6 +13780,10 @@
       "kind": "file_glob",
       "pattern": "src/lessons/glob-parse.ts"
     },
+    "t-glob-44a7d953": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/global-*.ts"
+    },
     "t-glob-4669d772": {
       "kind": "file_glob",
       "pattern": "src/mcp/handlers/lessons-query.ts"
@@ -13471,6 +13815,14 @@
     "t-glob-49e2783c": {
       "kind": "file_glob",
       "pattern": "src/canonical/**/*.ts"
+    },
+    "t-glob-4a92dbab": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/agents.ts"
+    },
+    "t-glob-4aa5f646": {
+      "kind": "file_glob",
+      "pattern": "tests/e2e/watch.e2e.test.ts"
     },
     "t-glob-4ac421f1": {
       "kind": "file_glob",
@@ -13512,6 +13864,10 @@
       "kind": "file_glob",
       "pattern": "src/targets/catalog/capability-ledger.json"
     },
+    "t-glob-4d599650": {
+      "kind": "file_glob",
+      "pattern": "src/core/generate/emit-merged.ts"
+    },
     "t-glob-4dac670a": {
       "kind": "file_glob",
       "pattern": "tests/setup/*.ts"
@@ -13524,9 +13880,17 @@
       "kind": "file_glob",
       "pattern": "docs/marketing/**/*.md"
     },
+    "t-glob-5109e106": {
+      "kind": "file_glob",
+      "pattern": "src/core/generate/pristine-output.ts"
+    },
     "t-glob-5134a300": {
       "kind": "file_glob",
       "pattern": "website/src/content/docs/cli/lessons.mdx"
+    },
+    "t-glob-51a05a00": {
+      "kind": "file_glob",
+      "pattern": "src/core/generate/revoke-entries.ts"
     },
     "t-glob-51b8926c": {
       "kind": "file_glob",
@@ -13559,6 +13923,10 @@
     "t-glob-57d155f8": {
       "kind": "file_glob",
       "pattern": "src/cli/commands/generate-lessons.ts"
+    },
+    "t-glob-57f53a8b": {
+      "kind": "file_glob",
+      "pattern": "src/core/reference/pack-originated-keys.ts"
     },
     "t-glob-581b70ac": {
       "kind": "file_glob",
@@ -13672,6 +14040,10 @@
       "kind": "file_glob",
       "pattern": "src/targets/*/*permission*.ts"
     },
+    "t-glob-6315fce8": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/config-paths.ts"
+    },
     "t-glob-633537fc": {
       "kind": "file_glob",
       "pattern": "src/lessons/regex-linear/nfa.ts"
@@ -13711,6 +14083,10 @@
     "t-glob-68c54751": {
       "kind": "file_glob",
       "pattern": "tests/integration/init-wizard.integration.test.ts"
+    },
+    "t-glob-6a5f1de6": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/*hooks*.ts"
     },
     "t-glob-6af95f98": {
       "kind": "file_glob",
@@ -13756,9 +14132,9 @@
       "kind": "file_glob",
       "pattern": "src/targets/*/nested-rules.ts"
     },
-    "t-glob-7159dc4e": {
+    "t-glob-7156a545": {
       "kind": "file_glob",
-      "pattern": "src/cli/commands/check.ts"
+      "pattern": "src/targets/factory-droid/hooks*.ts"
     },
     "t-glob-71b4b110": {
       "kind": "file_glob",
@@ -13771,6 +14147,10 @@
     "t-glob-72016213": {
       "kind": "file_glob",
       "pattern": "src/targets/continue/importer.ts"
+    },
+    "t-glob-7216b959": {
+      "kind": "file_glob",
+      "pattern": "src/targets/catalog/config-location.ts"
     },
     "t-glob-727973e7": {
       "kind": "file_glob",
@@ -13828,6 +14208,10 @@
       "kind": "file_glob",
       "pattern": "src/targets/opencode/index.ts"
     },
+    "t-glob-76825a08": {
+      "kind": "file_glob",
+      "pattern": "src/targets/import/installed-hooks.ts"
+    },
     "t-glob-76c2bb84": {
       "kind": "file_glob",
       "pattern": "website/src/dev-pages/*.astro"
@@ -13835,10 +14219,6 @@
     "t-glob-771c5cde": {
       "kind": "file_glob",
       "pattern": "tests/helpers/posix-path.ts"
-    },
-    "t-glob-780c3ec8": {
-      "kind": "file_glob",
-      "pattern": "src/cli/renderers/check.ts"
     },
     "t-glob-78449aa1": {
       "kind": "file_glob",
@@ -13879,10 +14259,6 @@
     "t-glob-7da85c97": {
       "kind": "file_glob",
       "pattern": "src/cli/commands/seed-mcp-entry.ts"
-    },
-    "t-glob-7e7851c6": {
-      "kind": "file_glob",
-      "pattern": "src/targets/kilo-code/**/*.ts"
     },
     "t-glob-7e7af327": {
       "kind": "file_glob",
@@ -14060,6 +14436,10 @@
       "kind": "file_glob",
       "pattern": "src/core/reference/output-source-map.ts"
     },
+    "t-glob-8ce9966b": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/importer*.ts"
+    },
     "t-glob-8df49dba": {
       "kind": "file_glob",
       "pattern": "src/canonical/features/**"
@@ -14144,9 +14524,17 @@
       "kind": "file_glob",
       "pattern": "tests/e2e/lessons-merge-driver.e2e.test.ts"
     },
+    "t-glob-9aba4496": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/*ownership*.ts"
+    },
     "t-glob-9b805011": {
       "kind": "file_glob",
       "pattern": "tests/unit/cli/commands/lessons.test.ts"
+    },
+    "t-glob-9bd7c000": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/hook*.ts"
     },
     "t-glob-9c1d823f": {
       "kind": "file_glob",
@@ -14408,6 +14796,14 @@
       "kind": "file_glob",
       "pattern": "src/lessons/cmd-fastpath.ts"
     },
+    "t-glob-c018abb8": {
+      "kind": "file_glob",
+      "pattern": "src/targets/import/imported-hooks.ts"
+    },
+    "t-glob-c060be54": {
+      "kind": "file_glob",
+      "pattern": "src/targets/*/hooks-format.ts"
+    },
     "t-glob-c1deac29": {
       "kind": "file_glob",
       "pattern": "src/targets/projection/lessons-paragraph.ts"
@@ -14431,6 +14827,10 @@
     "t-glob-c36b4923": {
       "kind": "file_glob",
       "pattern": "src/targets/*/permissions*.ts"
+    },
+    "t-glob-c3d4a7ac": {
+      "kind": "file_glob",
+      "pattern": "src/core/reference/validate-generated-markdown-links.ts"
     },
     "t-glob-c424af85": {
       "kind": "file_glob",
@@ -14464,10 +14864,6 @@
       "kind": "file_glob",
       "pattern": "src/lessons/outcome-log.ts"
     },
-    "t-glob-c8eff4c3": {
-      "kind": "file_glob",
-      "pattern": "src/targets/factory-droid/importer.ts"
-    },
     "t-glob-c96d6408": {
       "kind": "file_glob",
       "pattern": "src/targets/projection/root-instruction-paragraph.ts"
@@ -14487,10 +14883,6 @@
     "t-glob-cb4ba9db": {
       "kind": "file_glob",
       "pattern": "tests/unit/cli/commands/lessons-query-*.test.ts"
-    },
-    "t-glob-cc00a64d": {
-      "kind": "file_glob",
-      "pattern": "src/targets/factory-droid/generator.ts"
     },
     "t-glob-cc6aab51": {
       "kind": "file_glob",
@@ -14900,6 +15292,10 @@
       "kind": "keyword",
       "pattern": "command_pattern"
     },
+    "t-kw-0fb9df69": {
+      "kind": "keyword",
+      "pattern": "merger throws"
+    },
     "t-kw-1171e894": {
       "kind": "keyword",
       "pattern": "parallel agents"
@@ -14967,6 +15363,10 @@
     "t-kw-1d0e5147": {
       "kind": "keyword",
       "pattern": "strip markers"
+    },
+    "t-kw-1df216a5": {
+      "kind": "keyword",
+      "pattern": "broken local links"
     },
     "t-kw-1f060c49": {
       "kind": "keyword",
@@ -15140,6 +15540,10 @@
       "kind": "keyword",
       "pattern": "instrumented entry point"
     },
+    "t-kw-3ea13d1d": {
+      "kind": "keyword",
+      "pattern": "moved output path"
+    },
     "t-kw-3eb8fd73": {
       "kind": "keyword",
       "pattern": "additionalContext"
@@ -15183,6 +15587,10 @@
     "t-kw-492df4f9": {
       "kind": "keyword",
       "pattern": "web search parser failure"
+    },
+    "t-kw-4a805608": {
+      "kind": "keyword",
+      "pattern": "import removes canonical hook"
     },
     "t-kw-4ae47aa8": {
       "kind": "keyword",
@@ -15251,6 +15659,10 @@
     "t-kw-57b96a2e": {
       "kind": "keyword",
       "pattern": "grep -z multi-line match"
+    },
+    "t-kw-59ad18d9": {
+      "kind": "keyword",
+      "pattern": "last matching rule wins"
     },
     "t-kw-5a193613": {
       "kind": "keyword",
@@ -15332,6 +15744,10 @@
       "kind": "keyword",
       "pattern": "stranded lessons"
     },
+    "t-kw-6fadc597": {
+      "kind": "keyword",
+      "pattern": "conflicted lock"
+    },
     "t-kw-711614e4": {
       "kind": "keyword",
       "pattern": "tsx spawn"
@@ -15371,6 +15787,10 @@
     "t-kw-7b64e8ec": {
       "kind": "keyword",
       "pattern": "import merge canonical ignore permissions"
+    },
+    "t-kw-7ca02f35": {
+      "kind": "keyword",
+      "pattern": "unparsable shared config"
     },
     "t-kw-7d0613d0": {
       "kind": "keyword",
@@ -15500,6 +15920,10 @@
       "kind": "keyword",
       "pattern": "topLevelKeys fingerprint ledger"
     },
+    "t-kw-9f6b766b": {
+      "kind": "keyword",
+      "pattern": "config file order"
+    },
     "t-kw-9f9fe0aa": {
       "kind": "keyword",
       "pattern": "pack ignore patterns"
@@ -15511,6 +15935,10 @@
     "t-kw-a03e44b6": {
       "kind": "keyword",
       "pattern": "control character probe"
+    },
+    "t-kw-a34180a6": {
+      "kind": "keyword",
+      "pattern": "pre-commit hook slow"
     },
     "t-kw-a5e58b87": {
       "kind": "keyword",
@@ -15563,6 +15991,10 @@
     "t-kw-aff9d120": {
       "kind": "keyword",
       "pattern": "comparator coverage"
+    },
+    "t-kw-b18934a0": {
+      "kind": "keyword",
+      "pattern": "broken local links pack"
     },
     "t-kw-b2687e53": {
       "kind": "keyword",
@@ -15644,10 +16076,6 @@
       "kind": "keyword",
       "pattern": "derived cache stamp"
     },
-    "t-kw-c65f9220": {
-      "kind": "keyword",
-      "pattern": "kilo-code mcp config surface"
-    },
     "t-kw-c6d64f2b": {
       "kind": "keyword",
       "pattern": "capability level partial native mislabel"
@@ -15663,6 +16091,10 @@
     "t-kw-cb4df2d9": {
       "kind": "keyword",
       "pattern": "lock outputs map"
+    },
+    "t-kw-cba09fb7": {
+      "kind": "keyword",
+      "pattern": "lock rewritten second run"
     },
     "t-kw-cbded3f7": {
       "kind": "keyword",
@@ -15799,6 +16231,10 @@
     "t-kw-edafac99": {
       "kind": "keyword",
       "pattern": "regex parser"
+    },
+    "t-kw-ee08ffb4": {
+      "kind": "keyword",
+      "pattern": "duplicate hook handler"
     },
     "t-kw-ee70fe6c": {
       "kind": "keyword",

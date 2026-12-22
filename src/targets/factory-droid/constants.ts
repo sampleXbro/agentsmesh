@@ -45,6 +45,10 @@ export const FACTORY_DROID_GLOBAL_MCP_FILE = '.factory/mcp.json';
 // Hooks: primary standalone files (per docs.factory.ai/reference/hooks-reference)
 export const FACTORY_DROID_HOOKS_FILE = '.factory/hooks.json';
 export const FACTORY_DROID_GLOBAL_HOOKS_FILE = '.factory/hooks.json';
+/** Which matcher groups in the hooks file agentsmesh wrote. */
+export const FACTORY_DROID_HOOK_OWNERSHIP = '.factory/.agentsmesh-hook-ownership.json';
+/** Older standalone location that Factory still reads. */
+export const FACTORY_DROID_LEGACY_HOOKS_FILE = '.factory/hooks/hooks.json';
 
 // Settings: permissions config (commandAllowlist / commandDenylist)
 export const FACTORY_DROID_SETTINGS_FILE = '.factory/settings.json';

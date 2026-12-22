@@ -16,7 +16,8 @@ import { removalFields, skippedFields } from '../generate-data.js';
 import { assertOutputBoundary, ensureSafeOutputPath } from './generate-path.js';
 import { writeLockFile } from './generate-lock.js';
 import { isFilteredRun } from './generate-empty-run.js';
-import { buildOutputChecksums } from '../../config/core/lock-outputs.js';
+import { buildOutputChecksums, cleanedOutputPaths } from '../../config/core/lock-outputs.js';
+import { buildOwnedEntries } from '../../config/core/lock-owned-entries.js';
 import { buildSkippedOutputs } from '../../config/core/lock-skipped-outputs.js';
 import { readLock } from '../../config/core/lock.js';
 import type { GenerateData } from '../command-result.js';
@@ -143,7 +144,11 @@ export async function handleGenerateOrDryRun(
         buildOutputChecksums(results),
         filtered,
         inactiveTargets,
-        { skipped: buildSkippedOutputs(results) },
+        {
+          skipped: buildSkippedOutputs(results),
+          cleaned: cleanedOutputPaths(results),
+          owned: buildOwnedEntries(results),
+        },
       );
     } else if (!filtered) {
       removals = await planRemovedOutputs(removedOutputs);

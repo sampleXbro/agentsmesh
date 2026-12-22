@@ -22,6 +22,11 @@ function parseYamlObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+/** Put `content` below the comments of a file that holds nothing else. */
+export function belowComments(comments: string, content: string): string {
+  return `${comments.trimEnd()}\n\n${content}`;
+}
+
 /**
  * @returns Merged YAML; the base verbatim when it is present but not a YAML
  * mapping (or does not parse — one syntax error must not cost the user the
@@ -37,7 +42,9 @@ export function mergeOwnedYamlKeys(
   if (incoming === null) return null;
 
   const doc = parseDocument(base);
-  if (doc.errors.length > 0 || !isMap(doc.contents)) return base;
+  if (doc.errors.length > 0) return base;
+  if (doc.contents === null) return belowComments(base, newContent);
+  if (!isMap(doc.contents)) return base;
   // Transplant the generated NODE, not the plain JS value: re-stringifying a
   // value picks default scalar styles, so a `|-` block prompt came back folded
   // as `>-` and the merge stopped being byte-stable (`generate --check` then

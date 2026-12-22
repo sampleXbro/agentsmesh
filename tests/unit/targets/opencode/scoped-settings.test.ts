@@ -1,10 +1,8 @@
-import { parseOpenCodeConfig } from '../../../../src/targets/opencode/config-format.js';
+import { parseJsoncObject } from '../../../../src/utils/text/jsonc-object.js';
 import { describe, it, expect } from 'vitest';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
-import {
-  mergeOpenCodeSettings,
-  emitOpenCodeScopedSettings,
-} from '../../../../src/targets/opencode/scoped-settings.js';
+import { emitOpenCodeScopedSettings } from '../../../../src/targets/opencode/scoped-settings.js';
+import { mergeOpenCodeSettings } from '../../../../src/targets/opencode/settings-merge.js';
 import {
   OPENCODE_CONFIG_FILE,
   OPENCODE_GLOBAL_CONFIG_FILE,
@@ -101,6 +99,28 @@ describe('mergeOpenCodeSettings (opencode)', () => {
     });
   });
 
+  it('takes out the `description` an older version wrote and keeps the rest of the server', () => {
+    const existing = `{
+  "mcp": {
+    // my note
+    "ours": {
+      "type": "local",
+      "command": [
+        "node",
+        "fs.js"
+      ],
+      "description": "Files",
+      "enabled": false
+    },
+    "mine": { "type": "local", "command": ["mine"], "description": "kept" }
+  }
+}`;
+    const incoming = { mcp: { ours: { type: 'local', command: ['node', 'fs.js'] } } };
+    expect(mergeOpenCodeSettings(existing, null, JSON.stringify(incoming), 'opencode.jsonc')).toBe(
+      existing.replace('\n      "description": "Files",', ''),
+    );
+  });
+
   it('updates only the nested V2 MCP wire shape and preserves ordered permissions and JSONC', () => {
     const before = `{
       // user comment
@@ -121,7 +141,7 @@ describe('mergeOpenCodeSettings (opencode)', () => {
     expect(output).not.toContain('client_id');
     expect(output).not.toContain('"permission":');
     expect(output).toContain('"disabled":true');
-    const config = parseOpenCodeConfig(output)!;
+    const config = parseJsoncObject(output)!;
     expect(config.permissions).toEqual([
       { action: 'shell', resource: 'git push *', effect: 'deny' },
     ]);

@@ -157,9 +157,32 @@ describe('Goose native agents', () => {
         ).body.trim();
       expect(await readPrompt('priority')).toBe(expected);
       expect(await readPrompt('native')).toBe('Explicit Goose agent');
-      expect(results.some(({ toPath }) => toPath === '.agentsmesh/agents/home-only.md')).toBe(
-        scope === 'global',
+      expect(results.map(({ toPath }) => toPath).sort()).toEqual([
+        ...(scope === 'global' ? ['.agentsmesh/agents/home-only.md'] : []),
+        '.agentsmesh/agents/native.md',
+        '.agentsmesh/agents/priority.md',
+      ]);
+    },
+  );
+
+  it.each(['project', 'global'] as const)(
+    'does not copy settings of a shadowed %s agent into the one Goose uses',
+    async (scope) => {
+      await write(
+        `${GOOSE_SHARED_AGENTS_DIR}/Reviewer.md`,
+        '---\nname: Reviewer\nmodel: shadow-model\n---\nShadowed.\n',
       );
+      await write(`${GOOSE_AGENTS_DIR}/reviewer.md`, native('reviewer', 'Used.'));
+
+      const results: ImportResult[] = [];
+      await importGooseAgents(root, scope, results, (source) => source);
+
+      expect(results.map(({ toPath }) => toPath)).toEqual(['.agentsmesh/agents/reviewer.md']);
+      const parsed = parseFrontmatter(
+        await readFile(join(root, '.agentsmesh/agents/reviewer.md'), 'utf8'),
+      );
+      expect(parsed.body.trim()).toBe('Used.');
+      expect(parsed.frontmatter).not.toHaveProperty('model');
     },
   );
 

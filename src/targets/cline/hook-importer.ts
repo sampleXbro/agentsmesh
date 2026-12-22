@@ -12,35 +12,37 @@
  *   # agentsmesh-command: <shell command>
  */
 
-import { AB_HOOKS } from '../../core/canonical-paths.js';
 import { join, basename, dirname } from 'node:path';
-import { stringify as yamlStringify } from 'yaml';
 import type { ImportResult } from '../../core/types.js';
-import {
-  readDirRecursiveNoSymlinks,
-  readFileSafe,
-  writeFileAtomic,
-  mkdirp,
-} from '../../utils/filesystem/fs.js';
+import { readDirRecursiveNoSymlinks, readFileSafe } from '../../utils/filesystem/fs.js';
+import { writeImportedHooks } from '../import/imported-hooks.js';
+import { installedByLock } from '../import/installed-hooks.js';
 import { CLINE_TARGET, CLINE_HOOKS_DIR } from './constants.js';
-import { nativeClineEvent, readGeneratedClineHook } from './hook-generator.js';
-import type { HookEntry, Hooks } from '../../core/hook-types.js';
+import { acceptsClineHook, nativeClineEvent, readGeneratedClineHook } from './hook-generator.js';
+import type { Hooks } from '../../core/hook-types.js';
 
 function extractMeta(content: string, key: string): string | null {
   const match = content.match(new RegExp(`^# agentsmesh-${key}:\\s*(.+)$`, 'm'));
   return match?.[1]?.trim() ?? null;
 }
 
-async function loadHooksFromDir(dir: string, hooks: Hooks): Promise<void> {
-  const files = (await readDirRecursiveNoSymlinks(dir).catch(() => []))
-    .filter((f) => dirname(f) === dir)
-    .sort();
+interface ClineHookFiles {
+  readonly hooks: Hooks;
+  /** Names of dispatcher files that are not ours any more, so their hooks are unknown. */
+  readonly unreadable: ReadonlySet<string>;
+}
+
+async function readHookFiles(files: readonly string[]): Promise<ClineHookFiles> {
+  const hooks: Hooks = {};
+  const unreadable = new Set<string>();
   const nativeEvents = new Set<string>();
   for (const path of files.filter((f) => f.endsWith('.cjs'))) {
     const current = readGeneratedClineHook((await readFileSafe(path)) ?? '');
     if (current && basename(path) === `${nativeClineEvent(current.event)}.cjs`) {
       hooks[current.event] = current.entries;
       nativeEvents.add(current.event);
+    } else {
+      unreadable.add(basename(path));
     }
   }
   const shFiles = files.filter((f) => basename(f).endsWith('.sh'));
@@ -52,9 +54,9 @@ async function loadHooksFromDir(dir: string, hooks: Hooks): Promise<void> {
     if (!event || !command || nativeEvents.has(event) || Object.hasOwn(Object.prototype, event))
       continue;
     const matcher = extractMeta(content, 'matcher') ?? '*';
-    if (!hooks[event]) hooks[event] = [];
-    hooks[event]!.push({ matcher, command });
+    (hooks[event] ??= []).push({ matcher, command });
   }
+  return { hooks, unreadable };
 }
 
 /**
@@ -67,20 +69,21 @@ export async function importClineHooks(
   projectRoot: string,
   results: ImportResult[],
 ): Promise<void> {
-  const hooks: Record<string, HookEntry[]> = {};
-
   const hooksDir = join(projectRoot, CLINE_HOOKS_DIR);
-  await loadHooksFromDir(hooksDir, hooks);
-
-  if (Object.keys(hooks).length === 0) return;
-
-  const destPath = join(projectRoot, AB_HOOKS);
-  await mkdirp(dirname(destPath));
-  await writeFileAtomic(destPath, yamlStringify(hooks));
-  results.push({
-    fromTool: CLINE_TARGET,
-    fromPath: hooksDir,
-    toPath: AB_HOOKS,
-    feature: 'hooks',
+  const files = (await readDirRecursiveNoSymlinks(hooksDir).catch(() => []))
+    .filter((f) => dirname(f) === hooksDir)
+    .sort();
+  // Without any file, the generated ones may just not be in this checkout.
+  if (files.length === 0) return;
+  const { hooks, unreadable } = await readHookFiles(files);
+  const folder = `${CLINE_HOOKS_DIR}/`;
+  const wasInstalled = await installedByLock(projectRoot, CLINE_TARGET, folder, (event, entry) => {
+    const name = `${nativeClineEvent(event)}.cjs`;
+    return acceptsClineHook(event, entry) && !unreadable.has(name) ? folder + name : undefined;
   });
+  await writeImportedHooks(
+    projectRoot,
+    { target: CLINE_TARGET, fromPath: hooksDir, hooks, leftOut: new Map(), wasInstalled },
+    results,
+  );
 }

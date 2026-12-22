@@ -119,18 +119,22 @@ describe('runTargetImport', () => {
     expect(read(PERMS)).toBe('allow: [unclosed\n');
   });
 
-  it('keeps what the import wrote when the earlier files are broken', async () => {
-    write(PERMS, 'allow: [unclosed\n');
+  it('stops when the earlier MCP file is broken', async () => {
     write(MCP, '{ not json');
 
-    await importWith(() => {
-      write(PERMS, 'allow:\n  - New\n');
-      write(MCP, '{"mcpServers":{"n":{"command":"n"}}}');
-    });
+    await expect(importWith(() => write(MCP, '{"mcpServers":{}}'))).rejects.toThrow(`${MCP}: `);
 
-    expect([read(PERMS), read(MCP)]).toEqual([
-      'allow:\n  - New\n',
-      '{"mcpServers":{"n":{"command":"n"}}}',
+    expect(read(MCP)).toBe('{ not json');
+  });
+
+  it('keeps the servers of an MCP file with comments', async () => {
+    write(MCP, '{ // ours\n "mcpServers": { "a": { "command": "a" } } }');
+
+    await importWith(() => write(MCP, '{"mcpServers":{"n":{"command":"n"}}}'));
+
+    expect(Object.keys((JSON.parse(read(MCP)) as { mcpServers: object }).mcpServers)).toEqual([
+      'a',
+      'n',
     ]);
   });
 

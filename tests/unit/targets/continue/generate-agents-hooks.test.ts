@@ -139,7 +139,7 @@ describe('generate (continue) — agents and hooks', () => {
     });
   });
 
-  it('leaves a settings.json it cannot parse byte-for-byte intact', async () => {
+  it('leaves a settings.json it cannot parse alone and reports it', async () => {
     const broken = '{\n  "description": "my plugin",\n  "disableAllHooks": false,\n';
     mkdirSync(join(TEST_DIR, '.continue'), { recursive: true });
     writeFileSync(join(TEST_DIR, CONTINUE_SETTINGS), broken);
@@ -151,6 +151,11 @@ describe('generate (continue) — agents and hooks', () => {
       scope: 'project',
     });
 
-    expect(results.find((r) => r.path === CONTINUE_SETTINGS)!.content).toBe(broken);
+    expect(results.filter((r) => r.path === CONTINUE_SETTINGS)).toEqual([
+      expect.objectContaining({
+        status: 'skipped',
+        skipReason: `${CONTINUE_SETTINGS} is not valid JSON, so agentsmesh left it as it is. Fix it, then generate again.`,
+      }),
+    ]);
   });
 });

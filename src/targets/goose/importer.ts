@@ -4,7 +4,7 @@
  * Reads:
  *   - `.goosehints`       — root rule
  *   - `.agents/skills/`   — skill bundles
- *   - `.gooseignore`      — ignore patterns
+ *   - `.gooseignore`      — ignore patterns (retired by Goose, import only)
  *   - `.agents/plugins/agentsmesh/hooks/hooks.json` — lifecycle hooks
  *   - `.config/goose/permission.yaml` — tool permissions (global scope only)
  */

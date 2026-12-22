@@ -2,6 +2,7 @@
  * Lock-file writing helper for the generate command.
  */
 
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -11,6 +12,7 @@ import {
   readLock,
   writeLock,
 } from '../../config/core/lock.js';
+import { nextOwnedEntries } from '../../config/core/lock-owned-entries.js';
 import {
   nextSkippedOutputs,
   type SkippedOutputMap,
@@ -20,16 +22,22 @@ import { getCacheDir } from '../../config/remote/remote-fetcher.js';
 import { ensureCacheSymlink } from '../../utils/filesystem/fs.js';
 import { logger } from '../../utils/output/logger.js';
 import { getVersion } from '../version.js';
+import type { OwnedEntriesByPath } from '../../core/generate/keyed-entry-ownership.js';
 import type { ResolvedExtend } from '../../config/resolve/resolver.js';
 import type { LockFile } from '../../core/types.js';
 
 type LockSources = Pick<LockFile, 'checksums' | 'extends' | 'packs'>;
-type LockContent = LockSources & Pick<LockFile, 'outputs' | 'staleTargets' | 'skippedOutputs'>;
+type LockContent = LockSources &
+  Pick<LockFile, 'outputs' | 'staleTargets' | 'skippedOutputs' | 'ownedEntries'>;
 
 /** What else a run records about its outputs, beside their checksums. */
 export interface RunOutputRecord {
   /** Files the run refused to write. */
   skipped?: SkippedOutputMap;
+  /** Files the run only took old entries out of. */
+  cleaned?: readonly string[];
+  /** Entries the run wrote into files the user owns too. */
+  owned?: OwnedEntriesByPath;
 }
 
 function sameMap(
@@ -43,6 +51,7 @@ function sameMap(
 
 function sameSources(previous: LockFile, next: LockSources): boolean {
   return (
+    previous.conflicted !== true &&
     sameMap(previous.checksums, next.checksums) &&
     sameMap(previous.extends, next.extends) &&
     sameMap(previous.packs, next.packs)
@@ -54,18 +63,17 @@ function sameContent(previous: LockFile, next: LockContent): boolean {
     sameSources(previous, next) &&
     sameMap(previous.outputs, next.outputs) &&
     (previous.staleTargets ?? []).join('\n') === (next.staleTargets ?? []).join('\n') &&
-    isDeepStrictEqual(previous.skippedOutputs, next.skippedOutputs)
+    isDeepStrictEqual(previous.skippedOutputs, next.skippedOutputs) &&
+    isDeepStrictEqual(previous.ownedEntries, next.ownedEntries)
   );
 }
 
-/** A skipped file no longer holds what the lock hashed, so its old hash must go. */
-function withoutSkipped(
+/** A skipped or cleaned file no longer holds what the lock hashed, so its old hash must go. */
+function withoutPaths(
   outputs: Record<string, string> | undefined,
-  skipped: SkippedOutputMap,
+  paths: readonly string[],
 ): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(outputs ?? {}).filter(([rel]) => !Object.hasOwn(skipped, rel)),
-  );
+  return Object.fromEntries(Object.entries(outputs ?? {}).filter(([rel]) => !paths.includes(rel)));
 }
 
 /**
@@ -73,12 +81,12 @@ function withoutSkipped(
  * `skippedTargets` are enabled targets a `--targets` run did not generate.
  */
 export async function writeLockFile(
-  context: { canonicalDir: string; configDir: string },
+  context: { canonicalDir: string; configDir: string; rootBase: string },
   resolvedExtends: ResolvedExtend[],
   runOutputs: Record<string, string>,
   filtered: boolean,
   skippedTargets: readonly string[] = [],
-  { skipped = {} }: RunOutputRecord = {},
+  { skipped = {}, cleaned = [], owned = {} }: RunOutputRecord = {},
 ): Promise<boolean> {
   const previous = await readLock(context.canonicalDir);
   const sources: LockSources = {
@@ -97,14 +105,26 @@ export async function writeLockFile(
   // survive; it never prunes stale entries — an accepted limitation until the
   // next full run.
   const outputs = filtered
-    ? { ...withoutSkipped(previous?.outputs, skipped), ...runOutputs }
+    ? {
+        ...withoutPaths(previous?.outputs, [...Object.keys(skipped), ...cleaned]),
+        ...runOutputs,
+      }
     : runOutputs;
-  const skippedOutputs = nextSkippedOutputs(previous?.skippedOutputs, skipped, skippedTargets);
+  const skippedOutputs = nextSkippedOutputs(
+    previous?.skippedOutputs,
+    skipped,
+    skippedTargets,
+    runOutputs,
+  );
+  const ownedEntries = nextOwnedEntries(previous?.ownedEntries, owned, (path) =>
+    existsSync(join(context.rootBase, path)),
+  );
   const content = {
     ...sources,
     outputs,
     ...(staleTargets ? { staleTargets } : {}),
     ...(skippedOutputs ? { skippedOutputs } : {}),
+    ...(ownedEntries ? { ownedEntries } : {}),
   };
   // Time, user and version describe the last run that changed the content.
   // Rewriting them on a no-op run dirtied the git tree after every generate.

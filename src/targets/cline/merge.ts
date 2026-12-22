@@ -1,17 +1,14 @@
 /**
- * Two Cline files agentsmesh writes into that it does not own outright.
+ * Cline files agentsmesh writes into, or wrote into before, that it does not own outright.
  *
- *   - `.cline/mcp.json` — Cline's own MCP settings file, the one its MCP server
- *     UI writes and `importClineMcp` reads (mcp-mapper.ts). Rewriting it from
- *     canonical dropped Cline's per-server `disabled`, `autoApprove`, `timeout`
- *     and `transportType`, so a disabled server re-enabled itself on every
- *     generate. Global scope needs nothing: `generateMcp` returns `[]` there.
- *   - `.cline/agents.yaml` — the combined agents manifest. Whether Cline writes
- *     it is unresolved in-repo (the capability ledger says the path is
- *     confirmed; docs/reviews/target-capabilities-drift-2026-07-12.md, same
- *     date, says it is wrong), so the safe reading wins: agentsmesh owns the
- *     `agents` key, every other top-level key survives, and the file is never
- *     deleted.
+ *   - `~/.cline/data/settings/cline_mcp_settings.json` — Cline's MCP settings file. Cline
+ *     itself keeps `disabled`, `autoApprove` and `timeout` per server in it, so servers
+ *     merge one by one and keys canonical cannot express stay.
+ *   - `.cline/mcp.json` — written in project scope by earlier versions, but Cline never
+ *     reads it. It is not generated any more; the merger only takes back the servers that
+ *     the lock recorded.
+ *   - `.cline/agents.yaml` — the combined manifest of earlier versions. agentsmesh owns
+ *     only its `agents` key, every other top-level key stays, and the file is never deleted.
  */
 
 import { firstMerger, type GeneratedOutputMerger } from '../catalog/target-descriptor.js';

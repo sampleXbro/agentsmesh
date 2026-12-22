@@ -8,7 +8,8 @@
  * cline) emits the hook config with the original `command` string intact, so
  * users would otherwise ship configs pointing at missing files.
  *
- * The warning is emitted unconditionally for every target except Copilot. Even
+ * The warning is emitted unconditionally for every target except Copilot and
+ * plugins that copy scripts (`copiesHookScripts`). Even
  * Copilot's asset projection is best-effort (paths must resolve under the
  * project root), so a stricter variant could include Copilot too — for now the
  * conservative rule is "tell the user the script must already exist where the

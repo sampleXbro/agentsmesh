@@ -206,6 +206,31 @@ describe('targetDescriptorSchema', () => {
     ).not.toThrow();
   });
 
+  it.each([
+    'projectScopeExtras',
+    'postProcessHookOutputs',
+    'mergeGeneratedOutputContent',
+    'emitScopedSettings',
+  ])('rejects a %s that is not a function', (field) => {
+    const result = targetDescriptorSchema.safeParse({ ...minimalDescriptor, [field]: {} });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]]);
+  });
+
+  it('rejects a globalSupport.scopeExtras that is not a function', () => {
+    const result = targetDescriptorSchema.safeParse({
+      ...minimalDescriptor,
+      globalSupport: {
+        capabilities: minimalDescriptor.capabilities,
+        detectionPaths: [],
+        layout: minimalDescriptor.project,
+        scopeExtras: [],
+      },
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['globalSupport', 'scopeExtras'],
+    ]);
+  });
+
   it('does not let a global-only declaration satisfy a project settings-backed capability', () => {
     expect(() =>
       validateDescriptor({

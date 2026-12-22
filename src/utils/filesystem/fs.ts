@@ -120,6 +120,12 @@ export async function writeFileAtomic(
   }
 }
 
+/** For a config file: a blank one holds nothing, so it reads like a missing one. */
+export async function readNonBlankFile(path: string): Promise<string | null> {
+  const text = await readFileSafe(path);
+  return text?.trim() === '' ? null : text;
+}
+
 /** Read a UTF-8 file synchronously; '' when it cannot be read. */
 export function readTextOrEmpty(path: string): string {
   try {

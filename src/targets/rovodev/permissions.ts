@@ -5,71 +5,43 @@ import { AB_PERMISSIONS } from '../../core/canonical-paths.js';
 import type { ImportResult, Permissions } from '../../core/types.js';
 import { readFileSafe, mkdirp, writeFileAtomic } from '../../utils/filesystem/fs.js';
 import { isRecord } from '../../utils/types/guards.js';
+import { bashRegex, coversRule, parseBashRule, patternFromRegex } from './bash-patterns.js';
 import { ROVODEV_GLOBAL_CONFIG_FILE, ROVODEV_TARGET } from './constants.js';
+import { DECISIONS, isDecision, type Decision } from './decisions.js';
+import { canonicalToolName, ROVO_FILE_TOOLS } from './tool-names.js';
 
-type Decision = 'allow' | 'ask' | 'deny';
-const DECISIONS: Decision[] = ['allow', 'ask', 'deny'];
-const TOOLS = new Map([
-  ['Read', 'open_files'],
-  ['Grep', 'grep'],
-  ['create_file', 'create_file'],
-  ['delete_file', 'delete_file'],
-  ['move_file', 'move_file'],
-  ['find_and_replace_code', 'find_and_replace_code'],
-  ['open_files', 'open_files'],
-  ['expand_code_chunks', 'expand_code_chunks'],
-  ['expand_folder', 'expand_folder'],
-  ['grep', 'grep'],
-]);
-const NATIVE_TOOLS = new Set(TOOLS.values());
-const PREFIX_END = String.raw`(?:\s+.*)?$`;
-
-function bashPattern(pattern: string): string | null {
-  const match = /^Bash\(([^\r\n]*)\)$/.exec(pattern.trim());
-  if (!match) return null;
-  const raw = match[1]!.trim();
-  const prefix = raw.endsWith(':*');
-  const command = (prefix ? raw.slice(0, -2) : raw).trim();
-  if (!command || command.includes('*')) return null;
-  const escaped = command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return '^' + escaped + (prefix ? PREFIX_END : '$');
-}
-
-function patternFromBash(regularExpression: string): string | null {
-  if (/^[\w.\-/ ]+$/.test(regularExpression) && !regularExpression.includes('.')) {
-    return `Bash(${regularExpression})`;
-  }
-  if (!regularExpression.startsWith('^') || !regularExpression.endsWith('$')) return null;
-  const prefix = regularExpression.endsWith(PREFIX_END);
-  const end = prefix ? PREFIX_END.length : 1;
-  const command = regularExpression.slice(1, -end).replace(/\\(.)/g, '$1');
-  const canonical = `Bash(${command}${prefix ? ':*' : ''})`;
-  return bashPattern(canonical) === regularExpression ? canonical : null;
-}
+const NATIVE_TOOLS = new Set(ROVO_FILE_TOOLS.values());
 
 export function acceptsRovoPermission(pattern: string): boolean {
-  const name = pattern.trim();
-  return name === 'Bash' || bashPattern(name) !== null || TOOLS.has(name);
+  return parseBashRule(pattern) !== null || ROVO_FILE_TOOLS.has(pattern.trim());
+}
+
+/**
+ * Scoped `allow` and `ask` rules that a Bash deny covers. Canonical deny always wins,
+ * but in Rovo Dev a command rule overrides `bash.default` and can shadow another rule.
+ */
+export function blockedRovoRules(permissions: Permissions): string[] {
+  const denied = (permissions.deny ?? []).flatMap((pattern) => parseBashRule(pattern) ?? []);
+  return [...(permissions.allow ?? []), ...(permissions.ask ?? [])].filter((pattern) => {
+    const rule = parseBashRule(pattern);
+    return rule !== null && rule.command !== '' && denied.some((deny) => coversRule(deny, rule));
+  });
 }
 
 export function buildToolPermissions(permissions: Permissions): Record<string, unknown> | null {
   let fallback: Decision | undefined;
   const commands = new Map<string, Decision>();
   const tools = new Map<string, Decision>();
+  const blocked = new Set(blockedRovoRules(permissions));
+  // Strictest list last, so it wins when a rule is listed twice.
   for (const decision of DECISIONS) {
-    for (const raw of permissions[decision] ?? []) {
-      const pattern = raw.trim();
-      if (pattern === 'Bash') {
-        fallback = decision;
-        continue;
-      }
-      const command = bashPattern(pattern);
-      if (command) {
-        commands.set(command, decision);
-        continue;
-      }
-      const tool = TOOLS.get(pattern);
+    for (const pattern of permissions[decision] ?? []) {
+      const tool = ROVO_FILE_TOOLS.get(pattern.trim());
       if (tool) tools.set(tool, decision);
+      const rule = parseBashRule(pattern);
+      if (rule === null || (decision !== 'deny' && blocked.has(pattern))) continue;
+      if (rule.command === '') fallback = decision;
+      else commands.set(bashRegex(rule), decision);
     }
   }
   if (!tools.size && !commands.size && !fallback) return null;
@@ -88,19 +60,13 @@ export function buildToolPermissions(permissions: Permissions): Record<string, u
   };
 }
 
-function isDecision(value: unknown): value is Decision {
-  return value === 'allow' || value === 'ask' || value === 'deny';
-}
-
 export function parseRovoPermissions(raw: unknown): Permissions | null {
   if (!isRecord(raw)) return null;
   const permissions: Required<Permissions> = { allow: [], ask: [], deny: [] };
   if (isRecord(raw.tools)) {
     for (const [tool, permission] of Object.entries(raw.tools)) {
       if (!NATIVE_TOOLS.has(tool) || !isDecision(permission)) continue;
-      permissions[permission].push(
-        tool === 'open_files' ? 'Read' : tool === 'grep' ? 'Grep' : tool,
-      );
+      permissions[permission].push(canonicalToolName(tool));
     }
   }
   if (isRecord(raw.bash)) {
@@ -113,7 +79,7 @@ export function parseRovoPermissions(raw: unknown): Permissions | null {
           !isDecision(definition.permission)
         )
           continue;
-        const translated = patternFromBash(definition.command);
+        const translated = patternFromRegex(definition.command);
         if (translated) permissions[definition.permission].push(translated);
       }
     }

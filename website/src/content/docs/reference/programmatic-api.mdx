@@ -35,7 +35,7 @@ const results = await generate(project);
 
 ### `loadProjectContext(projectRoot, options?)`
 
-Loads the same execution context the CLI uses and returns `{ config, canonical, projectRoot, scope, configDir, canonicalDir }`.
+Loads the same execution context the CLI uses and returns `{ config, canonical, projectRoot, scope, configDir, canonicalDir, ownedEntries }`. `ownedEntries` comes from the lock: the entries AgentsMesh wrote into files the user owns too. `generate` needs it to remove a deleted MCP server; without it nothing is removed from such a file.
 
 ```ts
 import {
@@ -110,6 +110,7 @@ const ctx: GenerateContext = {
   projectRoot: process.cwd(),
   scope: 'project',         // or 'global'
   // targetFilter: ['cursor'], // optional whitelist
+  // ownedEntries,             // from loadProjectContext()
 };
 
 const results: GenerateResult[] = await generate(ctx);

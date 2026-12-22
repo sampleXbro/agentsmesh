@@ -8,10 +8,10 @@ import type { DiffCommandResult } from '../commands/diff.js';
 import { outputWarnings } from './skipped-outputs.js';
 
 export function renderDiff(result: DiffCommandResult): void {
-  const { summary, skipped } = result.data;
+  const { scope, summary, skipped } = result.data;
   const total = summary.created + summary.updated + summary.unchanged + summary.deleted;
 
-  for (const line of outputWarnings('project', result.data)) logger.warn(line);
+  for (const line of outputWarnings(scope, result.data)) logger.warn(line);
   if (total === 0) {
     if (skipped !== undefined) return;
     logger.info('No files to generate (no root rule or rules feature disabled).');

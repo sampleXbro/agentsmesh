@@ -1,8 +1,5 @@
 import { NO_OUTPUTS } from '../catalog/no-outputs.js';
-import type {
-  FeatureGeneratorOutput,
-  GenerateFeatureContext,
-} from '../catalog/target.interface.js';
+import type { FeatureGeneratorOutput } from '../catalog/target.interface.js';
 import { basename } from 'node:path';
 import type { CanonicalFiles, CanonicalRule } from '../../core/types.js';
 import { generateEmbeddedSkills } from '../import/embedded-skill.js';
@@ -23,7 +20,7 @@ import { ignoreOutput } from '../catalog/ignore-output.js';
 export type AntigravityOutput = FeatureGeneratorOutput;
 
 // https://antigravity.google/docs/rules/ — modular rule files without a valid
-// trigger are discarded. Standalone GEMINI.md has no such requirement.
+// trigger are discarded.
 function modularRule(rule: CanonicalRule, slug: string): string {
   const trigger = rule.root
     ? 'always_on'
@@ -45,18 +42,10 @@ function modularRule(rule: CanonicalRule, slug: string): string {
   );
 }
 
-export function generateRules(
-  canonical: CanonicalFiles,
-  ctx?: GenerateFeatureContext,
-): AntigravityOutput[] {
+export function generateRules(canonical: CanonicalFiles): AntigravityOutput[] {
   const root = canonical.rules.find((rule) => rule.root);
   const outputs: AntigravityOutput[] = root
-    ? [
-        {
-          path: ANTIGRAVITY_RULES_ROOT,
-          content: ctx?.scope === 'global' ? root.body.trim() : modularRule(root, 'general'),
-        },
-      ]
+    ? [{ path: ANTIGRAVITY_RULES_ROOT, content: modularRule(root, 'general') }]
     : [];
 
   for (const rule of canonical.rules) {

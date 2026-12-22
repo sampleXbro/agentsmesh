@@ -1,44 +1,56 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { useTempProject } from '../../../helpers/temp-project.js';
+import { buildOutputChecksums } from '../../../../src/config/core/lock-outputs.js';
+import { writeLock } from '../../../../src/config/core/lock.js';
 import { AB_HOOKS } from '../../../../src/core/canonical-paths.js';
-import type { CanonicalFiles, ImportResult } from '../../../../src/core/types.js';
-import { DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE as FILE } from '../../../../src/targets/deepagents-cli/constants.js';
+import type { CanonicalFiles, GenerateResult, ImportResult } from '../../../../src/core/types.js';
 import {
-  generateDeepagentsNativeHooks,
+  DEEPAGENTS_CLI_GLOBAL_HOOKS_FILE as FILE,
+  DEEPAGENTS_CLI_HOOK_OWNERSHIP_FILE as OWNERSHIP,
+} from '../../../../src/targets/deepagents-cli/constants.js';
+import { generateDeepagentsNativeHooks } from '../../../../src/targets/deepagents-cli/native-hooks.js';
+import { toDeepagentsNativeGroups } from '../../../../src/targets/deepagents-cli/native-hooks-format.js';
+import {
   importDeepagentsNativeGroups,
   importDeepagentsNativeHooks,
-  toDeepagentsNativeGroups,
-} from '../../../../src/targets/deepagents-cli/native-hooks.js';
+} from '../../../../src/targets/deepagents-cli/native-hooks-import.js';
 
-const enabled = new Set(['hooks']);
-const disabled = new Set<string>();
-const canonical: CanonicalFiles = {
-  rules: [],
-  commands: [],
-  agents: [],
-  skills: [],
-  ignore: [],
-  permissions: null,
-  mcp: null,
+const canonical = {
   hooks: { Stop: [{ matcher: '', command: 'echo finished' }] },
-};
+} as unknown as CanonicalFiles;
 const native = { hooks: [{ type: 'command', command: 'echo finished' }] };
-let root: string;
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'am-deep-hooks-compat-'));
-});
-afterEach(async () => {
-  await rm(root, { force: true, recursive: true });
-});
+const project = useTempProject('am-deep-hooks-compat-');
 
-async function put(path: string, value: unknown): Promise<void> {
-  const full = join(root, path);
-  await mkdir(dirname(full), { recursive: true });
-  await writeFile(full, typeof value === 'string' ? value : JSON.stringify(value));
+async function run(
+  features: string[] = ['hooks'],
+  files: CanonicalFiles = canonical,
+): Promise<GenerateResult[]> {
+  return generateDeepagentsNativeHooks(files, project.root(), new Set(features));
 }
+
+/** Seeds the file and a lock that says agentsmesh wrote `locked` there. */
+async function seedLocked(content: string, locked: string = content): Promise<void> {
+  project.write(FILE, content);
+  project.write('.agentsmesh/hooks.yaml', '');
+  await writeLock(join(project.root(), '.agentsmesh'), {
+    generatedAt: '',
+    generatedBy: '',
+    libVersion: '',
+    checksums: {},
+    extends: {},
+    packs: {},
+    outputs: buildOutputChecksums([
+      { target: 'deepagents-cli', path: FILE, content: locked, status: 'created' },
+    ]),
+  });
+}
+
+const oldHook = (text: string, event: string): Record<string, unknown> => ({
+  command: ['bash', '-c', text],
+  events: [event],
+});
 
 describe('Deep Agents hook compatibility boundaries', () => {
   it('can project without a matcher but rejects missing commands and non-finite timeouts', () => {
@@ -75,67 +87,116 @@ describe('Deep Agents hook compatibility boundaries', () => {
           { ...native, matcher: 'invalid' },
         ],
       }),
-    ).toEqual({ Stop: [{ matcher: '*', type: 'command', command: 'echo finished' }] });
+    ).toEqual({
+      hooks: { Stop: [{ matcher: '*', type: 'command', command: 'echo finished' }] },
+      leftOut: new Map([
+        ['PreToolUse', null],
+        ['Stop', ['', 'echo finished', '', 'unsupported', 'echo background', 'echo finished']],
+      ]),
+    });
+  });
+
+  it('does not claim identical user data, and says which event it could not add to', async () => {
+    const base = {
+      hooks: { Stop: [native], PreToolUse: { note: 'leave invalid native data untouched' } },
+    };
+    project.write(FILE, JSON.stringify(base));
+    const hooks = {
+      ...canonical.hooks,
+      PreToolUse: [{ matcher: 'Read', command: 'echo generated' }],
+    };
+    const results = await run(['hooks'], { ...canonical, hooks });
+    expect(results.map(({ path, status, skipReason }) => ({ path, status, skipReason }))).toEqual([
+      { path: FILE, status: 'unchanged', skipReason: undefined },
+      {
+        path: FILE,
+        status: 'skipped',
+        skipReason:
+          'Deep Agents hooks.json has a value that is not a list for PreToolUse, so canonical hooks for PreToolUse are not written. Make it a list or remove it, then generate again.',
+      },
+    ]);
+    expect(JSON.parse(results[0]!.content)).toEqual(base);
+  });
+});
+
+describe('hook lists written by older versions', () => {
+  const old = JSON.stringify({ version: 1, hooks: [oldHook('echo finished', 'task.complete')] });
+  const oldFormat = {
+    target: 'deepagents-cli',
+    path: FILE,
+    status: 'skipped',
+    skipReason: `Deep Agents ${FILE} uses the old hook list format and holds hooks agentsmesh did not write. Migrate it to Hooks v2, then generate again.`,
+  };
+
+  it('are rewritten to v2 groups with a record when nobody touched them', async () => {
+    await seedLocked(old);
+    const [file, record, ...rest] = await run();
+    expect(rest).toEqual([]);
+    expect(file).toMatchObject({ path: FILE, status: 'updated' });
+    expect(JSON.parse(file!.content)).toEqual({ version: 1, hooks: { Stop: [native] } });
+    expect(record).toMatchObject({ path: OWNERSHIP, status: 'created' });
+    expect(Object.keys(JSON.parse(record!.content) as object)).toEqual(['Stop']);
+  });
+
+  it('are emptied when nobody touched them and the feature is off', async () => {
+    await seedLocked(old);
+    const results = await run([]);
+    expect(results.map(({ path }) => path)).toEqual([FILE]);
+    expect(JSON.parse(results[0]!.content)).toEqual({ version: 1, hooks: {} });
+  });
+
+  it('are skipped with a reason after an edit by hand', async () => {
+    const edited = old.replace('echo finished', 'echo edited');
+    await seedLocked(edited, old);
+    expect(await run()).toEqual([{ ...oldFormat, content: edited }]);
+    expect(await run([])).toEqual([]);
   });
 
   it.each([
-    '{',
+    ['an event agentsmesh never wrote', oldHook('notify', 'tool.error')],
+    ['no event list, so it runs on every event', { command: ['notify'] }],
+    ['a shape that is not a hook', 'notify'],
+  ])('are skipped when they hold a user hook with %s', async (_label, user) => {
+    const content = JSON.stringify({ hooks: [user, oldHook('echo finished', 'task.complete')] });
+    await seedLocked(content);
+    expect(await run()).toEqual([{ ...oldFormat, content }]);
+  });
+});
+
+describe('importDeepagentsNativeHooks', () => {
+  const importHooks = async (): Promise<ImportResult[]> => {
+    const results: ImportResult[] = [];
+    await importDeepagentsNativeHooks(project.root(), results);
+    return results;
+  };
+
+  it('imports nothing when the file is missing', async () => {
+    expect(await importHooks()).toEqual([]);
+  });
+
+  it.each([
+    '{ broken',
     'null',
-    JSON.stringify({ hooks: [{ command: ['echo', 'old'], events: ['session.start'] }] }),
-  ])('does not replace invalid or pre-v2 hook documents: %s', async (oldFile) => {
-    await put(FILE, oldFile);
-    expect(await generateDeepagentsNativeHooks(canonical, root, enabled)).toMatchObject([
-      { path: FILE, status: 'skipped', content: oldFile },
-    ]);
-  });
-
-  it('removes the empty event and marker after revoking the only generated group', async () => {
-    const [generated] = await generateDeepagentsNativeHooks(canonical, root, enabled);
-    expect(generated).toMatchObject({ status: 'created' });
-    await put(FILE, generated!.content);
-    const [revoked] = await generateDeepagentsNativeHooks(canonical, root, disabled);
-    expect(JSON.parse(revoked!.content)).toEqual({ hooks: {} });
-    await put(FILE, revoked!.content);
-    expect(await generateDeepagentsNativeHooks(canonical, root, disabled)).toEqual([]);
-  });
-
-  it('does not claim identical user data and leaves malformed event data untouched', async () => {
-    await put(FILE, {
-      hooks: { Stop: [native], PreToolUse: { note: 'leave invalid native data untouched' } },
-    });
-    const [output] = await generateDeepagentsNativeHooks(
-      {
-        ...canonical,
-        hooks: {
-          ...canonical.hooks,
-          PreToolUse: [{ matcher: 'Read', command: 'echo generated' }],
-        },
-      },
-      root,
-      enabled,
-    );
-    expect(JSON.parse(output!.content)).toEqual({
-      hooks: { Stop: [native], PreToolUse: { note: 'leave invalid native data untouched' } },
-    });
+    '42',
+    JSON.stringify({ hooks: { NotAnEvent: [native] } }),
+    JSON.stringify({ hooks: [oldHook('echo hi', 'tool.error')] }),
+  ])('imports nothing from %s', async (content) => {
+    project.write(FILE, content);
+    expect(await importHooks()).toEqual([]);
+    expect(() => project.read(AB_HOOKS)).toThrow('ENOENT');
   });
 
   it('reads legacy dotted-event hooks back into canonical YAML', async () => {
-    const results: ImportResult[] = [];
-    await importDeepagentsNativeHooks(root, results);
-    expect(results).toEqual([]);
-    await put(FILE, {
-      hooks: [{ events: ['session.start'], command: ['bash', '-c', 'echo old'] }],
-    });
-    await importDeepagentsNativeHooks(root, results);
-    expect(results).toEqual([
+    project.write(FILE, JSON.stringify({ hooks: [oldHook('echo old', 'session.start')] }));
+    expect(await importHooks()).toEqual([
       {
         fromTool: 'deepagents-cli',
         feature: 'hooks',
-        fromPath: join(root, FILE),
+        fromPath: join(project.root(), FILE),
         toPath: AB_HOOKS,
       },
     ]);
-    expect(parseYaml(await readFile(join(root, AB_HOOKS), 'utf8'))).toEqual({
+    expect(parseYaml(project.read(AB_HOOKS))).toEqual({
       SessionStart: [{ matcher: '', type: 'command', command: 'echo old' }],
     });
   });

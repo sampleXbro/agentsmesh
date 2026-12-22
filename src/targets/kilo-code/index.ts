@@ -2,7 +2,8 @@
  * Kilo Code target descriptor.
  *
  * Project scope uses the new layout (`AGENTS.md` + `.kilo/...` + `kilo.jsonc`
- * for permissions). Global scope is a DIFFERENT, unified shape — root rule,
+ * for MCP and permissions, or the Kilo config file the user already has, see
+ * config-paths.ts). Global scope is a DIFFERENT, unified shape — root rule,
  * commands, and agents stay plain files under `~/.config/kilo/`, skills stay
  * under `~/.kilo/skills/`, but additional rules and MCP servers fold into
  * `~/.config/kilo/kilo.jsonc` as `instructions`/`mcp` keys (no global ignore
@@ -21,9 +22,7 @@ import {
   generateCommands,
   generateAgents,
   generateSkills,
-  generateMcp,
   generateIgnore,
-  generatePermissions,
 } from './generator.js';
 import {
   KILO_CODE_TARGET,
@@ -44,8 +43,6 @@ import {
   KILO_CODE_SKILLS_DIR,
   KILO_CODE_MCP_FILE,
   KILO_CODE_IGNORE,
-  KILO_CONFIG_FILE,
-  KILO_GLOBAL_CONFIG_FILE,
 } from './constants.js';
 import { importFromKiloCode } from './importer.js';
 import { kiloAgentMapper, kiloCommandMapper, kiloNonRootRuleMapper } from './import-mappers.js';
@@ -53,7 +50,8 @@ import { lintRules } from './linter.js';
 import { lintHooks } from './lint.js';
 import { buildKiloCodeImportPaths } from '../../core/reference/import-map-builders.js';
 import { mergeKiloConfig, mergeKiloMcpJson } from './merge.js';
-import { emitKiloGlobalSettings } from './global-settings.js';
+import { emitKiloConfig } from './config-output.js';
+import { kiloConfigPaths } from './config-paths.js';
 import { project, globalLayout, capabilities, globalCapabilities } from './layout.js';
 
 export const target: TargetGenerators = {
@@ -63,9 +61,7 @@ export const target: TargetGenerators = {
   generateCommands,
   generateAgents,
   generateSkills,
-  generateMcp,
   generateIgnore,
-  generatePermissions,
   importFrom: importFromKiloCode,
 };
 
@@ -85,12 +81,13 @@ export const descriptor = {
   lint: {
     hooks: lintHooks,
   },
-  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath) =>
-    mergeKiloConfig(existing, pending, newContent, resolvedPath) ??
-    mergeKiloMcpJson(existing, pending, newContent, resolvedPath),
-  emitScopedSettings: emitKiloGlobalSettings,
+  mergeGeneratedOutputContent: (existing, pending, newContent, resolvedPath, ledger) =>
+    mergeKiloConfig(existing, pending, newContent, resolvedPath, ledger) ??
+    mergeKiloMcpJson(existing, pending, newContent, resolvedPath, ledger),
   project,
+  projectScopeExtras: emitKiloConfig,
   globalSupport: {
+    scopeExtras: emitKiloConfig,
     capabilities: globalCapabilities,
     detectionPaths: [
       KILO_CODE_GLOBAL_AGENTS_MD,
@@ -98,7 +95,7 @@ export const descriptor = {
       KILO_CODE_GLOBAL_COMMANDS_DIR,
       KILO_CODE_GLOBAL_AGENTS_DIR,
       KILO_CODE_GLOBAL_SKILLS_DIR,
-      KILO_GLOBAL_CONFIG_FILE,
+      ...kiloConfigPaths('global'),
     ],
     layout: globalLayout,
   },
@@ -172,10 +169,7 @@ export const descriptor = {
     KILO_CODE_COMMANDS_DIR,
     KILO_CODE_AGENTS_DIR,
     KILO_CODE_SKILLS_DIR,
-    KILO_CONFIG_FILE,
-    'kilo.json',
-    '.kilo/kilo.jsonc',
-    '.kilo/kilo.json',
+    ...kiloConfigPaths('project'),
     KILO_CODE_MCP_FILE,
     KILO_CODE_LEGACY_RULES_DIR,
     KILO_CODE_LEGACY_WORKFLOWS_DIR,
@@ -183,7 +177,5 @@ export const descriptor = {
     KILO_CODE_LEGACY_MCP_FILE,
     KILO_CODE_LEGACY_MODES_FILE,
     KILO_CODE_IGNORE,
-    'kilo.jsonc',
-    'kilo.json',
   ],
 } satisfies TargetDescriptor;

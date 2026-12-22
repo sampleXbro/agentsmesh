@@ -25,8 +25,9 @@ import { loadConfigFromDir, loadConfigFromExactDir } from '../config/core/loader
 import { loadScopedConfig } from '../config/core/scope.js';
 import { loadCanonicalWithExtends } from '../canonical/extends/extends.js';
 import { bootstrapPlugins } from '../plugins/bootstrap-plugins.js';
+import { readLock } from '../config/core/lock.js';
 import { runLint as runLintInternal } from '../core/lint/linter.js';
-import { generate as runGenerate } from '../core/generate/engine.js';
+import { generate as runGenerate, type GenerateContext } from '../core/generate/engine.js';
 import { computeDiff as computeDiffInternal, formatDiffSummary } from '../core/differ.js';
 import {
   checkLockSync as checkLockSyncInternal,
@@ -101,13 +102,14 @@ export interface ProjectContext {
   readonly scope: TargetLayoutScope;
   readonly configDir: string;
   readonly canonicalDir: string;
+  /** Entries earlier runs wrote into shared files (from the lock), so a run can remove them. */
+  readonly ownedEntries?: GenerateContext['ownedEntries'];
 }
 
 /**
  * Load the same execution context the CLI uses: scoped config, plugin
  * descriptors, extends, packs, and local canonical content. The returned object
- * is directly usable as a `GenerateContext` because it contains
- * `{ config, canonical, projectRoot, scope }`.
+ * is directly usable as a `GenerateContext`.
  */
 export async function loadProjectContext(
   projectRoot: string,
@@ -122,9 +124,11 @@ export async function loadProjectContext(
     { refreshRemoteCache: options.refreshRemoteCache === true },
     context.canonicalDir,
   );
+  const lock = await readLock(context.canonicalDir);
   return {
     config,
     canonical,
+    ...(lock?.ownedEntries ? { ownedEntries: lock.ownedEntries } : {}),
     projectRoot: context.rootBase,
     scope,
     configDir: context.configDir,
@@ -169,12 +173,11 @@ export function computeDiff(results: readonly GenerateResult[]): ComputeDiffResu
 }
 
 /**
- * Run generation and return the unified diff against on-disk content.
- * Equivalent to `agentsmesh diff` minus formatting. Calls {@link generate}
- * internally; returns both the raw results and the diff.
+ * Run {@link generate} and return its raw results with the unified diff against
+ * on-disk content. Equivalent to `agentsmesh diff` minus formatting.
  */
 export async function diff(
-  ctx: import('../core/generate/engine.js').GenerateContext,
+  ctx: GenerateContext,
 ): Promise<ComputeDiffResult & { results: readonly GenerateResult[] }> {
   const results = await runGenerate(ctx);
   const computed = computeDiffInternal(results);

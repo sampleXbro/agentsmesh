@@ -135,6 +135,27 @@ describe('lintHooks (deepagents-cli)', () => {
     ]);
   });
 
+  it('names every hook whose timeout is rounded, in one warning', () => {
+    const canonical = makeCanonical({
+      hooks: {
+        PostToolUse: [
+          { matcher: 'Write', command: 'echo a', timeout: 1.5 },
+          { matcher: 'Write', command: 'echo exact', timeout: 2 },
+        ],
+        Stop: [{ matcher: '*', command: 'echo b', timeout: 0.2 }],
+      },
+    });
+    expect(lintHooks(canonical)).toEqual([
+      {
+        level: 'warning',
+        file: '.agentsmesh/hooks.yaml',
+        target: 'deepagents-cli',
+        message:
+          'Deep Agents takes hook timeouts in whole seconds, so these are rounded up: PostToolUse "echo a" (1.5 to 2), Stop "echo b" (0.2 to 1).',
+      },
+    ]);
+  });
+
   it('does not warn when hooks are absent or empty', () => {
     expect(lintHooks(makeCanonical({ hooks: null }))).toEqual([]);
     expect(lintHooks(makeCanonical({ hooks: { PostToolUse: [] } }))).toEqual([]);

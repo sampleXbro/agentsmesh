@@ -1,5 +1,5 @@
 /**
- * Branch coverage for src/targets/opencode/importer.ts — parseOpenCodeMcp
+ * Branch coverage for src/targets/opencode/importer-mcp.ts — MCP import
  * private branches reached via importFromOpenCode end-to-end:
  * - Invalid JSON catch (line 47-48).
  * - mcp key missing / not an object.
@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { importFromOpenCode } from '../../../../src/targets/opencode/importer.js';
@@ -88,6 +88,32 @@ describe('importFromOpenCode — parseOpenCodeMcp branches', () => {
     );
     const results = await importFromOpenCode(projectRoot);
     expect(results.find((r) => r.feature === 'mcp')).toBeDefined();
+  });
+
+  it('keeps the canonical description, which opencode.json has no place for', async () => {
+    const files = { type: 'stdio', command: 'node', args: ['fs.js'], env: {} };
+    const canonical = { mcpServers: { files: { ...files, description: 'Reads files' } } };
+    mkdirSync(join(projectRoot, '.agentsmesh'));
+    writeFileSync(join(projectRoot, '.agentsmesh/mcp.json'), JSON.stringify(canonical));
+    writeFileSync(
+      join(projectRoot, 'opencode.json'),
+      JSON.stringify({
+        mcp: {
+          files: { type: 'local', command: ['node', 'fs.js'] },
+          other: { type: 'local', command: ['other'] },
+        },
+      }),
+    );
+    await importFromOpenCode(projectRoot);
+    const written: unknown = JSON.parse(
+      readFileSync(join(projectRoot, '.agentsmesh/mcp.json'), 'utf8'),
+    );
+    expect(written).toEqual({
+      mcpServers: {
+        ...canonical.mcpServers,
+        other: { type: 'stdio', command: 'other', args: [], env: {} },
+      },
+    });
   });
 
   it('returns no results when opencode.json is missing', async () => {

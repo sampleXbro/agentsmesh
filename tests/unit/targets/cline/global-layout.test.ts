@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTargetLayout } from '../../../../src/targets/catalog/builtin-targets.js';
 import { generate } from '../../../../src/core/generate/engine.js';
 import type { ValidatedConfig } from '../../../../src/config/core/schema.js';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
+import { parseFrontmatter } from '../../../../src/utils/text/markdown.js';
 
 describe('cline global layout — paths', () => {
   const layout = getTargetLayout('cline', 'global')!;
@@ -92,7 +94,15 @@ describe('cline global layout — mirrorGlobalPath', () => {
 });
 
 describe('cline global frontmatter preservation', () => {
-  const TEST_DIR = join(tmpdir(), 'am-cline-global-fm');
+  let root = '';
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'am-cline-global-fm-'));
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
 
   function makeGlobalConfig(): ValidatedConfig {
     return {
@@ -133,17 +143,16 @@ describe('cline global frontmatter preservation', () => {
           },
         ],
       }),
-      projectRoot: TEST_DIR,
+      projectRoot: root,
       scope: 'global',
     });
 
-    const skill = results.find(
-      (r) => r.target === 'cline' && r.path === '.cline/skills/debugging/SKILL.md',
-    );
-    expect(skill).toBeDefined();
-    expect(skill!.content).toContain('name: debugging');
-    expect(skill!.content).toContain('description: Debug workflow');
-    expect(skill!.content).toContain('# Debugging');
+    const content =
+      '---\nname: debugging\ndescription: Debug workflow\n---\n\n# Debugging\n\nReproduce first.';
+    expect(results.map((result) => [result.path, result.content])).toEqual([
+      ['.cline/skills/debugging/SKILL.md', content],
+      ['.agents/skills/debugging/SKILL.md', content],
+    ]);
   });
 
   it('preserves rule frontmatter in global mode', async () => {
@@ -161,34 +170,58 @@ describe('cline global frontmatter preservation', () => {
           },
         ],
       }),
-      projectRoot: TEST_DIR,
+      projectRoot: root,
       scope: 'global',
     });
 
-    const rule = results.find((r) => r.target === 'cline' && r.path === '.cline/rules/ts.md');
-    expect(rule).toBeDefined();
-    expect(rule!.content).toContain('description: TypeScript standards');
-    expect(rule!.content).toContain('src/**/*.ts');
-    expect(rule!.content).toContain('Use strict mode.');
+    expect(results.map(({ path }) => path)).toEqual(['.cline/rules/ts.md']);
+    expect(parseFrontmatter(results[0]!.content)).toEqual({
+      frontmatter: { description: 'TypeScript standards', paths: ['src/**/*.ts'] },
+      body: 'Use strict mode.',
+    });
   });
+
+  const mcp = {
+    mcpServers: {
+      'test-server': { type: 'stdio', command: 'npx', args: ['-y', '@test/mcp'], env: {} },
+    },
+  };
 
   it('generates MCP in the native global settings file', async () => {
     const results = await generate({
       config: { ...makeGlobalConfig(), features: ['mcp'] } as ValidatedConfig,
-      canonical: makeCanonical({
-        mcp: {
-          mcpServers: {
-            'test-server': { type: 'stdio', command: 'npx', args: ['-y', '@test/mcp'], env: {} },
-          },
-        },
-      }),
-      projectRoot: TEST_DIR,
+      canonical: makeCanonical({ mcp }),
+      projectRoot: root,
       scope: 'global',
     });
 
-    const mcpFile = results.find((r) => r.target === 'cline' && r.path.includes('mcp'));
-    expect(mcpFile?.path).toBe('.cline/data/settings/cline_mcp_settings.json');
-    expect(JSON.parse(mcpFile!.content).mcpServers['test-server'].type).toBe('stdio');
+    expect(results.map(({ path }) => path)).toEqual([
+      '.cline/data/settings/cline_mcp_settings.json',
+    ]);
+    expect(JSON.parse(results[0]!.content)).toEqual(mcp);
+  });
+
+  it('project scope writes no .cline/mcp.json', async () => {
+    const results = await generate({
+      config: { ...makeGlobalConfig(), features: ['rules', 'mcp'] } as ValidatedConfig,
+      canonical: makeCanonical({
+        mcp,
+        rules: [
+          {
+            source: '/proj/.agentsmesh/rules/ts.md',
+            root: false,
+            targets: [],
+            description: '',
+            globs: [],
+            body: 'Use strict mode.',
+          },
+        ],
+      }),
+      projectRoot: root,
+      scope: 'project',
+    });
+
+    expect(results.map(({ path }) => path)).toEqual(['.cline/rules/ts.md']);
   });
 
   it('preserves hooks configuration in global mode', async () => {
@@ -206,19 +239,21 @@ describe('cline global frontmatter preservation', () => {
           ],
         },
       }),
-      projectRoot: TEST_DIR,
+      projectRoot: root,
       scope: 'global',
     });
 
     // Cline hooks resolve to the same relative path (.cline/hooks/) in both scopes.
-    const hookFile = results.find(
-      (r) => r.target === 'cline' && r.path === '.cline/hooks/PreToolUse.cjs',
-    );
-    expect(hookFile).toBeDefined();
-    expect(hookFile!.content).toContain('// agentsmesh-hook-v2:');
-    expect(hookFile!.content).toContain('./scripts/validate.sh');
-    expect(hookFile!.content).toContain('"event":"PreToolUse"');
-    expect(hookFile!.content).toContain('"matcher":"Bash"');
+    expect(results.map(({ path }) => path)).toEqual(['.cline/hooks/PreToolUse.cjs']);
+    const marker = '// agentsmesh-hook-v2: ';
+    const [firstLine = ''] = results[0]!.content.split('\n');
+    expect(firstLine.slice(0, marker.length)).toBe(marker);
+    expect(JSON.parse(firstLine.slice(marker.length))).toEqual({
+      event: 'PreToolUse',
+      entries: [
+        { matcher: 'Bash', type: 'command', command: './scripts/validate.sh', timeout: 30 },
+      ],
+    });
   });
 
   it('generates native YAML-frontmatter agents in global mode', async () => {
@@ -243,24 +278,23 @@ describe('cline global frontmatter preservation', () => {
           },
         ],
       }),
-      projectRoot: TEST_DIR,
+      projectRoot: root,
       scope: 'global',
     });
 
-    const agentsFile = results.find((r) => r.target === 'cline' && r.path.includes('agents'));
-    expect(agentsFile?.path).toBe('.cline/agents/reviewer.yaml');
-    expect(agentsFile?.content).toContain('description: reviewer');
+    expect(results.map(({ path, content }) => [path, content])).toEqual([
+      ['.cline/agents/reviewer.yaml', '---\nname: reviewer\ndescription: reviewer\n---\n\nBody.'],
+    ]);
   });
 
   it('does not generate .clineignore in global mode (no documented global ignore surface)', async () => {
     const results = await generate({
       config: { ...makeGlobalConfig(), features: ['ignore'] } as ValidatedConfig,
       canonical: makeCanonical({ ignore: ['node_modules/'] }),
-      projectRoot: TEST_DIR,
+      projectRoot: root,
       scope: 'global',
     });
 
-    const ignoreFile = results.find((r) => r.target === 'cline' && r.path.includes('ignore'));
-    expect(ignoreFile).toBeUndefined();
+    expect(results).toEqual([]);
   });
 });

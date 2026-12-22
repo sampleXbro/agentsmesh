@@ -11,6 +11,7 @@
  * - lintRules external function
  * - emitScopedSettings native settings sidecar
  * - postProcessHookOutputs async hook post-processing
+ * - projectScopeExtras, and outputs the plugin refuses to write (`skipReason`)
  * - Conversion toggle: commands/agents skipped when supportsConversion disabled
  * - Idempotency and --check mode
  * - Plugin + built-in coexistence
@@ -19,7 +20,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, readFile, writeFile, mkdir, cp } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, readdir, writeFile, mkdir, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -483,8 +484,13 @@ describe('rich-plugin — full generation with content verification', () => {
 
     // ── hooks.wrapper.sh (postProcessHookOutputs) ────────────────────────
     const wrapper = await readText(join(tmpDir, '.rich', 'hooks.wrapper.sh'));
-    expect(wrapper).toContain('#!/bin/sh');
-    expect(wrapper).toContain('exec "$@"');
+    expect(wrapper).toBe('#!/bin/sh\n# auto-generated hook wrapper (project)\nexec "$@"\n');
+
+    // ── project-extras.json (projectScopeExtras) ─────────────────────────
+    expect(await readJson(join(tmpDir, '.rich', 'project-extras.json'))).toEqual({
+      scope: 'project',
+      events: ['PreToolUse', 'PostToolUse'],
+    });
 
     // ── .richignore ──────────────────────────────────────────────────────
     const ignore = await readText(join(tmpDir, '.richignore'));
@@ -514,28 +520,30 @@ describe('rich-plugin — full generation with content verification', () => {
     await writeConfig(ALL_FEATURES);
     await runCli('generate', tmpDir);
 
-    const expectedPaths = [
+    const entries = await readdir(join(tmpDir, '.rich'), { recursive: true, withFileTypes: true });
+    const written = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(tmpDir.length + 1))
+      .map((path) => path.replaceAll('\\', '/'));
+
+    expect(written.sort()).toEqual([
       '.rich/ROOT.md',
-      '.rich/rules/security.md',
-      '.rich/rules/conventions.md',
+      '.rich/agents/debugger.md',
+      '.rich/agents/reviewer.md',
       '.rich/commands/deploy.md',
       '.rich/commands/review.md',
-      '.rich/agents/reviewer.md',
-      '.rich/agents/debugger.md',
-      '.rich/skills/code-review/SKILL.md',
-      '.rich/skills/deploy-helper/SKILL.md',
-      '.rich/mcp.json',
-      '.rich/permissions.json',
       '.rich/hooks.json',
       '.rich/hooks.wrapper.sh',
+      '.rich/mcp.json',
+      '.rich/permissions.json',
+      '.rich/project-extras.json',
+      '.rich/rules/conventions.md',
+      '.rich/rules/security.md',
       '.rich/settings.json',
-      '.richignore',
-    ];
-
-    for (const rel of expectedPaths) {
-      expect(await fileExists(join(tmpDir, rel)), `Expected: ${rel}`).toBe(true);
-    }
-    expect(expectedPaths).toHaveLength(15);
+      '.rich/skills/code-review/SKILL.md',
+      '.rich/skills/deploy-helper/SKILL.md',
+    ]);
+    expect(await fileExists(join(tmpDir, '.richignore'))).toBe(true);
   });
 });
 
@@ -603,6 +611,43 @@ describe('rich-plugin — idempotency', () => {
 
     const check = await runCli('generate --check', tmpDir);
     expect(check.exitCode).not.toBe(0);
+  });
+});
+
+// ─── Outputs the plugin refuses to write ─────────────────────────────────────
+
+describe('rich-plugin — skipped outputs', () => {
+  const WRAPPER_REASON = 'the wrapper was replaced by hand';
+  const EXTRAS_REASON = 'the file sets "lock": true';
+
+  beforeEach(async () => {
+    await setupFullCanonical();
+    await writeConfig(ALL_FEATURES);
+    expect((await runCli('generate', tmpDir)).exitCode).toBe(0);
+    await writeFile(join(tmpDir, '.rich', 'hooks.wrapper.sh'), '#!/bin/sh\n# mine\n');
+    await writeFile(join(tmpDir, '.rich', 'project-extras.json'), '{"lock":true}');
+  });
+
+  it('names both files, leaves them alone, and fails generate --check', async () => {
+    const generated = await runCli('generate', tmpDir);
+    expect(generated.exitCode).toBe(0);
+    const output = generated.stdout + generated.stderr;
+    expect(output).toContain(`Skipped .rich/hooks.wrapper.sh (rich-plugin): ${WRAPPER_REASON}`);
+    expect(output).toContain(`Skipped .rich/project-extras.json (rich-plugin): ${EXTRAS_REASON}`);
+    expect(await readText(join(tmpDir, '.rich', 'hooks.wrapper.sh'))).toBe('#!/bin/sh\n# mine\n');
+    expect(await readText(join(tmpDir, '.rich', 'project-extras.json'))).toBe('{"lock":true}');
+
+    const check = await runCli('generate --check', tmpDir);
+    expect(check.exitCode).toBe(1);
+  });
+
+  it('lists them in the JSON output', async () => {
+    const { stdout } = await runCli('generate --json', tmpDir);
+    const envelope = JSON.parse(stdout) as { data: { skipped?: unknown } };
+    expect(envelope.data.skipped).toEqual([
+      { path: '.rich/hooks.wrapper.sh', target: 'rich-plugin', reason: WRAPPER_REASON },
+      { path: '.rich/project-extras.json', target: 'rich-plugin', reason: EXTRAS_REASON },
+    ]);
   });
 });
 

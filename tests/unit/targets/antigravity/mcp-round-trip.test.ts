@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import type { OwnedEntriesByPath } from '../../../../src/core/generate/keyed-entry-ownership.js';
 import type { CanonicalFiles, GenerateResult } from '../../../../src/core/types.js';
 import { importFromAntigravity } from '../../../../src/targets/antigravity/importer.js';
 import { generateScopedSettingsFeature } from '../../../../src/core/generate/optional-features.js';
@@ -29,7 +30,10 @@ function makeCanonical(overrides: Partial<CanonicalFiles> = {}): CanonicalFiles 
   };
 }
 
-async function runMcpGenerate(canonical: CanonicalFiles): Promise<GenerateResult[]> {
+async function runMcpGenerate(
+  canonical: CanonicalFiles,
+  previousOwned?: OwnedEntriesByPath,
+): Promise<GenerateResult[]> {
   const results: GenerateResult[] = [];
   await generateScopedSettingsFeature(
     results,
@@ -38,6 +42,7 @@ async function runMcpGenerate(canonical: CanonicalFiles): Promise<GenerateResult
     TEST_DIR,
     'project',
     new Set(['mcp']),
+    previousOwned,
   );
   return results;
 }
@@ -161,13 +166,14 @@ describe('antigravity MCP round-trip', () => {
     expect(readGenerated(results).docs).toEqual({ serverUrl: 'https://x/mcp', disabled: true });
   });
 
-  it('revokes a server removed from canonical even though it merges', async () => {
+  it('revokes a server the last run wrote, and keeps one the user added', async () => {
     writeFileSync(
       join(TEST_DIR, ANTIGRAVITY_MCP_CONFIG),
       JSON.stringify({
         mcpServers: {
           docs: { command: 'npx', args: [] },
-          gone: { command: 'rm', args: ['-rf'] },
+          gone: { command: 'old', args: [] },
+          mine: { command: 'm', args: [] },
         },
       }),
     );
@@ -176,9 +182,10 @@ describe('antigravity MCP round-trip', () => {
       makeCanonical({
         mcp: { mcpServers: { docs: { type: 'stdio', command: 'npx', args: [], env: {} } } },
       }),
+      { [ANTIGRAVITY_MCP_CONFIG]: { mcpServers: ['docs', 'gone'] } },
     );
 
-    expect(Object.keys(readGenerated(results))).toEqual(['docs']);
+    expect(Object.keys(readGenerated(results))).toEqual(['docs', 'mine']);
   });
 
   it('imports a hand-written description but lets canonical keep the last word', async () => {

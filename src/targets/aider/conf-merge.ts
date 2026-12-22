@@ -18,6 +18,7 @@
  * contributes its own convention file to; it marks only added list items.
  */
 
+import { belowComments } from '../../core/generate/yaml-owned-keys.js';
 import { isRecord } from '../../utils/types/guards.js';
 import { Document, Pair, Scalar, YAMLMap, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import { AIDER_HOOK_KEYS } from './hooks-format.js';
@@ -135,8 +136,13 @@ export function hasManagedAiderKeys(content: string | null): boolean {
 
 export function mergeAiderConf(base: string | null, newContent: string): string {
   if (base?.trim()) {
-    const current = parseDocument(base);
-    if (current.errors.length || !isMap(current.contents)) return base;
+    const { errors, contents } = parseDocument(base);
+    if (errors.length > 0) return base;
+    if (contents === null) {
+      const own = mergeAiderConf(null, newContent);
+      return own === '' ? base : belowComments(base, own);
+    }
+    if (!isMap(contents)) return base;
   }
   const doc = baseDocument(base);
   const parsed: unknown = newContent.trim() === '' ? {} : parseDocument(newContent).toJS();
@@ -145,6 +151,10 @@ export function mergeAiderConf(base: string | null, newContent: string): string 
   applyRead(doc, projected.read);
   applyHookKeys(doc, projected);
 
-  if (doc.contents.items.length === 0) return '';
-  return doc.toString();
+  if (doc.contents.items.length > 0) return doc.toString();
+  const comments = doc
+    .toString()
+    .replace(/\{\}\n$/, '')
+    .trimEnd();
+  return comments === '' ? '' : `${comments}\n`;
 }

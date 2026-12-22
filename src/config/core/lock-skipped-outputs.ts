@@ -32,15 +32,16 @@ export function buildSkippedOutputs(results: readonly GenerateResult[]): Skipped
 
 /**
  * The map after a run. Entries of targets the run left out (`--targets`) stay,
- * because nothing looked at their files again.
+ * because nothing looked at their files again, unless another target wrote the file.
  */
 export function nextSkippedOutputs(
   previous: SkippedOutputMap | undefined,
   run: SkippedOutputMap,
   leftOutTargets: readonly string[],
+  written: Readonly<Record<string, string>> = {},
 ): SkippedOutputMap | undefined {
-  const carried = Object.entries(previous ?? {}).filter(([, entry]) =>
-    leftOutTargets.includes(entry.target),
+  const carried = Object.entries(previous ?? {}).filter(
+    ([path, entry]) => leftOutTargets.includes(entry.target) && !Object.hasOwn(written, path),
   );
   const next = Object.fromEntries(
     [...carried, ...Object.entries(run)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),

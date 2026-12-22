@@ -80,7 +80,13 @@ Content is not always written verbatim. Every emitted output — including `scop
 2. When the descriptor declines the path, a `settings.json` fallback merges the generated keys into the file already on disk.
 3. When the file on disk is comment-bearing JSONC (or otherwise cannot be parsed), it is left completely untouched and reported as `unchanged` rather than replaced. Losing a file to one `//` line is never the right trade.
 
+Inside such a shared file, many targets own single entries, not the whole map. The lock records which MCP servers and permission keys AgentsMesh wrote (`owned_entries`). When you delete one of them from `.agentsmesh/`, delete the last one, or switch the feature off, the next `generate` removes exactly the recorded entries. An entry you added yourself stays, and so does a server you switched off in the tool (`disabled: true` or `enabled: false`). Without a record nothing is removed: a server that an AgentsMesh version before this record wrote, and that you deleted from `.agentsmesh/` before the first new `generate`, must be removed by hand.
+
 That is why user-owned keys in co-owned config files — `~/.claude/settings.json`, `~/.claude.json`, `crush.json`, `.zed/settings.json`, `~/.continue/config.yaml` and their siblings — survive regeneration.
+
+A target can also refuse to write a file it cannot update safely. That result has the status `skipped` and a reason: nothing is written, and the lock keeps the reason in `skipped_outputs`. See [Skipped files](../../cli/generate/#skipped-files).
+
+Files that need more than the standard feature loop come from two descriptor hooks: `globalSupport.scopeExtras`, and `projectScopeExtras`, which replaces it in project scope.
 
 ### Step 7: Clean stale files
 
@@ -92,7 +98,7 @@ Two paths are never deleted:
 - Anything in `managedOutputs.coOwnedFiles`. AgentsMesh writes into these files but the user owns them too, so a run that emits nothing for one must leave it alone. The co-owned set is collected across **all** active targets before the sweep, so one target's directory walk cannot reach a file another target co-owns.
 - Anything the current run emitted, which is the expected-path set.
 
-The one exception is `managedOutputs.supersededFiles`: alternate instruction locations (a pre-migration `.claude/CLAUDE.md`) that are removed whenever a run emits the primary root instruction, so a tool never loads the same rules twice. Plugin descriptors are read the same way as built-in ones, so a plugin declaring `coOwnedFiles` or `supersededFiles` gets the same treatment.
+The one exception is `managedOutputs.supersededFiles`: alternate instruction locations (a pre-migration `.claude/CLAUDE.md`) that are removed whenever a run emits the primary root instruction, so a tool never loads the same rules twice. The previous lock covers the rest: a path it lists that nothing produces any more, for example because an AgentsMesh update moved it, is deleted when it still has the recorded checksum. If you edited it, or if it is a co-owned file, it stays and is listed. Plugin descriptors are read the same way as built-in ones, so a plugin declaring `coOwnedFiles` or `supersededFiles` gets the same treatment.
 
 ---
 
@@ -148,17 +154,22 @@ outputs:
   .claude/rules/_root.md: sha256:ghi789...
   .cursor/rules/_root.mdc: sha256:jkl012...
   AGENTS.md: sha256:mno345...
+owned_entries:
+  .mcp.json:
+    mcpServers:
+      - context7
 ```
 
 - `checksums` — hashes of the canonical `.agentsmesh/` sources (paths relative to `.agentsmesh/`).
 - `outputs` — hashes of every generated file written or verified at generate time (paths relative to the project root, forward-slashed).
 - `stale_targets` — only present after `agentsmesh generate --targets …` left out an enabled target when the canonical sources had changed. Those targets' files were not regenerated from the `checksums` above, so `check` fails until they are generated again. A full `agentsmesh generate` removes the key.
+- `owned_entries` — only present when AgentsMesh wrote entries into a file you own too: the MCP servers and permission keys, by file and by key. `generate` removes only these entries when you delete them from `.agentsmesh/`.
 - `skipped_outputs` — only present when the last run could not update a file safely. Each entry is a path with its `target` and `reason`. `check` fails until the file is fixed and generated again.
 
 `agentsmesh check` reads this file and re-hashes both maps against what's currently on disk. A canonical mismatch or a changed/deleted generated output is reported as drift.
 
-`agentsmesh generate` rewrites the lock only when `checksums`, `extends`, `packs`, `outputs`, `stale_targets` or `skipped_outputs` change. A run that changes nothing leaves the file byte-for-byte as it was, so your git tree stays clean after `generate`, and a teammate's run doesn't create a lock diff. `generated_at`, `generated_by` and `lib_version` therefore describe the last run that changed the lock, not the latest run.
+`agentsmesh generate` rewrites the lock only when `checksums`, `extends`, `packs`, `outputs`, `owned_entries`, `stale_targets` or `skipped_outputs` change. A run that changes nothing leaves the file byte-for-byte as it was, so your git tree stays clean after `generate`, and a teammate's run doesn't create a lock diff. `generated_at`, `generated_by` and `lib_version` therefore describe the last run that changed the lock, not the latest run.
 
-Filtered generates (`--targets`/`--features`) merge their outputs per-path into the existing `outputs` map without pruning stale entries; a full `agentsmesh generate` replaces the map, which is when entries for disabled targets drop off. `agentsmesh merge` keeps the `outputs` map: it combines the entries of both branches, and where both branches recorded the same file, your branch's hash wins. That hash can be out of date for a file the other branch changed, so until you run `agentsmesh generate`, `check` can report that file as modified. Only when neither branch's lock had an `outputs` map does the merged lock have none, and then `check` skips output verification until you regenerate.
+Filtered generates (`--targets`) merge their outputs per-path into the existing `outputs` map without pruning stale entries; a full `agentsmesh generate` replaces the map, which is when entries for disabled targets drop off. `owned_entries` follows the same rule. `agentsmesh merge` keeps the `owned_entries` of both branches. It also keeps the `outputs` map: it combines the entries of both branches, and where both branches recorded the same file, your branch's hash wins. That hash can be out of date for a file the other branch changed, so until you run `agentsmesh generate`, `check` can report that file as modified. `skipped_outputs` and `stale_targets` of both branches stay as well. Only when neither branch's lock had an `outputs` map does the merged lock have none, and then `check` skips output verification until you regenerate. `generate` does this merge by itself when it finds a lock with conflict markers.
 
 The lock file is committed to git. It should not be edited manually.

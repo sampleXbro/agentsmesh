@@ -89,18 +89,26 @@ Use `$VAR_NAME` syntax for environment variables. They are resolved at runtime b
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | `"stdio"` \| `"url"` | Yes | Server transport type. |
+| `type` | `"stdio"` \| `"http"` \| `"url"` \| `"sse"` \| `"ws"` | Yes | Server transport type. `http` and `url` both mean Streamable HTTP; `sse` is the older SSE transport; `ws` is WebSocket, which few tools support. |
 | `command` | `string` | stdio only | Executable to run. |
 | `args` | `string[]` | stdio only | Command arguments. |
 | `env` | `object` | No | Environment variables passed to the process. |
-| `url` | `string` | url only | HTTP endpoint URL. |
-| `headers` | `object` | url only | HTTP headers (e.g., auth tokens). |
+| `url` | `string` | remote only | Address of the remote server. |
+| `headers` | `object` | remote only | HTTP headers (e.g., auth tokens). |
 
 ## Servers from packs and extends
 
-Installed packs and `extends` sources can ship their own `mcp.json`. Their servers are added to the list in your own `mcp.json`, and your server wins when both use the same name. Generate then writes the whole list to each tool, so a server that is only in a tool's own config can be dropped.
+Installed packs and `extends` sources can ship their own `mcp.json`. Their servers are added to the list in your own `mcp.json`, and your server wins when both use the same name. Generate then writes the whole list to each tool.
 
-This happens only when your own `mcp.json` has a `mcpServers` key. Without it (no file, or the key commented out, as `init --global` scaffolds it), AgentsMesh does not manage your tools' MCP servers: generate skips the servers from packs and `extends` and prints a warning, and the servers in your tools stay as they are. To start managing them, run `agentsmesh import --from <tool>` (add `--global` for `~/.agentsmesh`) to copy in the servers your tools already have, then run `agentsmesh generate`.
+## Servers you added in a tool
+
+For most tools, a server you added in the tool itself stays when you run `generate`. AgentsMesh records the servers it wrote in `.agentsmesh/.lock` and removes only those when you delete them from `mcp.json`. It also keeps a server that you switched off in the tool. A server with the same name as one in `mcp.json` is managed by AgentsMesh: `generate` writes your canonical settings there, and removes the server when you delete it from `mcp.json`.
+
+A few tools still get their whole server list replaced. They are named under [tool details](../../reference/supported-tools/#tool-details). To keep a server there, add it to `.agentsmesh/mcp.json`, or run `agentsmesh import --from <tool>` first.
+
+## When MCP servers are managed
+
+AgentsMesh manages your tools' MCP servers only when your own `mcp.json` has a `mcpServers` key. Without it (no file, or the key commented out, as `init --global` scaffolds it), AgentsMesh does not manage your tools' MCP servers: generate skips the servers from packs and `extends` and prints a warning, and the servers in your tools stay as they are. To start managing them, run `agentsmesh import --from <tool>` (add `--global` for `~/.agentsmesh`) to copy in the servers your tools already have, then run `agentsmesh generate`.
 
 ## Tool-specific behavior
 

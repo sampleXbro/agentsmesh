@@ -50,43 +50,45 @@ export async function importGooseAgents(
   results: ImportResult[],
   normalize: ContentNormalizer,
 ): Promise<void> {
-  // Read lowest priority first; the source loader chooses .goose first in
-  // both scopes, .claude before shared in a project, and the reverse at home.
+  // Highest priority first, as in Goose's source loader: .goose wins in both
+  // scopes, .claude beats shared in a project, and the reverse at home.
   const sources =
     scope === 'global'
       ? [
-          '.claude/agents',
-          GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR,
-          GOOSE_SHARED_AGENTS_DIR,
           GOOSE_AGENTS_DIR,
+          GOOSE_SHARED_AGENTS_DIR,
+          GOOSE_GLOBAL_DISCOVERED_AGENTS_DIR,
+          '.claude/agents',
         ]
-      : [GOOSE_SHARED_AGENTS_DIR, '.claude/agents', GOOSE_AGENTS_DIR];
+      : [GOOSE_AGENTS_DIR, '.claude/agents', GOOSE_SHARED_AGENTS_DIR];
   const destDir = join(root, AB_AGENTS);
+  const taken = new Set<string>();
   for (const dir of sources) {
-    results.push(
-      ...(await importFileDirectory({
-        srcDir: join(root, dir),
-        destDir,
-        fromTool: GOOSE_TARGET,
-        extensions: ['.md'],
-        normalize,
-        mapEntry: async ({ relativePath, normalizeTo }) => {
-          if (relativePath.includes('/') || relativePath.includes('\\')) return null;
-          const preliminary = parseFrontmatter(normalizeTo(join(destDir, relativePath)));
-          if (typeof preliminary.frontmatter.name !== 'string' || !preliminary.body.trim())
-            return null;
-          const filename = gooseAgentMarkdownName(relativePath, preliminary.frontmatter.name);
-          const destPath = join(destDir, filename);
-          const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
-          return {
-            destPath,
-            toPath: `${AB_AGENTS}/${filename}`,
-            feature: 'agents',
-            content: await serializeImportedAgentWithFallback(destPath, frontmatter, body),
-          };
-        },
-      })),
-    );
+    const imported = await importFileDirectory({
+      srcDir: join(root, dir),
+      destDir,
+      fromTool: GOOSE_TARGET,
+      extensions: ['.md'],
+      normalize,
+      mapEntry: async ({ relativePath, normalizeTo }) => {
+        if (relativePath.includes('/') || relativePath.includes('\\')) return null;
+        const preliminary = parseFrontmatter(normalizeTo(join(destDir, relativePath)));
+        if (typeof preliminary.frontmatter.name !== 'string' || !preliminary.body.trim())
+          return null;
+        const filename = gooseAgentMarkdownName(relativePath, preliminary.frontmatter.name);
+        if (taken.has(filename.toLowerCase())) return null;
+        const destPath = join(destDir, filename);
+        const { frontmatter, body } = parseFrontmatter(normalizeTo(destPath));
+        return {
+          destPath,
+          toPath: `${AB_AGENTS}/${filename}`,
+          feature: 'agents',
+          content: await serializeImportedAgentWithFallback(destPath, frontmatter, body),
+        };
+      },
+    });
+    for (const { toPath } of imported) taken.add(basename(toPath).toLowerCase());
+    results.push(...imported);
   }
 }
 

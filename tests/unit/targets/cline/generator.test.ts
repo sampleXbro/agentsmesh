@@ -14,13 +14,12 @@ import {
   generatePermissions,
 } from '../../../../src/targets/cline/generator.js';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
+import { parseFrontmatter } from '../../../../src/utils/text/markdown.js';
 import {
   CLINE_RULES_DIR,
   CLINE_IGNORE,
-  CLINE_MCP_SETTINGS,
   CLINE_SKILLS_DIR,
   CLINE_WORKFLOWS_DIR,
-  CLINE_HOOKS_DIR,
 } from '../../../../src/targets/cline/constants.js';
 
 function makeCanonical(overrides: Partial<CanonicalFiles> = {}): CanonicalFiles {
@@ -193,41 +192,55 @@ describe('generateIgnore (cline)', () => {
 });
 
 describe('generateMcp (cline)', () => {
-  it('generates .cline/cline_mcp_settings.json when mcp present', () => {
-    const canonical = makeCanonical({
-      mcp: {
-        mcpServers: {
-          fs: {
-            command: 'npx',
-            args: ['-y', '@modelcontextprotocol/server-filesystem', '.'],
-            env: {},
-            type: 'stdio',
-          },
+  const globalContext = { capability: { level: 'native' as const }, scope: 'global' as const };
+  const mcp = {
+    mcpServers: {
+      fs: {
+        type: 'stdio',
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-filesystem', '.'],
+        env: { ROOT: '/data' },
+        description: 'Local files',
+      },
+      docs: {
+        type: 'url',
+        url: 'https://mcp.example.com/mcp',
+        headers: { Authorization: 'Bearer ${TOKEN}' },
+        env: {},
+        description: 'Product docs',
+      },
+      events: { type: 'sse', url: 'https://mcp.example.com/sse', headers: {}, env: {} },
+    },
+  };
+
+  it('writes the global settings file with the transport names and descriptions Cline takes', () => {
+    const results = generateMcp(makeCanonical({ mcp }), globalContext);
+    expect(results.map(({ path }) => path)).toEqual([
+      '.cline/data/settings/cline_mcp_settings.json',
+    ]);
+    expect(JSON.parse(results[0]!.content)).toEqual({
+      mcpServers: {
+        fs: mcp.mcpServers.fs,
+        docs: {
+          type: 'streamableHttp',
+          url: 'https://mcp.example.com/mcp',
+          headers: { Authorization: 'Bearer ${TOKEN}' },
+          description: 'Product docs',
         },
+        events: { type: 'sse', url: 'https://mcp.example.com/sse', headers: {} },
       },
     });
-    const results = generateMcp(canonical);
-    expect(results.length).toBe(1);
-    expect(results[0]!.path).toBe(CLINE_MCP_SETTINGS);
-    const parsed = JSON.parse(results[0]!.content) as Record<string, unknown>;
-    expect(parsed.mcpServers).toBeDefined();
-    expect((parsed.mcpServers as Record<string, unknown>).fs).toBeDefined();
   });
 
-  it('returns empty when no mcp', () => {
-    expect(generateMcp(makeCanonical())).toEqual([]);
-    expect(generateMcp(makeCanonical({ mcp: null }))).toEqual([]);
+  it('writes nothing in project scope, which Cline does not read', () => {
+    const projectContext = { capability: { level: 'none' as const }, scope: 'project' as const };
+    expect(generateMcp(makeCanonical({ mcp }), projectContext)).toEqual([]);
+    expect(generateMcp(makeCanonical({ mcp }))).toEqual([]);
   });
 
-  it('returns empty when mcpServers empty', () => {
-    expect(generateMcp(makeCanonical({ mcp: { mcpServers: {} } }))).toEqual([]);
-  });
-
-  it('returns empty for global scope (no documented global MCP surface)', () => {
-    const canonical = makeCanonical({
-      mcp: { mcpServers: { fs: { command: 'npx', args: [], env: {}, type: 'stdio' } } },
-    });
-    expect(generateMcp(canonical)[0]?.path).toBe(CLINE_MCP_SETTINGS);
+  it('returns empty when there are no servers', () => {
+    expect(generateMcp(makeCanonical(), globalContext)).toEqual([]);
+    expect(generateMcp(makeCanonical({ mcp: { mcpServers: {} } }), globalContext)).toEqual([]);
   });
 });
 
@@ -339,25 +352,25 @@ describe('generateAgents (cline)', () => {
       '.cline/agents/reviewer.yaml',
       '.cline/agents/researcher.yaml',
     ]);
-    const content = results[0]!.content;
-    expect(content.startsWith('---\n')).toBe(true);
-    expect(content).toContain('name: reviewer');
-    expect(results[1]!.content).toContain('name: researcher');
-    expect(content).toContain('description: Review specialist');
-    expect(content).toContain('model: sonnet');
-    expect(content).toContain('Read');
-    expect(content).toContain('Grep');
-    expect(content).toContain('x-agentsmesh-disallowed-tools:');
-    expect(content).toContain('x-agentsmesh-permission-mode: ask');
-    expect(content).toContain('x-agentsmesh-max-turns: 9');
-    expect(content).toContain('x-agentsmesh-mcp-servers:');
-    expect(content).toContain('skills:');
-    expect(content).toContain('x-agentsmesh-memory: notes/reviewer.md');
-    expect(content).toContain('Review risky changes first.');
-    // Researcher is minimal (no description/model/tools emitted when empty)
-    expect(results[1]!.content).toContain('Research first.');
-    // No per-agent .md files should be produced
-    expect(results.some((r) => r.path.endsWith('.md'))).toBe(false);
+    expect(parseFrontmatter(results[0]!.content)).toEqual({
+      frontmatter: {
+        name: 'reviewer',
+        description: 'Review specialist',
+        'x-agentsmesh-model': 'sonnet',
+        tools: ['read_files', 'search_codebase'],
+        'x-agentsmesh-disallowed-tools': ['Bash(rm -rf *)'],
+        'x-agentsmesh-permission-mode': 'ask',
+        maxIterations: 9,
+        'x-agentsmesh-mcp-servers': ['context7'],
+        skills: ['post-feature-qa'],
+        'x-agentsmesh-memory': 'notes/reviewer.md',
+      },
+      body: 'Review risky changes first.',
+    });
+    expect(parseFrontmatter(results[1]!.content)).toEqual({
+      frontmatter: { name: 'researcher', description: 'researcher' },
+      body: 'Research first.',
+    });
   });
 
   it('omits undefined/empty optional fields from YAML entries', () => {
@@ -380,18 +393,52 @@ describe('generateAgents (cline)', () => {
         },
       ],
     });
-    const results = generateAgents(canonical);
+    expect(generateAgents(canonical)).toEqual([
+      {
+        path: '.cline/agents/simple.yaml',
+        content: '---\nname: simple\ndescription: simple\n---\n\nKeep it simple.',
+      },
+    ]);
+  });
+
+  function toolFields(tools: string[]): Record<string, unknown> {
+    const agent = {
+      source: '/proj/.agentsmesh/agents/reviewer.md',
+      name: 'reviewer',
+      description: 'Review',
+      tools,
+      disallowedTools: [],
+      model: '',
+      permissionMode: '',
+      maxTurns: 0,
+      mcpServers: [],
+      hooks: {},
+      skills: [],
+      memory: '',
+      body: 'Review.',
+    };
+    const results = generateAgents(makeCanonical({ agents: [agent] }));
     expect(results).toHaveLength(1);
-    const content = results[0]!.content;
-    expect(content).toContain('name: simple');
-    expect(content).toContain('Keep it simple.');
-    // Empty optional fields must not appear
-    expect(content).toContain('description: simple');
-    expect(content).not.toContain('model:');
-    expect(content).not.toContain('tools:');
-    expect(content).not.toContain('x-agentsmesh-disallowed-tools:');
-    expect(content).not.toContain('x-agentsmesh-permission-mode:');
-    expect(content).not.toContain('x-agentsmesh-max-turns:');
+    const { name, description, ...fields } = parseFrontmatter(results[0]!.content).frontmatter;
+    expect([name, description]).toEqual(['reviewer', 'Review']);
+    return fields;
+  }
+
+  it('keeps the canonical names when the Cline ids do not map back to the same list', () => {
+    expect(toolFields(['Read', 'Edit', 'Glob'])).toEqual({
+      tools: ['read_files', 'editor', 'apply_patch'],
+      'x-agentsmesh-tools': ['Read', 'Edit', 'Glob'],
+    });
+    expect(toolFields(['Edit', 'Write'])).toEqual({ tools: ['editor', 'apply_patch'] });
+  });
+
+  // Without the key Cline gives the agent every tool.
+  it('writes an empty tool list when Cline has none of the tools', () => {
+    expect(toolFields(['Glob', 'Bash(git *)'])).toEqual({
+      tools: [],
+      'x-agentsmesh-tools': ['Glob', 'Bash(git *)'],
+    });
+    expect(toolFields([])).toEqual({});
   });
 
   it('returns empty when no agents', () => {
@@ -506,6 +553,17 @@ describe('generatePermissions (cline)', () => {
 });
 
 describe('generateHooks (cline)', () => {
+  const MARKER = '// agentsmesh-hook-v2: ';
+
+  /** Paths with the hooks each file runs, read from its first line. */
+  function dispatchers(canonical: CanonicalFiles): Array<[string, unknown]> {
+    return generateHooks(canonical).map(({ path, content }) => {
+      const [firstLine = ''] = content.split('\n');
+      expect(firstLine.slice(0, MARKER.length)).toBe(MARKER);
+      return [path, JSON.parse(firstLine.slice(MARKER.length))];
+    });
+  }
+
   it('returns empty when hooks is null', () => {
     expect(generateHooks(makeCanonical({ hooks: null }))).toEqual([]);
   });
@@ -529,12 +587,12 @@ describe('generateHooks (cline)', () => {
         PostToolUse: [{ matcher: 'Write|Edit', command: 'prettier --write $FILE_PATH' }],
       },
     });
-    const results = generateHooks(canonical);
-    expect(results).toHaveLength(1);
-    expect(results[0]!.path).toBe(`${CLINE_HOOKS_DIR}/PostToolUse.cjs`);
-    expect(results[0]!.content).toContain('prettier --write $FILE_PATH');
-    expect(results[0]!.content).toContain('Write|Edit');
-    expect(results[0]!.content).toContain('// agentsmesh-hook-v2:');
+    expect(dispatchers(canonical)).toEqual([
+      [
+        '.cline/hooks/PostToolUse.cjs',
+        { event: 'PostToolUse', entries: canonical.hooks!.PostToolUse },
+      ],
+    ]);
   });
 
   it('bundles multiple entries in one dispatcher', () => {
@@ -546,11 +604,12 @@ describe('generateHooks (cline)', () => {
         ],
       },
     });
-    const results = generateHooks(canonical);
-    expect(results).toHaveLength(1);
-    expect(results[0]!.path).toBe(`${CLINE_HOOKS_DIR}/PostToolUse.cjs`);
-    expect(results[0]!.content).toContain('prettier --write $FILE_PATH');
-    expect(results[0]!.content).toContain('eslint --fix $FILE_PATH');
+    expect(dispatchers(canonical)).toEqual([
+      [
+        '.cline/hooks/PostToolUse.cjs',
+        { event: 'PostToolUse', entries: canonical.hooks!.PostToolUse },
+      ],
+    ]);
   });
 
   it('generates scripts for multiple events', () => {
@@ -560,13 +619,16 @@ describe('generateHooks (cline)', () => {
         PreToolUse: [{ matcher: 'Bash', command: './scripts/validate.sh' }],
       },
     });
-    const results = generateHooks(canonical);
-    expect(results).toHaveLength(2);
-    const postHook = results.find((r) => r.path === `${CLINE_HOOKS_DIR}/PostToolUse.cjs`);
-    const preHook = results.find((r) => r.path === `${CLINE_HOOKS_DIR}/PreToolUse.cjs`);
-    expect(postHook).toBeDefined();
-    expect(preHook).toBeDefined();
-    expect(preHook!.content).toContain('./scripts/validate.sh');
+    expect(dispatchers(canonical)).toEqual([
+      [
+        '.cline/hooks/PostToolUse.cjs',
+        { event: 'PostToolUse', entries: canonical.hooks!.PostToolUse },
+      ],
+      [
+        '.cline/hooks/PreToolUse.cjs',
+        { event: 'PreToolUse', entries: canonical.hooks!.PreToolUse },
+      ],
+    ]);
   });
 
   it('skips entries with whitespace-only commands', () => {
@@ -578,8 +640,14 @@ describe('generateHooks (cline)', () => {
         ],
       },
     });
-    const results = generateHooks(canonical);
-    expect(results).toHaveLength(1);
-    expect(results[0]!.path).toBe(`${CLINE_HOOKS_DIR}/PostToolUse.cjs`);
+    expect(dispatchers(canonical)).toEqual([
+      [
+        '.cline/hooks/PostToolUse.cjs',
+        {
+          event: 'PostToolUse',
+          entries: [{ matcher: 'Edit', command: 'prettier --write $FILE_PATH' }],
+        },
+      ],
+    ]);
   });
 });

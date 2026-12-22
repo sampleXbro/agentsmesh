@@ -108,7 +108,7 @@ describe('buildReferenceMap', () => {
     ];
     const refs = buildReferenceMap('antigravity', can, config(['antigravity']), 'global');
 
-    expect(refs.get('.agentsmesh/rules/_root.md')).toBe('.gemini/config/GEMINI.md');
+    expect(refs.get('.agentsmesh/rules/_root.md')).toBe('.gemini/config/rules/general.md');
     expect(refs.get('.agentsmesh/rules/typescript.md')).toBe('.gemini/config/rules/typescript.md');
     expect(refs.get('.agentsmesh/skills/post-feature-qa/SKILL.md')).toBe(
       '.gemini/config/skills/post-feature-qa/SKILL.md',

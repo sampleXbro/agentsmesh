@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CanonicalFiles, Permissions } from '../../../../src/core/types.js';
-import { lintPermissions } from '../../../../src/targets/trae/lint.js';
+import { lintHooks, lintPermissions } from '../../../../src/targets/trae/lint.js';
 
 function makeCanonical(permissions: Permissions | null): CanonicalFiles {
   return {
@@ -87,5 +87,36 @@ describe('lintPermissions (trae)', () => {
     expect(
       lintPermissions(makeCanonical({ allow: [], deny: [], ask: [] }), { scope: 'global' }),
     ).toHaveLength(0);
+  });
+});
+
+describe('lintHooks (trae)', () => {
+  const warning = { level: 'warning', file: '.agentsmesh/hooks.yaml', target: 'trae' };
+
+  it('names the hooks whose timeout generation rounds up, beside the ones it drops', () => {
+    const hooks = {
+      Stop: [
+        { matcher: '*', command: 'slow', timeout: 1.5 },
+        { matcher: '*', command: 'whole', timeout: 2 },
+        { matcher: 'Read', command: 'dropped', timeout: 0.5 },
+      ],
+      PostToolUse: [{ matcher: 'Read', command: 'quick', timeout: 0.2 }],
+    };
+    expect(lintHooks({ ...makeCanonical(null), hooks })).toEqual([
+      {
+        ...warning,
+        message: 'TRAE cannot project these hook events, matchers or handlers: Stop.',
+      },
+      {
+        ...warning,
+        message:
+          'TRAE takes hook timeouts in whole seconds, so these are rounded up: Stop "slow" (1.5 to 2), PostToolUse "quick" (0.2 to 1).',
+      },
+    ]);
+  });
+
+  it('says nothing when every hook is written as it is', () => {
+    const hooks = { Stop: [{ matcher: '*', command: 'x', timeout: 2 }] };
+    expect(lintHooks({ ...makeCanonical(null), hooks })).toEqual([]);
   });
 });

@@ -130,8 +130,8 @@ describe('full-sync round trip preservation', () => {
       }
 
       // --- MCP Preservation ---
-      // Cline, Cursor, Kilo Code natively support MCP settings importing
-      if (['cline', 'cursor', 'kilo-code'].includes(target)) {
+      // Cursor and Kilo Code have project MCP settings to import
+      if (['cursor', 'kilo-code'].includes(target)) {
         const mcpFile = join(dir, '.agentsmesh', 'mcp.json');
         fileExists(mcpFile);
         fileContains(mcpFile, 'context7');

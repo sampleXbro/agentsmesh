@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getTargetLayout } from '../../../../src/targets/catalog/builtin-targets.js';
 import { generate } from '../../../../src/core/generate/engine.js';
+import { AGENTSMESH_ROOT_INSTRUCTION_PARAGRAPH } from '../../../../src/targets/projection/root-instruction-paragraph.js';
 import type { CanonicalFiles } from '../../../../src/core/types.js';
 import type { ValidatedConfig } from '../../../../src/config/core/schema.js';
 
@@ -106,7 +108,8 @@ describe('copilot global layout — mirrorGlobalPath', () => {
 });
 
 describe('copilot global layout — engine emits dual mirror end-to-end', () => {
-  const TEST_DIR = join(tmpdir(), 'am-copilot-global-dual-mirror');
+  const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-copilot-global-dual-mirror-'));
+  afterAll(() => rmSync(TEST_DIR, { recursive: true, force: true }));
 
   function makeConfig(targets: readonly string[]): ValidatedConfig {
     return {
@@ -219,6 +222,7 @@ describe('copilot global layout — engine emits dual mirror end-to-end', () => 
       config: makeConfig(['copilot']),
       canonical: {
         ...makeCanonical(),
+        skills: [],
         rules: [
           {
             source: '/proj/.agentsmesh/rules/_root.md',
@@ -243,15 +247,25 @@ describe('copilot global layout — engine emits dual mirror end-to-end', () => 
     });
 
     // Current Copilot CLI loads modular instructions separately in global mode.
-    const rootFile = results.find(
-      (r) => r.target === 'copilot' && r.path === '.copilot/copilot-instructions.md',
-    );
-    expect(rootFile).toBeDefined();
-    expect(rootFile!.content).not.toContain('Use strict mode.');
-    const scoped = results.find((r) => r.path === '.copilot/instructions/ts.instructions.md');
-    expect(scoped?.content).toContain('TypeScript standards');
-    expect(scoped?.content).toContain('applyTo:');
-    expect(scoped?.content).toContain('Use strict mode.');
+    const rootContent = `${AGENTSMESH_ROOT_INSTRUCTION_PARAGRAPH}\n\n# Root\nUse TypeScript.`;
+    expect(
+      results
+        .map(({ target, path, content }) => ({ target, path, content }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    ).toEqual([
+      { target: 'copilot', path: '.copilot/AGENTS.md', content: rootContent },
+      {
+        target: 'copilot',
+        path: '.copilot/copilot-instructions.md',
+        content: rootContent,
+      },
+      {
+        target: 'copilot',
+        path: '.copilot/instructions/ts.instructions.md',
+        content:
+          '---\ndescription: TypeScript standards\napplyTo: src/**/*.ts\n---\n\nUse strict mode.',
+      },
+    ]);
   });
 
   it('skips the .agents/skills/ mirror when codex-cli is also being generated (codex owns that prefix)', async () => {

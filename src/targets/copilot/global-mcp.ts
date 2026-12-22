@@ -10,11 +10,12 @@ import {
   COPILOT_GLOBAL_MCP,
   COPILOT_PROJECT_CLI_MCP,
   COPILOT_MCP_JSON,
+  COPILOT_ROOT_MCP,
 } from './constants.js';
 import { serializeCopilotMcp } from './mcp-generator.js';
 import { importClaudeMcpEntries } from '../claude-code/mcp-format.js';
+import { parseJsoncObject } from '../../utils/text/jsonc-object.js';
 import { isRecord } from '../../utils/types/guards.js';
-import { parse as parseJsonc, type ParseError } from 'jsonc-parser';
 
 function computeStatus(existing: string | null, content: string): GenerateResult['status'] {
   if (existing === null) return 'created';
@@ -41,12 +42,6 @@ export async function generateCopilotGlobalMcp(
   ];
 }
 
-function parseDocument(raw: string): Record<string, unknown> | null {
-  const errors: ParseError[] = [];
-  const parsed: unknown = parseJsonc(raw, errors, { allowTrailingComma: true });
-  return errors.length === 0 && isRecord(parsed) ? parsed : null;
-}
-
 export function importCopilotMcpEntries(input: unknown): Record<string, McpServer> {
   if (!isRecord(input)) return {};
   const normalized = Object.fromEntries(
@@ -70,7 +65,7 @@ async function importCopilotMcpLayers(
     const path = join(root, relativePath);
     const content = await readFileSafe(path);
     if (!content) continue;
-    const entries = parseDocument(content)?.[key];
+    const entries = parseJsoncObject(content)?.[key];
     if (!isRecord(entries)) continue;
     const normalized = importCopilotMcpEntries(entries);
     for (const [name, raw] of Object.entries(entries)) {
@@ -107,7 +102,7 @@ export function importCopilotProjectCliMcp(root: string, results: ImportResult[]
     [
       { relativePath: COPILOT_MCP_JSON, key: 'servers' },
       { relativePath: COPILOT_PROJECT_CLI_MCP, key: 'mcpServers' },
-      { relativePath: '.mcp.json', key: 'mcpServers' },
+      { relativePath: COPILOT_ROOT_MCP, key: 'mcpServers' },
     ],
     results,
   );

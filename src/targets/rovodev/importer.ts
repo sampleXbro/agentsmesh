@@ -12,7 +12,7 @@ import type { ImportResult } from '../../core/types.js';
 import type { TargetLayoutScope } from '../catalog/target-descriptor.js';
 import { importEmbeddedSkills } from '../import/embedded-skill.js';
 import { beginImport } from '../import/descriptor-import-runner.js';
-import { importRovodevAgents } from './agents.js';
+import { importRovodevAgents } from './agents-importer.js';
 import { importRovoPermissions } from './permissions.js';
 import { importCommands } from './prompts.js';
 import {

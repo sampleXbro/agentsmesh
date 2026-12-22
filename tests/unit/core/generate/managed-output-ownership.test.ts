@@ -87,6 +87,8 @@ const AGENTSMESH_OWNED_CONFIG_OUTPUTS: readonly string[] = [
   // cleanup can only ever reach this file.
   'continue global .continue/mcpServers/agentsmesh.json',
   'continue project .continue/mcpServers/agentsmesh.json',
+  'deepagents-cli global .deepagents/.agentsmesh-hook-ownership.json',
+  'deepagents-cli project .deepagents/.agentsmesh-hook-ownership.json',
   'factory-droid global .factory/.agentsmesh-hook-ownership.json',
   'factory-droid project .factory/.agentsmesh-hook-ownership.json',
   'trae project .trae/.agentsmesh-hook-ownership.json',
@@ -333,8 +335,6 @@ describe('managedOutputs ownership invariant', () => {
         // other top-level keys there; agentsmesh owns only the two command
         // lists. `/hooks` saves hooks.json; `droid mcp add` writes mcp.json.
         'factory-droid project .factory/settings.json',
-        'goose global .config/goose/.gooseignore',
-        'goose project .gooseignore',
         // The tool's own user-tier policy dir: agentsmesh owns only the
         // `[[rule]]` blocks it marked. Listed at both scopes because the
         // workspace-tier copy an older agentsmesh wrote must not be deleted
@@ -351,8 +351,22 @@ describe('managedOutputs ownership invariant', () => {
         'junie global .junie/config.json',
         'junie global .junie/mcp/mcp.json',
         'junie project .junie/mcp/mcp.json',
+        // Every file name Kilo loads: agentsmesh writes into the one that exists.
+        'kilo-code global .config/kilo/config.json',
+        'kilo-code global .config/kilo/kilo.json',
         'kilo-code global .config/kilo/kilo.jsonc',
+        'kilo-code global .config/kilo/opencode.json',
+        'kilo-code global .config/kilo/opencode.jsonc',
+        'kilo-code project .kilo/kilo.json',
+        'kilo-code project .kilo/kilo.jsonc',
         'kilo-code project .kilo/mcp.json',
+        'kilo-code project .kilo/opencode.json',
+        'kilo-code project .kilo/opencode.jsonc',
+        'kilo-code project .kilocode/kilo.json',
+        'kilo-code project .kilocode/kilo.jsonc',
+        'kilo-code project .kilocode/opencode.json',
+        'kilo-code project .kilocode/opencode.jsonc',
+        'kilo-code project kilo.json',
         'kilo-code project kilo.jsonc',
         'kimi-code global .kimi-code/mcp.json',
         'kimi-code project .kimi-code/mcp.json',

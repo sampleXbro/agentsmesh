@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { generate, resolveOutputCollisions } from '../../../src/core/generate/engine.js';
 import type { CanonicalFiles, GenerateResult } from '../../../src/core/types.js';
 import type { ValidatedConfig } from '../../../src/config/core/schema.js';
 
-const TEST_DIR = join(tmpdir(), 'am-engine-test');
+const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-engine-'));
 
 function canonicalWithRootRule(body: string): CanonicalFiles {
   return {
@@ -588,7 +588,7 @@ describe('generate', () => {
     expect((parsed.hooks as Record<string, unknown>).PostToolUse).toBeDefined();
   });
 
-  it('preserves an invalid existing settings.json instead of replacing it', async () => {
+  it('skips an invalid existing settings.json instead of replacing it', async () => {
     mkdirSync(join(TEST_DIR, '.claude'), { recursive: true });
     writeFileSync(join(TEST_DIR, '.claude', 'settings.json'), 'not valid json {');
     const config = minimalConfig({ features: ['rules', 'permissions'] });
@@ -601,12 +601,17 @@ describe('generate', () => {
       canonical,
       projectRoot: TEST_DIR,
     });
-    const claudePerm = results.find((r) => r.path === '.claude/settings.json');
-    expect(claudePerm).toBeDefined();
-    // The user's file is kept byte-for-byte: agentsmesh cannot merge into a
-    // document it cannot parse, and replacing it would destroy every key.
-    expect(claudePerm!.content).toBe('not valid json {');
-    expect(claudePerm!.status).toBe('unchanged');
+    // Replacing a document agentsmesh cannot parse would destroy every key in it.
+    expect(results.filter((r) => r.path === '.claude/settings.json')).toEqual([
+      {
+        target: 'claude-code',
+        path: '.claude/settings.json',
+        content: '',
+        status: 'skipped',
+        skipReason:
+          '.claude/settings.json is not valid JSON, so agentsmesh left it as it is. Fix it, then generate again.',
+      },
+    ]);
   });
 
   it('deduplicates identical AGENTS.md outputs from codex-cli and windsurf', async () => {
@@ -1453,10 +1458,10 @@ describe('generate Cline', () => {
     expect(ign!.content).toContain('node_modules');
   });
 
-  it('produces .cline/mcp.json when mcp feature enabled', async () => {
+  it('writes MCP servers only to the global settings file, the one Cline reads', async () => {
     const config = minimalConfig({
       targets: ['cline'],
-      features: ['rules', 'mcp'],
+      features: ['mcp'],
     });
     const canonical: CanonicalFiles = {
       ...canonicalWithRootRule('Root'),
@@ -1466,15 +1471,13 @@ describe('generate Cline', () => {
         },
       },
     };
-    const results = await generate({
-      config,
-      canonical,
-      projectRoot: TEST_DIR,
-    });
-    const mcp = results.find((r) => r.path === '.cline/mcp.json');
-    expect(mcp).toBeDefined();
-    const parsed = JSON.parse(mcp!.content) as Record<string, unknown>;
-    expect(parsed.mcpServers).toBeDefined();
+    const run = (scope: 'project' | 'global'): Promise<GenerateResult[]> =>
+      generate({ config, canonical, projectRoot: TEST_DIR, scope });
+
+    expect(await run('project')).toEqual([]);
+    const written = await run('global');
+    expect(written.map((r) => r.path)).toEqual(['.cline/data/settings/cline_mcp_settings.json']);
+    expect(JSON.parse(written[0]!.content)).toEqual({ mcpServers: canonical.mcp!.mcpServers });
   });
 
   it('produces .cline/skills/{name}/SKILL.md when skills feature enabled', async () => {
@@ -1868,12 +1871,15 @@ describe('generate Windsurf', () => {
       projectRoot: TEST_DIR,
     });
 
-    expect(results.some((r) => r.path === '.gemini/agents/reviewer.md')).toBe(true);
-    expect(results.some((r) => r.path === '.cline/agents/reviewer.yaml')).toBe(true);
-    expect(results.some((r) => r.path === '.codex/agents/reviewer.toml')).toBe(true);
-    expect(results.some((r) => r.path === '.windsurf/skills/am-agent-reviewer/SKILL.md')).toBe(
-      true,
-    );
+    expect(results.map((r) => r.path).sort()).toEqual([
+      '.cline/agents/reviewer.yaml',
+      '.codex/agents/reviewer.toml',
+      '.gemini/agents/reviewer.md',
+      '.gemini/settings.json',
+      '.windsurf/skills/am-agent-reviewer/SKILL.md',
+      'AGENTS.md',
+      'GEMINI.md',
+    ]);
   });
 
   it('skips selected agent-skill projections when disabled in conversions', async () => {
@@ -1914,12 +1920,14 @@ describe('generate Windsurf', () => {
     });
 
     // gemini-cli: false = native agents → produces .gemini/agents/*
-    expect(results.some((r) => r.path === '.gemini/agents/reviewer.md')).toBe(true);
-    expect(results.some((r) => r.path === '.cline/agents/reviewer.yaml')).toBe(true);
-    expect(results.some((r) => r.path === '.codex/agents/reviewer.toml')).toBe(true);
-    expect(results.some((r) => r.path === '.windsurf/skills/am-agent-reviewer/SKILL.md')).toBe(
-      false,
-    );
+    expect(results.map((r) => r.path).sort()).toEqual([
+      '.cline/agents/reviewer.yaml',
+      '.codex/agents/reviewer.toml',
+      '.gemini/agents/reviewer.md',
+      '.gemini/settings.json',
+      'AGENTS.md',
+      'GEMINI.md',
+    ]);
   });
 
   it('produces unchanged status for ignore when file already matches', async () => {

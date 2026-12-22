@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AB_MCP } from '../../../../src/core/canonical-paths.js';
+import { createOwnedEntryLedger } from '../../../../src/core/generate/keyed-entry-ownership.js';
 import type { CanonicalFiles, ImportResult } from '../../../../src/core/types.js';
 import { PI_AGENT_MCP_FILE } from '../../../../src/targets/pi-agent/constants.js';
 import {
@@ -88,10 +89,26 @@ describe('Pi MCP migration limitations', () => {
     });
   });
 
-  it('declines unrelated paths, empty input, and malformed native settings', async () => {
+  it('removes only a server the last run wrote, and keeps one the user switched off', async () => {
+    const off = { command: 'node', enabled: false };
+    const old = payload({ ours: { command: 'x' }, mine: { command: 'm' }, off });
+    const ledger = createOwnedEntryLedger({ mcpServers: ['ours', 'off'] });
+    const merged = await mergePiMcp(old, undefined, payload({}), PI_AGENT_MCP_FILE, ledger);
+    expect(JSON.parse(merged!)).toEqual({ mcpServers: { mine: { command: 'm' }, off } });
+    expect(ledger.claimed()).toEqual({ mcpServers: [] });
+  });
+
+  it('keeps the claims of the last run on a file it cannot read', async () => {
+    const ledger = createOwnedEntryLedger({ mcpServers: ['ours'] });
+    const incoming = payload({ x: { command: 'node' } });
+    expect(await mergePiMcp('{', undefined, incoming, PI_AGENT_MCP_FILE, ledger)).toBe('{');
+    expect(ledger.claimed()).toEqual({ mcpServers: ['ours'] });
+  });
+
+  it('declines unrelated paths and leaves malformed native settings alone', async () => {
     const incoming = payload({ x: { command: 'node' } });
     expect(await mergePiMcp('{}', undefined, incoming, '.pi/settings.json')).toBeNull();
-    expect(await mergePiMcp('  ', undefined, incoming, PI_AGENT_MCP_FILE)).toBeNull();
+    expect(await mergePiMcp('  ', undefined, incoming, PI_AGENT_MCP_FILE)).toBe(incoming);
     expect(await mergePiMcp('{', undefined, incoming, PI_AGENT_MCP_FILE)).toBe('{');
     expect(await mergePiMcp('{}', undefined, '{', PI_AGENT_MCP_FILE)).toBe('{}');
   });

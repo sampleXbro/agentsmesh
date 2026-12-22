@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -177,7 +178,8 @@ describe('opencode global layout — capabilities', () => {
 });
 
 describe('opencode global frontmatter preservation', () => {
-  const TEST_DIR = join(tmpdir(), 'am-opencode-global-fm');
+  const TEST_DIR = mkdtempSync(join(tmpdir(), 'am-opencode-global-fm-'));
+  afterAll(() => rmSync(TEST_DIR, { recursive: true, force: true }));
 
   function makeGlobalConfig(): ValidatedConfig {
     return {
@@ -222,15 +224,16 @@ describe('opencode global frontmatter preservation', () => {
       scope: 'global',
     });
 
-    const skill = results.find(
-      (r) => r.target === 'opencode' && r.path === '.config/opencode/skills/debugging/SKILL.md',
-    );
-    expect(results.some((r) => r.path === '.agents/skills/debugging/SKILL.md')).toBe(true);
-    expect(results.some((r) => r.path.startsWith('.opencode/'))).toBe(false);
-    expect(skill).toBeDefined();
-    expect(skill!.content).toContain('name: debugging');
-    expect(skill!.content).toContain('description: Debug workflow');
-    expect(skill!.content).toContain('# Debugging');
+    const content =
+      '---\nname: debugging\ndescription: Debug workflow\n---\n\n# Debugging\n\nReproduce first.';
+    expect(
+      results
+        .map(({ target, path, content: text }) => ({ target, path, content: text }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    ).toEqual([
+      { target: 'opencode', path: '.agents/skills/debugging/SKILL.md', content },
+      { target: 'opencode', path: '.config/opencode/skills/debugging/SKILL.md', content },
+    ]);
   });
 
   it('preserves rule frontmatter in global mode', async () => {

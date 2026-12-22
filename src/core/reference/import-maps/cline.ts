@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { parse as yamlParse } from 'yaml';
 import { pathApi } from '../../path-helpers.js';
@@ -22,7 +22,7 @@ import { AB_AGENTS, AB_COMMANDS, AB_RULES } from './constants.js';
 
 /**
  * Add import path mappings for `.cline/agents.yaml` (the combined YAML file
- * that all agents are generated into). Reads the YAML, extracts agent names,
+ * earlier versions generated all agents into). Reads the YAML, extracts agent names,
  * and maps the combined file path to each canonical agent's `.agentsmesh/agents/<name>.md`.
  * When multiple agents exist the last entry wins in the Map — this is a
  * best-effort for cross-file link rewriting; the actual agent files are
@@ -59,8 +59,9 @@ export async function buildClineImportPaths(
 ): Promise<void> {
   await addClineAgentsYamlMappings(refs, projectRoot);
   for (const absPath of await listFiles(projectRoot, CLINE_AGENTS_DIR)) {
-    const path = rel(projectRoot, absPath);
-    for (const ext of ['.yaml', '.yml', '.md']) addSimpleFileMapping(refs, path, AB_AGENTS, ext);
+    const extension = extname(absPath);
+    if (!['.yaml', '.yml', '.md'].includes(extension)) continue;
+    addSimpleFileMapping(refs, rel(projectRoot, absPath), AB_AGENTS, extension);
   }
   if (scope === 'global') {
     refs.set(CLINE_GLOBAL_AGENTS_MD, `${AB_RULES}/_root.md`);

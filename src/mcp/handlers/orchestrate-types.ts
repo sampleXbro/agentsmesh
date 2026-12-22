@@ -61,6 +61,9 @@ export interface DiffHandlerResult {
   willCreate: number;
   willModify: number;
   willDelete: number;
+  warnings: string[];
+  /** Outputs the next generate would refuse to write; `warnings` has one line for each. */
+  skipped: SkippedOutput[];
 }
 
 export interface ImportHandlerResult {

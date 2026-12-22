@@ -6,11 +6,18 @@
  * variance with no `global` source silently skips the feature (Gap #3).
  */
 
-import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runDescriptorImport } from '../../../../src/targets/import/descriptor-import-runner.js';
+import type { ImportFeatureSpec } from '../../../../src/targets/catalog/import-descriptor.js';
+import {
+  getDescriptor,
+  registerTargetDescriptor,
+  resetRegistry,
+} from '../../../../src/targets/catalog/registry.js';
 import type { TargetDescriptor } from '../../../../src/targets/catalog/target-descriptor.js';
 
 let projectRoot: string;
@@ -376,6 +383,152 @@ describe('runDescriptorImport — mcpJson mode', () => {
     ).toEqual([]);
     expect(existsSync(join(projectRoot, '.agentsmesh/mcp.json'))).toBe(false);
   });
+});
+
+describe('runDescriptorImport — decodeMcpServers from a plugin', () => {
+  const RAW = { ours: { cmd: 'npx' } };
+
+  function withDecoder(
+    decodeMcpServers: (servers: unknown) => unknown,
+  ): Promise<{ imported: string[]; stderr: string }> {
+    writeFile('.test/mcp.json', JSON.stringify({ mcpServers: RAW }));
+    writeFile('.testignore', 'dist\n');
+    const descriptor = descriptorWith({
+      importer: {
+        mcp: {
+          feature: 'mcp',
+          mode: 'mcpJson',
+          source: { project: ['.test/mcp.json'] },
+          canonicalDir: '.agentsmesh',
+          canonicalFilename: 'mcp.json',
+          decodeMcpServers: decodeMcpServers as ImportFeatureSpec['decodeMcpServers'],
+        },
+        ignore: {
+          feature: 'ignore',
+          mode: 'flatFile',
+          source: { project: ['.testignore'] },
+          canonicalDir: '.agentsmesh',
+          canonicalFilename: 'ignore',
+        },
+      },
+    });
+    return captureStderr(async () => {
+      const results = await runDescriptorImport(descriptor, projectRoot, 'project', {
+        normalize: (c) => c,
+      });
+      return results.map((result) => result.toPath);
+    });
+  }
+
+  async function captureStderr(
+    run: () => Promise<string[]>,
+  ): Promise<{ imported: string[]; stderr: string }> {
+    let stderr = '';
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderr += String(chunk);
+      return true;
+    });
+    try {
+      return { imported: await run(), stderr };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  const source = (): string => join(projectRoot, '.test/mcp.json').replaceAll('\\', '/');
+
+  it('gives the decoder the raw server map and writes what it returns', async () => {
+    const seen: unknown[] = [];
+    const { imported } = await withDecoder((servers) => {
+      seen.push(servers);
+      return { ours: { type: 'stdio', command: 'npx', args: ['-y'], env: { A: '1' } } };
+    });
+    expect(seen).toEqual([RAW]);
+    expect(imported).toEqual(['.agentsmesh/mcp.json', '.agentsmesh/ignore']);
+    expect(JSON.parse(read('.agentsmesh/mcp.json'))).toEqual({
+      mcpServers: { ours: { type: 'stdio', command: 'npx', args: ['-y'], env: { A: '1' } } },
+    });
+  });
+
+  it('skips MCP import with a warning when the decoder throws, and imports the rest', async () => {
+    const { imported, stderr } = await withDecoder(() => {
+      throw new Error('unknown transport');
+    });
+    expect(imported).toEqual(['.agentsmesh/ignore']);
+    expect(existsSync(join(projectRoot, '.agentsmesh/mcp.json'))).toBe(false);
+    expect(stderr).toBe(`⚠ skipping MCP servers in ${source()}: unknown transport\n`);
+  });
+
+  it('drops entries that are not MCP servers and fills in missing fields', async () => {
+    const { imported, stderr } = await withDecoder(() => ({
+      ours: { command: 'npx' },
+      remote: { url: 'https://example.com/mcp', headers: { A: 'b', bad: 1 } },
+      empty: {},
+      text: 'npx',
+      list: ['npx'],
+      nothing: null,
+    }));
+    expect(imported).toEqual(['.agentsmesh/mcp.json', '.agentsmesh/ignore']);
+    expect(JSON.parse(read('.agentsmesh/mcp.json'))).toEqual({
+      mcpServers: {
+        ours: { type: 'stdio', command: 'npx', args: [], env: {} },
+        remote: { type: 'http', url: 'https://example.com/mcp', headers: { A: 'b' }, env: {} },
+      },
+    });
+    expect(stderr).toBe(
+      `⚠ skipping MCP servers in ${source()}: not a command or url server: empty, text, list, nothing\n`,
+    );
+  });
+
+  it.each([undefined, null, [], 'servers'])(
+    'imports no servers when it returns %j',
+    async (out) => {
+      const { imported, stderr } = await withDecoder(() => out);
+      expect(imported).toEqual(['.agentsmesh/ignore']);
+      expect(existsSync(join(projectRoot, '.agentsmesh/mcp.json'))).toBe(false);
+      expect(stderr).toBe('');
+    },
+  );
+});
+
+describe('runDescriptorImport — a registered plugin with decodeMcpServers', () => {
+  beforeEach(async () => {
+    const fixture = join(process.cwd(), 'tests/fixtures/plugins/rich-plugin/index.js');
+    const mod = (await import(pathToFileURL(fixture).href)) as { descriptor: TargetDescriptor };
+    registerTargetDescriptor(mod.descriptor);
+  });
+
+  afterEach(() => resetRegistry());
+
+  it.each(['project', 'global'] as const)(
+    'imports the decoded servers in %s scope',
+    async (scope) => {
+      writeFile(
+        '.rich/mcp.json',
+        JSON.stringify({
+          mcpServers: {
+            local: { command: 'npx', args: ['-y', 'ctx'] },
+            remote: { endpoint: 'https://example.com/mcp' },
+            paused: { command: 'npx', off: true },
+          },
+        }),
+      );
+      expect(await runDescriptorImport(getDescriptor('rich-plugin')!, projectRoot, scope)).toEqual([
+        {
+          fromTool: 'rich-plugin',
+          fromPath: join(projectRoot, '.rich/mcp.json'),
+          toPath: '.agentsmesh/mcp.json',
+          feature: 'mcp',
+        },
+      ]);
+      expect(JSON.parse(read('.agentsmesh/mcp.json'))).toEqual({
+        mcpServers: {
+          local: { type: 'stdio', command: 'npx', args: ['-y', 'ctx'], env: {} },
+          remote: { type: 'http', url: 'https://example.com/mcp', headers: {}, env: {} },
+        },
+      });
+    },
+  );
 });
 
 describe('runDescriptorImport — scope variance (Gap #3 absorption)', () => {

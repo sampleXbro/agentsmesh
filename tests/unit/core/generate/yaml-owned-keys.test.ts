@@ -53,6 +53,12 @@ describe('mergeOwnedYamlKeys', () => {
     );
   });
 
+  it('writes below a base that holds comments only', () => {
+    expect(mergeOwnedYamlKeys('# mine\n', 'agents: []\n', ['agents'])).toBe(
+      '# mine\n\nagents: []\n',
+    );
+  });
+
   it('returns an unparsable base verbatim, so one syntax error costs nothing', () => {
     const broken = 'name: [unclosed\n';
     expect(mergeOwnedYamlKeys(broken, GENERATED, ['rules'])).toBe(broken);

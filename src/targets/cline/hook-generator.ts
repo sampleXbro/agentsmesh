@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import type { CanonicalFiles } from '../../core/types.js';
 import type { HookEntry } from '../../core/hook-types.js';
 import { hasHookCommand } from '../../core/hook-command.js';
+import { isPristineLockedOutput } from '../../core/generate/pristine-output.js';
 import { readFileSafe } from '../../utils/filesystem/fs.js';
 import { CLINE_HOOKS_DIR } from './constants.js';
+import { buildDispatcher, DISPATCHER_MARKER } from './hook-runner.js';
 import type { RulesOutput } from './generator.js';
 
-const DISPATCHER_MARKER = '// agentsmesh-hook-v2: ';
 const MAPPING: Readonly<Record<string, string>> = {
   PreToolUse: 'PreToolUse',
   PostToolUse: 'PostToolUse',
@@ -58,82 +59,6 @@ export function readGeneratedClineHook(
   }
 }
 
-// Raw stdin is forwarded verbatim as data, never interpolated into the command.
-// The command itself is the explicitly authored canonical hook shell program.
-const RUNNER = String.raw`
-const { readFileSync } = require('node:fs');
-const { spawnSync } = require('node:child_process');
-
-const input = readFileSync(0);
-let payload;
-try { payload = JSON.parse(input.toString('utf8')); } catch { process.exit(0); }
-if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) process.exit(0);
-if (event === 'PostToolUse' && (payload.tool_result?.error || payload.postToolUse?.success === false)) {
-  process.exit(0);
-}
-
-const names = {
-  read_file: ['Read'],
-  read_files: ['Read'],
-  run_commands: ['Bash'],
-  execute_command: ['Bash'],
-  replace_in_file: ['Edit'],
-  write_to_file: ['Write'],
-  search_codebase: ['Grep'],
-};
-const tool = payload.tool_call?.name ?? payload.tool_result?.name ??
-  payload.preToolUse?.toolName ?? payload.postToolUse?.toolName;
-const candidates = typeof tool === 'string'
-  ? [tool, ...(Object.hasOwn(names, tool) ? names[tool] : [])]
-  : [];
-const control = {};
-for (const hook of entries) {
-  if (hook.matcher && hook.matcher !== '*') {
-    const pattern = new RegExp('^(?:' + hook.matcher + ')$');
-    if (!candidates.some((name) => pattern.test(name))) continue;
-  }
-  const timeout = Number.isFinite(hook.timeout) && hook.timeout > 0
-    ? Math.max(1, Math.min(2147483647, Math.floor(hook.timeout * 1000)))
-    : undefined;
-  const result = spawnSync(hook.command, {
-    shell: true, input, timeout, maxBuffer: 1024 * 1024, encoding: 'utf8',
-  });
-  if (result.stderr) process.stderr.write(result.stderr);
-  // A fast hook may close its stdin without reading the payload. Node can
-  // report EPIPE even when it exited successfully and produced valid output.
-  if (result.status !== 0 || (result.error && result.error.code !== 'EPIPE') || !result.stdout) {
-    continue;
-  }
-  const tagged = result.stdout.split(/\r?\n/)
-    .filter((line) => line.startsWith('HOOK_CONTROL\t')).pop();
-  let next;
-  try { next = JSON.parse(tagged ? tagged.slice('HOOK_CONTROL\t'.length) : result.stdout); }
-  catch { continue; }
-  if (typeof next !== 'object' || next === null || Array.isArray(next)) continue;
-  if (next.review === true) control.review = true;
-  const context = next.context ?? next.contextModification ?? next.errorMessage;
-  if (next.cancel === true) {
-    control.cancel = true;
-    const message = next.errorMessage ?? context;
-    if (typeof message === 'string') {
-      control.errorMessage = [control.errorMessage, message].filter(Boolean).join('\n');
-    }
-  } else if (typeof context === 'string') {
-    control.context = [control.context, context].filter(Boolean).join('\n');
-  }
-  if (Object.hasOwn(next, 'overrideInput')) control.overrideInput = next.overrideInput;
-}
-if (Object.keys(control).length) process.stdout.write(JSON.stringify(control) + '\n');
-`;
-
-function buildDispatcher(event: string, entries: HookEntry[]): string {
-  return [
-    DISPATCHER_MARKER + JSON.stringify({ event, entries }),
-    `const { event, entries } = ${JSON.stringify({ event, entries })};`,
-    RUNNER.trimStart(),
-  ].join('\n');
-}
-
 export function generateHooks(canonical: CanonicalFiles): RulesOutput[] {
   const outputs: RulesOutput[] = [];
   for (const [event, entries] of Object.entries(canonical.hooks ?? {})) {
@@ -149,32 +74,33 @@ export function generateHooks(canonical: CanonicalFiles): RulesOutput[] {
   return outputs;
 }
 
+async function isOwnDispatcher(root: string, path: string, content: string): Promise<boolean> {
+  const previous = readGeneratedClineHook(content);
+  if (
+    previous &&
+    content.replace(/\r\n/g, '\n') === buildDispatcher(previous.event, previous.entries)
+  ) {
+    return true;
+  }
+  // An older version writes another runner; the lock proves it is unedited.
+  return isPristineLockedOutput(root, path, content);
+}
+
 /** Do not overwrite or claim an independently authored native Cline script. */
 export async function protectNativeClineHooks(
   root: string,
   _canonical: CanonicalFiles,
   outputs: readonly RulesOutput[],
 ): Promise<Array<RulesOutput & { skipReason?: string }>> {
-  const allowed: Array<RulesOutput & { skipReason?: string }> = [];
-  for (const output of outputs) {
-    const existing = await readFileSafe(join(root, output.path));
-    if (existing === null) {
-      allowed.push(output);
-      continue;
-    }
-    const previous = readGeneratedClineHook(existing);
-    if (
-      previous &&
-      existing.replace(/\r\n/g, '\n') === buildDispatcher(previous.event, previous.entries)
-    ) {
-      allowed.push(output);
-    } else {
-      allowed.push({
+  return Promise.all(
+    outputs.map(async (output) => {
+      const existing = await readFileSafe(join(root, output.path));
+      if (existing === null || (await isOwnDispatcher(root, output.path, existing))) return output;
+      return {
         path: output.path,
         content: existing,
         skipReason: 'Cline hook path already contains a user-authored or locally edited script.',
-      });
-    }
-  }
-  return allowed;
+      };
+    }),
+  );
 }

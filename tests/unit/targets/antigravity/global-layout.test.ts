@@ -47,8 +47,8 @@ describe('antigravity global layout — rewriteGeneratedPath', () => {
   const layout = getTargetLayout('antigravity', 'global')!;
   const rewrite = layout.rewriteGeneratedPath!;
 
-  it('rewrites .agents/rules/general.md to .gemini/config/GEMINI.md', () => {
-    expect(rewrite('.agents/rules/general.md')).toBe('.gemini/config/GEMINI.md');
+  it('rewrites the root rule to .gemini/config/rules/general.md', () => {
+    expect(rewrite('.agents/rules/general.md')).toBe('.gemini/config/rules/general.md');
   });
 
   it('rebases modular rules', () => {

@@ -7,26 +7,10 @@
 
 import { z } from 'zod';
 import type { TargetDescriptor } from './target-descriptor.js';
-
-const capabilityLevelSchema = z.union([
-  z.enum(['native', 'embedded', 'partial', 'none']),
-  z.object({
-    level: z.enum(['native', 'embedded', 'partial', 'none']),
-    flavor: z.string().optional(),
-  }),
-]);
-
-const capabilitiesSchema = z.object({
-  rules: capabilityLevelSchema,
-  additionalRules: capabilityLevelSchema,
-  commands: capabilityLevelSchema,
-  agents: capabilityLevelSchema,
-  skills: capabilityLevelSchema,
-  mcp: capabilityLevelSchema,
-  hooks: capabilityLevelSchema,
-  ignore: capabilityLevelSchema,
-  permissions: capabilityLevelSchema,
-});
+import {
+  capabilitiesSchema,
+  validateCapabilityImplementations,
+} from './target-descriptor-capability-validation.js';
 
 const generatorsSchema = z
   .object({
@@ -102,71 +86,6 @@ const legacyGlobalKeys = [
   'generateScopeExtras',
 ] as const;
 
-type CapabilitiesShape = z.infer<typeof capabilitiesSchema>;
-type GeneratorsShape = z.infer<typeof generatorsSchema>;
-
-interface DescriptorShape {
-  readonly generators: GeneratorsShape;
-  readonly emitScopedSettings?: unknown;
-  readonly projectScopeExtras?: unknown;
-  readonly globalSupport?: { readonly scopeExtras?: unknown };
-}
-
-const generatorRequirements = [
-  { feature: 'commands', generator: 'generateCommands' },
-  { feature: 'agents', generator: 'generateAgents' },
-  { feature: 'skills', generator: 'generateSkills' },
-  { feature: 'mcp', generator: 'generateMcp' },
-  { feature: 'hooks', generator: 'generateHooks' },
-  { feature: 'ignore', generator: 'generateIgnore' },
-  { feature: 'permissions', generator: 'generatePermissions' },
-] as const;
-
-const settingsBackedFeatures = ['mcp', 'hooks', 'ignore', 'permissions'] as const;
-
-function capabilityLevel(capability: CapabilitiesShape[keyof CapabilitiesShape]): string {
-  return typeof capability === 'string' ? capability : capability.level;
-}
-
-function canUseScopedSettings(feature: (typeof generatorRequirements)[number]['feature']): boolean {
-  return (settingsBackedFeatures as readonly string[]).includes(feature);
-}
-
-function validateCapabilityImplementations(
-  descriptor: DescriptorShape,
-  capabilities: CapabilitiesShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: readonly (string | number)[],
-): void {
-  // A legacy global callback may receive project scope, but it does not
-  // declare that it implements the project capability. Use its explicit
-  // counterpart for a settings surface that reads project files.
-  const isGlobalScope = pathPrefix[0] === 'globalSupport';
-  const scopeExtrasName = isGlobalScope ? 'globalSupport.scopeExtras' : 'projectScopeExtras';
-  const hasScopeExtras =
-    typeof (isGlobalScope
-      ? descriptor.globalSupport?.scopeExtras
-      : descriptor.projectScopeExtras) === 'function';
-  for (const requirement of generatorRequirements) {
-    const level = capabilityLevel(capabilities[requirement.feature]);
-    if (level === 'none') continue;
-    const settingsBacked = canUseScopedSettings(requirement.feature);
-    const hasGenerator = typeof descriptor.generators[requirement.generator] === 'function';
-    const hasSettingsEmitter =
-      settingsBacked && typeof descriptor.emitScopedSettings === 'function';
-    const hasScopeExtrasEmitter = settingsBacked && hasScopeExtras;
-    if (hasGenerator || hasSettingsEmitter || hasScopeExtrasEmitter) continue;
-    const settingsHint = settingsBacked ? ` or emitScopedSettings or ${scopeExtrasName}` : '';
-    ctx.addIssue({
-      code: 'custom',
-      path: [...pathPrefix, requirement.feature],
-      message:
-        `Capability "${requirement.feature}" is "${level}" but ` +
-        `generators.${requirement.generator}${settingsHint} is missing.`,
-    });
-  }
-}
-
 /**
  * Structural Zod schema for TargetDescriptor.
  * Uses passthrough() on the root so unknown plugin fields don't cause rejection.
@@ -228,6 +147,7 @@ const targetDescriptorSchemaBase = z
     projectScopeExtras: z.function().optional(),
     mergeGeneratedOutputContent: z.function().optional(),
     postProcessHookOutputs: z.function().optional(),
+    copiesHookScripts: z.boolean().optional(),
     hookContextEvents: z.array(z.string()).optional(),
     preservesManualActivation: z.boolean().optional(),
   })

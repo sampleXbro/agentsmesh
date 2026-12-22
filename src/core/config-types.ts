@@ -24,4 +24,8 @@ export interface LockFile {
   staleTargets?: string[];
   /** Outputs the last run refused to write, by path; see lock-skipped-outputs.ts. */
   skippedOutputs?: Record<string, SkippedOutputRecord>;
+  /** Entries agentsmesh wrote into shared files, by path and container; see lock-owned-entries.ts. */
+  ownedEntries?: Readonly<Record<string, Record<string, string[]>>>;
+  /** The file has git conflict markers: records are of both sides, checksums are empty. Never written. */
+  conflicted?: boolean;
 }

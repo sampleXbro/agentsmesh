@@ -7,6 +7,7 @@ import type { CanonicalFiles, LintDiagnostic } from '../types.js';
 import type { ValidatedConfig } from '../../config/core/schema.js';
 import type { TargetLayoutScope } from '../../targets/catalog/target-descriptor.js';
 import { readDirRecursive } from '../../utils/filesystem/fs.js';
+import { getTargetCapabilities } from '../../targets/catalog/builtin-targets.js';
 import { getDescriptor } from '../../targets/catalog/registry.js';
 import { lintSilentFeatureDrops } from './shared/silent-drop-guard.js';
 import { lintHookScriptReferences } from './shared/hook-script-references.js';
@@ -55,6 +56,7 @@ export async function runLint(
   const hasPermissions = config.features.includes('permissions');
   const hasHooks = config.features.includes('hooks');
   const hasIgnore = config.features.includes('ignore');
+  const hasAgents = config.features.includes('agents');
 
   const diagnostics: LintDiagnostic[] = [...lintLessonsSubsystem(projectRoot, scope)];
   const projectFiles = scope === 'global' ? [] : await getProjectFiles(projectRoot);
@@ -62,11 +64,12 @@ export async function runLint(
   for (const target of targets) {
     const descriptor = getDescriptor(target);
 
-    if (descriptor?.capabilities) {
+    const capabilities = getTargetCapabilities(target, scope);
+    if (capabilities) {
       diagnostics.push(
         ...lintSilentFeatureDrops({
           target,
-          capabilities: descriptor.capabilities,
+          capabilities,
           canonical,
           enabledFeatures: config.features,
         }),
@@ -78,7 +81,8 @@ export async function runLint(
         ...lintHookScriptReferences({
           target,
           canonical,
-          hasScriptProjection: descriptor?.postProcessHookOutputs !== undefined,
+          hasScriptProjection:
+            descriptor?.copiesHookScripts ?? descriptor?.postProcessHookOutputs !== undefined,
         }),
       );
     }
@@ -97,7 +101,9 @@ export async function runLint(
       diagnostics.push(...descriptor.lintRules(canonical, projectRoot, projectFiles, { scope }));
     }
     if (descriptor?.generators.lint) {
-      diagnostics.push(...descriptor.generators.lint(canonical));
+      diagnostics.push(
+        ...descriptor.generators.lint(hasAgents ? canonical : { ...canonical, agents: [] }),
+      );
     }
     const lintOpts = { scope };
     if (hasCommands && descriptor?.lint?.commands) {

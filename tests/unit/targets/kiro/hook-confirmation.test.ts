@@ -14,9 +14,12 @@ describe('Kiro native confirmation', () => {
       version: 'v1',
       hooks: [...gates.map((confirm) => ({ ...hook, confirm })), hook],
     };
-    expect(parseKiroHookFile(JSON.stringify(native), warn)).toEqual([
-      { event: 'Stop', entry: { matcher: '*', command: 'fixture-only', type: 'command' } },
-    ]);
+    expect(parseKiroHookFile(JSON.stringify(native), warn)).toEqual({
+      entries: [
+        { event: 'Stop', entry: { matcher: '*', command: 'fixture-only', type: 'command' } },
+      ],
+      leftOut: gates.map(() => ({ event: 'Stop', text: 'fixture-only' })),
+    });
     expect(warn.mock.calls).toEqual([[0], [1], [2]]);
   });
 });

@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execSync } from 'node:child_process';
@@ -247,8 +247,10 @@ features: [rules, skills, mcp, hooks, ignore]
     expect(readFileSync(join(TEST_DIR, '.kiro', 'steering', 'typescript.md'), 'utf-8')).toContain(
       'fileMatchPattern: src/**/*.ts',
     );
+    // The user's own file already runs this hook, so no second copy is written.
+    expect(readdirSync(join(TEST_DIR, '.kiro', 'hooks'))).toEqual(['review-on-save.json']);
     expect(
-      readFileSync(join(TEST_DIR, '.kiro', 'hooks', 'pre-tool-use-1.json'), 'utf-8'),
+      readFileSync(join(TEST_DIR, '.kiro', 'hooks', 'review-on-save.json'), 'utf-8'),
     ).toContain('Review the latest changes.');
     expect(readFileSync(join(TEST_DIR, '.kiro', 'settings', 'mcp.json'), 'utf-8')).toContain(
       'context7',

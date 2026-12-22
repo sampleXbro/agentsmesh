@@ -59,7 +59,7 @@ interface SkipCase {
   features: string;
   canonical: Record<string, string>;
   native: Record<string, string>;
-  path: string;
+  /** Every native file, sorted; all of them are skipped. */
   tree: string[];
 }
 
@@ -69,7 +69,6 @@ const CASES: SkipCase[] = [
     features: 'hooks',
     canonical: { '.agentsmesh/hooks.yaml': HOOKS },
     native: { '.cline/hooks/PreToolUse.cjs': '// mine\n' },
-    path: '.cline/hooks/PreToolUse.cjs',
     tree: ['.cline/hooks/PreToolUse.cjs'],
   },
   {
@@ -77,7 +76,6 @@ const CASES: SkipCase[] = [
     features: 'hooks',
     canonical: { '.agentsmesh/hooks.yaml': HOOKS },
     native: { '.factory/hooks.json': '{ not json' },
-    path: '.factory/hooks.json',
     tree: ['.factory/hooks.json'],
   },
   {
@@ -85,7 +83,6 @@ const CASES: SkipCase[] = [
     features: 'hooks',
     canonical: { '.agentsmesh/hooks.yaml': HOOKS },
     native: { '.trae/hooks.json': '{"version":99,"hooks":{}}' },
-    path: '.trae/hooks.json',
     tree: ['.trae/hooks.json'],
   },
   {
@@ -95,7 +92,6 @@ const CASES: SkipCase[] = [
       '.agentsmesh/mcp.json': '{"mcpServers":{"a":{"command":"a","args":[],"env":{}}}}',
     },
     native: { 'opencode.json': '{}', 'opencode.jsonc': '{}' },
-    path: 'opencode.json',
     tree: ['opencode.json', 'opencode.jsonc'],
   },
 ];
@@ -110,9 +106,11 @@ describe.each(CASES)('a skipped $target output', (testCase) => {
   it('is reported, recorded in the lock, and fails both checks', async () => {
     const generated = await runGenerate({}, root, NO_MATRIX);
 
-    const skipped = [
-      { path: testCase.path, target: testCase.target, reason: expect.stringMatching(/\S/) },
-    ];
+    const skipped = testCase.tree.map((path) => ({
+      path,
+      target: testCase.target,
+      reason: expect.stringMatching(/\S/),
+    }));
     expect(generated.exitCode).toBe(0);
     expect(generated.data.files).toEqual([]);
     expect(generated.data.skipped).toEqual(skipped);
@@ -122,7 +120,7 @@ describe.each(CASES)('a skipped $target output', (testCase) => {
 
     const lock = await readLock(join(root, '.agentsmesh'));
     expect(lock?.outputs).toEqual({});
-    expect(Object.keys(lock?.skippedOutputs ?? {})).toEqual([testCase.path]);
+    expect(Object.keys(lock?.skippedOutputs ?? {})).toEqual(testCase.tree);
 
     const generateCheck = await runGenerate({ check: true }, root, NO_MATRIX);
     expect(generateCheck.exitCode).toBe(1);
@@ -132,7 +130,7 @@ describe.each(CASES)('a skipped $target output', (testCase) => {
     expect(check.exitCode).toBe(1);
     expect(check.data.outputDrift).toBe(true);
     expect(check.data.outputsSkipped).toEqual(skipped);
-    expect(check.data.outputsUntracked).not.toContain(testCase.path);
+    for (const path of testCase.tree) expect(check.data.outputsUntracked).not.toContain(path);
 
     const diff = await runDiff({}, root);
     expect(diff.data.skipped).toEqual(skipped);

@@ -61,7 +61,10 @@ const AGENTSMESH_OWNED: readonly string[] = [
   'copilot .copilot/hooks/scripts/pretooluse-0.sh',
   // The plugin fixture's scope marker, written into its own managed dir.
   'rich-plugin .rich/scope-info.txt',
+  // The plugin fixture's own project file; one with `"lock": true` is skipped.
+  'rich-plugin .rich/project-extras.json',
   // Private generated fingerprints, not vendor hook configuration.
+  'deepagents-cli .deepagents/.agentsmesh-hook-ownership.json',
   'factory-droid .factory/.agentsmesh-hook-ownership.json',
   'trae .trae/.agentsmesh-hook-ownership.json',
 ];
@@ -236,7 +239,10 @@ describe('scopeExtras ownership invariant', () => {
 
   it('covers the registered plugin descriptor, not just builtins', async () => {
     const emitted = await emittedPaths();
-    expect(emitted).toContain('rich-plugin .rich/scope-info.txt');
-    expect(emitted).toContain('rich-plugin .rich/mcp.json');
+    expect(emitted.filter((row) => row.startsWith('rich-plugin '))).toEqual([
+      'rich-plugin .rich/mcp.json',
+      'rich-plugin .rich/project-extras.json',
+      'rich-plugin .rich/scope-info.txt',
+    ]);
   });
 });

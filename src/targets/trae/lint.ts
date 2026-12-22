@@ -15,7 +15,9 @@ import {
   type UnmappedPermissions,
 } from './permissions-format.js';
 import { TRAE_TARGET } from './constants.js';
-import { acceptsTraeHook } from './hooks.js';
+import { AB_HOOKS } from '../../core/canonical-paths.js';
+import { lintRoundedTimeouts } from '../../core/lint/shared/hook-timeouts.js';
+import { acceptsTraeHook } from './hooks-format.js';
 import { isBestEffortHookEvent } from '../../core/hook-types.js';
 
 const PERMISSIONS_FILE = '.agentsmesh/permissions.yaml';
@@ -88,15 +90,11 @@ export function lintHooks(canonical: CanonicalFiles): LintDiagnostic[] {
       !isBestEffortHookEvent(event, entries) &&
       entries.some((entry) => !acceptsTraeHook(event, entry)),
   );
-  return dropped.length === 0
-    ? []
-    : [
-        createWarning(
-          '.agentsmesh/hooks.yaml',
-          TRAE_TARGET,
-          `TRAE cannot project these hook events, matchers or handlers: ${dropped.map(([event]) => event).join(', ')}.`,
-        ),
-      ];
+  const rounded = lintRoundedTimeouts(canonical, TRAE_TARGET, 'TRAE', acceptsTraeHook);
+  if (dropped.length === 0) return rounded;
+  const names = dropped.map(([event]) => event).join(', ');
+  const message = `TRAE cannot project these hook events, matchers or handlers: ${names}.`;
+  return [createWarning(AB_HOOKS, TRAE_TARGET, message), ...rounded];
 }
 
 export function lintIgnore(canonical: CanonicalFiles, options?: unknown): LintDiagnostic[] {
